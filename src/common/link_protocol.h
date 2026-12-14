@@ -1,6 +1,7 @@
 /*
  * link_protocol.h - framed byte link used between PC <-> host (USB HID) and
- * host <-> slave (USART3). The same code is in both images.
+ * host <-> slave (USART2 on the 2.2.0.4 host, USART3 on the old GD32 build).
+ * The same code is in both images. Command set: docs/power_board_protocol.md.
  *
  * Wire format:
  *     0xAA                      sync

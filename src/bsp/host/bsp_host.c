@@ -1,5 +1,5 @@
 /*
- * bsp_host.c - board bring-up for the N Series screen/USB board (HC32F460),
+ * bsp_host.c - board bring-up for the N Series screen/USB board (DT52048, HC32F460-compatible),
  * written on the HDSC hc32f46x DDL the vendor firmware uses.
  *
  * Every argument value mirrors a call in NXHOSTP 2.2.0.4 (docs/hardware.md).

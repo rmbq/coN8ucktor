@@ -11,7 +11,14 @@ Pins are given as port + pin (`PB14`) and as the LQFP48 package pin (both MCUs a
 
 ---
 
-## 1. Host board (screen + USB): HDSC HC32F460 (marked DT52048, LQFP48)
+## 1. Host board (screen + USB): DT52048 (LQFP48)
+
+The screen board processor is marked **DT52048**. It is handled here as HC32F460-compatible (512 KB flash, LQFP48), for these reasons:
+- the firmware is built with HDSC's HC32F46x driver library (`hc32f46x_*.c` assert strings);
+- every peripheral address it uses matches the HC32F460;
+- every pin function it sets matches the HC32F460 datasheet's LQFP48 table.
+
+So use the HC32F460 datasheet, reference manual and driver library for it. "HC32F460" below means this register and pin model, not the chip marking.
 
 ### 1.1 Clocks (`SystemClock_Init` 0x21844) — certain
 
@@ -110,7 +117,7 @@ Cross-checks for the pin assignment:
 | Link | Peripheral | Pins | Settings | DMA / IRQ |
 |---|---|---|---|---|
 | PC serial | USART1 (`0x4001D000`) | PA13 TX, PA14 RX | 115200 8N1 | RX: IRQ (src 0x117 RI, 0x116 EI), 128-byte ring; TX: DMA1 ch2, 0x118-byte buffer |
-| Power board | USART2 (`0x4001D400`) | PA10 TX, PA8 RX | 115200 8N1 | RX: IRQ (src 0x11C RI, 0x11B EI), 256-byte ring; TX: DMA2 ch1, 0x11D-byte buffer |
+| Power board | USART2 (`0x4001D400`) | PA10 TX, PA8 RX | 115200 8N1 | RX: IRQ (src 0x11C RI, 0x11B EI), 256-byte ring; TX: DMA2 ch1, 0x11D-byte buffer. Commands: `docs/power_board_protocol.md` |
 | PC USB | USBFS (`0x400C0000`) | PA11 D−, PA12 D+ | HID, EP1 IN/OUT 64 bytes | USB global IRQ |
 
 The frame format on all three is in `src/README.md` (link protocol).

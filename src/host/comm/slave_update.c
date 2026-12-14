@@ -1,7 +1,8 @@
 /*
- * slave_update.c - host side of the host <-> slave link (USART3, DMA).
+ * slave_update.c - host side of the host <-> slave link (USART2, DMA).
+ * Command set and status layout: docs/power_board_protocol.md.
  *
- * Reconstructed from the NXHOSTP 2.2.0.4 host (HC32F460):
+ * Reconstructed from the NXHOSTP 2.2.0.4 host (DT52048, HC32F460-compatible):
  *   SlaveUpdate_Process   0x00019C9A  (called every 2 ms from User_Task)
  *   SlaveLink_HandleReply 0x00019B20
  *   SlaveUpdate_Evaluate  0x000199CC

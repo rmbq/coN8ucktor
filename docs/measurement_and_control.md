@@ -226,7 +226,7 @@ Chemistry tables (`Chem_GetMaxVoltage` 0x52F0 → flash `0x53E8`, `Chem_GetCutof
 |---|---|---|---|---|---|---|---|---|---|---|
 | Charge target (mV) | 4200 | 4350 | 4200 | 3650 | 4200 | 1900 | 1680 | 1550 | 1550 | 1550 |
 | Cut-off (mV) | 2900 | 3300 | 3100 | 2900 | 2900 | 1300 | 900 | 900 | 900 | 900 |
-| Step table (4 values, unit open) | 500/1000/3000/4000 | 1000/2000/4000/6000 | 1000/2000/4000/6000 | 1000/1500/2500/4000 | 1000/1500/2500/4000 | 1500/3500/5000/6000 | 150/400/1000/1500 | 2000/3000/5000/6000 | 1500/3000/5000/6000 | 1500/3000/5000/6000 |
+| Capacity limit (4 values, mAh) | 500/1000/3000/4000 | 1000/2000/4000/6000 | 1000/2000/4000/6000 | 1000/1500/2500/4000 | 1000/1500/2500/4000 | 1500/3500/5000/6000 | 150/400/1000/1500 | 2000/3000/5000/6000 | 1500/3000/5000/6000 | 1500/3000/5000/6000 |
 
 Type names come from the host: `Ui_FmtBatteryType` gives the menu names and `Charger_ModeToSlaveMode` (0x1A78C) maps menu id → slave type:
 
@@ -234,7 +234,7 @@ Type names come from the host: `Ui_FmtBatteryType` gives the menu names and `Cha
 |---|---|---|---|---|---|---|---|---|---|---|
 | Chemistry | auto | LiHv | Li-Ion | LiFePO4 | internal (Li, set by auto-detect) | NiZn | internal (Ni, set by auto-detect) | Eneloop | NiCd | NiMH |
 
-Types 4 and 6 are not reachable from the menu; `Charge_AutoChemistry` selects them (inferred). The 4-value step table (`Chem_GetCurrentStep`) exceeds the 1500 mA per-slot limit, so its unit is not settled: possibly capacity (mAh) classes. Its use has not been traced yet. Open-circuit-voltage curves for the state-of-charge estimate are in `src/slave/generated/channel/chemistry.c`.
+Types 4 and 6 are not reachable from the menu; `Charge_AutoChemistry` selects them (inferred). The 4-value table (`Chem_GetCurrentStep`) is a capacity limit in mAh: `Charge_CCCV` stops a charge with finish code 4 when the charged capacity exceeds 1.5 × the selected value (see `docs/power_board_protocol.md` 5.6). Open-circuit-voltage curves for the state-of-charge estimate are in `src/slave/generated/channel/chemistry.c`.
 
 ---
 

@@ -4,11 +4,12 @@ This folder gives you the hardware layer of the charger, taken from the vendor f
 
 | File | Contents | Dependencies |
 |---|---|---|
-| `host/board_host.h` | Screen/USB board (HC32F460): every pin, peripheral base, PWM period, memory map | none |
+| `host/board_host.h` | Screen/USB board (DT52048, HC32F460-compatible): every pin, peripheral base, PWM period, memory map | none |
 | `host/lcd_st7789.[ch]` | LCD driver: reset, the vendor init sequence, window, fill, pixel streaming over SPI4 | `board_host.h`, a `lcd_delay_ms()` you provide |
 | `host/bsp_host.[ch]` | Clock, GPIO, SPI4, Timer A (backlight, LED, buzzer), USART1/USART2, USB pins, input-voltage ADC, boot request, watchdog feed | HDSC hc32f46x DDL |
 | `slave/board_slave.h` | Power board (HC32F030): pins, PWM slot map with pins, mux, LED matrix, memory map | none |
 | `slave/slave_measure.h` | Measurement math: battery voltage, signed current, input voltage, NTC temperature, internal resistance, charge/discharge regulation steps (see `docs/measurement_and_control.md`) | none |
+| (docs) | Talking to the stock power board firmware from your screen firmware: `docs/power_board_protocol.md` (framing in `src/common/link_protocol.[ch]`) | – |
 | `slave/slave_calib.h` | Factory calibration block at flash `0xFC00`: layout, checksum, clamp, loader (see `docs/calibration_readout.md`) | none |
 | `slave/bsp_slave.[ch]` | Clock, safe power-off state, GPIO, slot LED matrix scan, 16 PWM outputs, UART0, ADC pins | HDSC HC32F030 DDL |
 
@@ -36,7 +37,7 @@ This folder gives you the hardware layer of the charger, taken from the vendor f
 
 ## Getting the DDLs
 
-- Host: HDSC/XHSC **HC32F460** DDL. The vendor used the early `hc32f46x_ddl` (file names `hc32f46x_*.c`).
+- Host (DT52048, HC32F460-compatible): HDSC/XHSC **HC32F460** DDL. The vendor used the early `hc32f46x_ddl` (file names `hc32f46x_*.c`).
 - Slave: HDSC **HC32F030** DDL (`gpio.c`, `bt.c`, `adt.c`, `timer3.c`, `uart.c`, `dmac.c`, `wdt.c`).
 
 Both are published by XHSC (formerly HDSC) on its website and in the Keil device family packs (`HDSC.HC32F460`, `HDSC.HC32F030`).

@@ -10,7 +10,7 @@
 #include "board_host.h"
 #include "lcd_st7789.h"
 
-/* HC32F460 register addresses used by the vendor code */
+/* HC32F460-compatible register addresses (DT52048) used by the vendor code */
 #define SPI4_DR     (*(volatile uint32_t *)(BRD_LCD_SPI_BASE + 0x00u))
 #define SPI4_SR     (*(volatile uint32_t *)(BRD_LCD_SPI_BASE + 0x14u))
 #define SPI4_CFG2   (*(volatile uint32_t *)(BRD_LCD_SPI_BASE + 0x18u))

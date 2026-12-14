@@ -1,5 +1,6 @@
 /*
- * board_host.h - ISDT N Series screen/USB board (HC32F460), board definitions.
+ * board_host.h - ISDT N Series screen/USB board (DT52048, HC32F460-compatible),
+ * board definitions.
  *
  * Every value is taken from the vendor firmware NXHOSTP 2.2.0.4; see
  * docs/hardware.md for the source function of each item and its confidence.
