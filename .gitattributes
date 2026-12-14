@@ -1,0 +1,6 @@
+# Keep LF in the working tree on every platform (overrides core.autocrlf).
+* text=auto eol=lf
+
+# Firmware images and other binaries
+*.bin binary
+*.fwd binary
