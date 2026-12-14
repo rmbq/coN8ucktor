@@ -85,11 +85,11 @@ I_mA = I_mA * gainI[n] / 16384                             (calibration, Q14)
 - **Sign:** positive = charging, negative = discharging. The discharge loop and stop tests compare with −29 mA; the charge tests compare with +29 mA and +51 mA.
 - **`zero[n]`** (RAM `0x200000C0 + n*2`) is an auto-zero. The firmware stores the filtered AIN2 value while the stage is off: state 5 of `PowerHw_ChannelStateMachine`, and in self-test when charge = 4800 and discharge = 0.
 - **Scale:** 1 count = 0.7896 mA. The constant 98/100 means the ADC sees 1.0204 mV per mA, so **R_shunt × amplifier gain = 1.0204 Ω**.
-- **Inferred:**
-  - With the "1R00" (1 Ω) resistors on the power board as shunts, the LM224 stage is a ×1.02 difference amplifier around a mid-scale offset.
-  - With an R100 (0.1 Ω) shunt it would be ×10.2.
-  - A 1 mΩ shunt would need ×1020, which one LM224 stage does not do.
-  - **Check which resistor sits in series with each slot.**
+- **Shunt (checked on the board):** one 1R00 (1 Ω) per slot. Therefore:
+  - the amplifier gain is 1.0204 (≈ ×1): the LM224 stage is a near-unity difference amplifier around a mid-scale offset (inferred);
+  - the 0.98 factor is the firmware's correction for that gain;
+  - ADC range: about ±1.6 A around the mid-scale offset (3300 mV / 2 / 1.0204 mV per mA, assuming the offset is at half scale, inferred);
+  - shunt dissipation is I² × 1 Ω: 2.25 W at the 1500 mA charge maximum, 1 W at the 1000 mA discharge maximum.
 
 ---
 

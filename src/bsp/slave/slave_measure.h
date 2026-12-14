@@ -51,7 +51,8 @@ static inline uint32_t sm_vbat_mv(const sm_filt_t *f, uint16_t gainV_q14)
 }
 
 /* ---- Battery current, signed, + = charge (Adc_ChannelDischargeCurrent) --
- * zero = filter value captured with both stages off. 1 count = 0.7896 mA.  */
+ * zero = filter value captured with both stages off. 1 count = 0.7896 mA.
+ * Shunt 1R00 (1 ohm) per slot, amplifier gain 1.0204: ADC sees 1.0204 mV/mA. */
 static inline int32_t sm_ibat_ma(const sm_filt_t *f, int16_t zero, uint16_t gainI_q14)
 {
     int64_t d = (int64_t)(sm_filt_value(f) - zero) * SM_VREF_MV;
