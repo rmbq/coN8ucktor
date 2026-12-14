@@ -41,7 +41,7 @@ Port functions 32–63 depend on the pin's group: group 1 pins get USART1/USART2
 | PA12 | 33 | func 10 | USBFS_DP | `USB_OTG_BSP_Init` |
 | PA13 | 34 | func 32, group 1 | **USART1 TX**, PC serial link (also SWDIO) | `PcUart_Init` |
 | PA14 | 37 | func 33, group 1 | **USART1 RX**, PC serial link (also SWCLK) | `PcUart_Init` |
-| PA15 | 38 | output push-pull, starts low | driven high by `ADC_Task` (role open, see 4) | `Key_GpioInit`, `ADC_Task` |
+| PA15 | 38 | output push-pull, starts low | `IN` (pin 1) of the CH442E USB D+/D− switch, see "USB data switch" in section 4; driven high by `ADC_Task` | `Key_GpioInit`, `ADC_Task` |
 | PB1 | 19 | func 5 | **buzzer**: TIMA_3_PWM4 | `Board_GpioInit` |
 | PB2 | 20 | output push-pull | LCD **D/C** (low = command, high = data) | `Lcd_GpioInit`, `Lcd_WriteCommand` |
 | PB3 | 39 | func 4 | **status LED**: TIMA_2_PWM2 | `Board_GpioInit` |
@@ -257,13 +257,39 @@ The bring-up checklist is in `docs/TODO.md`. In short:
 
 ## 4. Open points
 
-Resolved since the first version (datasheets):
+### USB data switch (host PA15)
+
+The board check shows PA15 driving pin 1 of a WCH CH442E, a dual 2:1 analog switch for USB signals (MSOP-10, marked "442EE52", placed next to the CH224K USB-PD sink).
+
+CH442E pins (WCH CH440/CH442 manual, section 4.2):
+
+| Pin | Name | Function |
+|---|---|---|
+| 1 | IN | select: low = S1B/S1C, high = S2B/S2C |
+| 9 | EN# | enable, active low |
+| 4, 6 | DB, DC | common pins |
+| 2, 8 | S1B, S1C | side 1, selected when IN is low |
+| 3, 7 | S2B, S2C | side 2, selected when IN is high |
+| 10 / 5 | VCC / GND | supply |
+
+Firmware behaviour:
+- PA15 is low after reset.
+- `ADC_Task` drives it high at once on multi-board units. On single-board units it waits up to 40 s for the input to rise above 7 V. It drives PA15 high only when the input is still at or below 7 V; otherwise PA15 stays low.
+
+**Inferred:**
+- The common pins are the USB-C D+/D− lines.
+- One side goes to the CH224K D+/D− pins (fast-charge negotiation), the other to the MCU USB (PA11 D−, PA12 D+).
+- Probable mapping: low = CH224K. High = MCU USB, used when there is no high-voltage charger (input ≤ 7 V, e.g. a PC port) or the unit is fed from its own supply.
+- A continuity check of CH442E pins 3 and 7 against MCU pins 32 and 33 confirms it.
+- For your firmware: drive PA15 high to use the USB device (HID) interface.
+
+Resolved since the first version:
+- Host PA15 (pin 38): drives `IN` (pin 1) of a WCH CH442E (MSOP-10, marked "442EE52"), next to the CH224K. Board check, see "USB data switch" below.
 - Host Timer A pins: backlight PB12, status LED PB3, buzzer PB1.
 - Power board PWM pins: complete table in 2.3.
 - Power board "indicator" outputs: a 4 × 4 slot-LED matrix (2.5).
 
 Still open (need a look at the board):
-1. **Host PA15 (LQFP48 pin 38).** It starts low. `ADC_Task` drives it high on multi-board units, or on single-board units when the input stays at or below 7 V. **Inferred:** a request line to the CH224K USB-PD sink (asks for a higher PD voltage). Needs a continuity check.
-2. **Power board PA6 (LQFP48 pin 16).** Switched only by the self-test/calibration code (`SelfTest_*`) and cleared by `Safety_AllOff`; never used during normal charging. Needs the trace followed.
-3. **Slot LED colours.** Red/green pair (yellow = both). bit 1 = green, bit 0 = red is inferred; confirm with one test write (2.5).
-4. **Host XTAL frequency** (crystal marking). The PLL does not use it, but the BSP enables it as the vendor does; a missing or different crystal would hang `CLK_XtalCmd`.
+1. **Power board PA6 (LQFP48 pin 16).** Switched only by the self-test/calibration code (`SelfTest_*`) and cleared by `Safety_AllOff`; never used during normal charging. Needs the trace followed.
+2. **Slot LED colours.** Red/green pair (yellow = both). bit 1 = green, bit 0 = red is inferred; confirm with one test write (2.5).
+3. **Host XTAL frequency** (crystal marking). The PLL does not use it, but the BSP enables it as the vendor does; a missing or different crystal would hang `CLK_XtalCmd`.

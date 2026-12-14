@@ -104,9 +104,9 @@ void BSP_GpioInit(int keep_swd)
     c.enPullUp  = Enable;
     PORT_Init((en_port_t)BRD_KEY_PORT, BRD_KEY_PIN, &c);
 
-    /* PA15: output, low (stock ADC_Task sets it high later) */
-    out_pin((en_port_t)BRD_PD_REQ_PORT, BRD_PD_REQ_PIN);
-    PORT_ResetBits((en_port_t)BRD_PD_REQ_PORT, BRD_PD_REQ_PIN);
+    /* PA15: CH442E select, low as stock (ADC_Task sets it high later) */
+    out_pin((en_port_t)BRD_USB_SEL_PORT, BRD_USB_SEL_PIN);
+    PORT_ResetBits((en_port_t)BRD_USB_SEL_PORT, BRD_USB_SEL_PIN);
 
     /* LCD control lines, CS and RST idle high */
     out_pin((en_port_t)BRD_LCD_CS_PORT,  BRD_LCD_CS_PIN);

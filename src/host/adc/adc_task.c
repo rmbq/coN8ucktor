@@ -38,7 +38,7 @@ typedef struct {
 extern HostAdc_t g_hadc;
 
 #define PORT_A      0
-#define PIN_PD_REQ  0x8000u      /* port A pin 15 */
+#define PIN_USB_SEL 0x8000u      /* port A pin 15: CH442E IN, high = USB data to MCU (inferred) */
 
 /* 0x000261B8 */
 void ADC_Task(void *arg)
@@ -52,18 +52,18 @@ void ADC_Task(void *arg)
         uint64_t v = ((uint64_t)Filter_Get(g_hadc.filter) * 33000u >> 12) * 43u / 10u;
         g_hadc.vin_mV = (uint32_t)((v + 5u) / 10u);
 
-        if (Board_IsSingle() == 0) {          /* multi-board units: always request */
-            PORT_SetBits(PORT_A, PIN_PD_REQ);
+        if (Board_IsSingle() == 0) {          /* multi-board units: USB data to MCU */
+            PORT_SetBits(PORT_A, PIN_USB_SEL);
             continue;
         }
         if (g_hadc.decided)
             continue;
         g_hadc.ticksAtDecide = g_startTicks;
         if (g_hadc.ticksAtDecide <= 4000 && g_hadc.vin_mV <= 7000)
-            continue;                          /* wait up to 40 s for the input to rise */
+            continue;                          /* give the fast-charge chip up to 40 s */
         g_hadc.decided = 1;
         if (g_hadc.vin_mV <= 7000)
-            PORT_SetBits(PORT_A, PIN_PD_REQ);
+            PORT_SetBits(PORT_A, PIN_USB_SEL);
 
         uint32_t v_mV = g_hadc.vin_mV;
         if (v_mV >= 6001 && v_mV <= 9999)

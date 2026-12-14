@@ -69,8 +69,10 @@
 /* ---- Misc outputs -------------------------------------------------------- */
 #define BRD_CHAIN_OUT_PORT     BRD_PORTB       /* high: start slave address chain */
 #define BRD_CHAIN_OUT_PIN      BRD_PIN(5)
-#define BRD_PD_REQ_PORT        BRD_PORTA       /* PA15, pin 38; role open: likely CH224K request */
-#define BRD_PD_REQ_PIN         BRD_PIN(15)
+/* PA15, pin 38: IN of the CH442E USB D+/D- switch. Inferred: low = USB-C data
+ * lines to the CH224K (fast charge), high = to the MCU USB (PA11/PA12). */
+#define BRD_USB_SEL_PORT       BRD_PORTA
+#define BRD_USB_SEL_PIN        BRD_PIN(15)
 
 /* ---- Input voltage sense ------------------------------------------------- */
 #define BRD_VIN_ADC_BASE       0x40040000u     /* ADC1 */

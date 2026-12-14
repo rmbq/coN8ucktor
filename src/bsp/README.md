@@ -29,7 +29,7 @@ This folder gives you the hardware layer of the charger, taken from the vendor f
 - **Resolved from the HDSC datasheets** (and cross-checked against the code):
   - every PWM pin on both boards (backlight PB12, status LED PB3, buzzer PB1; full slot table in `docs/hardware.md` 2.3);
   - the slot LEDs: a 4 × 4 scanned matrix, driven by `SBSP_LedSet()` / `SBSP_LedScan()`.
-- **Still open** (`docs/hardware.md` section 4): host PA15 role, power-board PA6 role, which LED colour is bit 0/bit 1, host crystal frequency.
+- **Still open** (`docs/hardware.md` section 4): power-board PA6 role, which LED colour is bit 0/bit 1, host crystal frequency.
 
 `lcd_st7789.c` does not use the DDL at all: it writes the same SPI4 and port B registers the vendor code writes. It is the most direct starting point for your GUI.
 
