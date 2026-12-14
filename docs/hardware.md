@@ -228,7 +228,9 @@ The 8 "indicator" outputs form a scanned matrix with two LED bits per slot:
 
 Note the swap in the last column: slot 7 is on PB5/PA5 and slot 6 on PD6/PD7.
 
-The state byte for each slot is at RAM `0x2000172C + slot`; bits 0 and 1 are the two LED colours. Which colour is bit 0 and which is bit 1 is open (see 4).
+The state byte for each slot is at RAM `0x2000172C + slot`; bits 0 and 1 drive a red/green LED pair. Patterns (`Led_ShowChannelState`): state 9 = bits 3 solid, state 10 = bits 2 solid, state 11 = bits 1 solid, state 3 = bit 0 blinking (200 ms on, 800 ms off), state 8 = off.
+
+Observed on the unit: discharging = yellow (both bits, bits 3), finished = green. **Inferred:** bit 1 = green (finished = state 10, bits 2) and bit 0 = red (the blinking state 3 is then a red error blink). Confirm with `SBSP_LedSet(slot, 1)` → red, `SBSP_LedSet(slot, 2)` → green.
 
 ### 2.6 Communication and misc
 
@@ -263,5 +265,5 @@ Resolved since the first version (datasheets):
 Still open (need a look at the board):
 1. **Host PA15 (LQFP48 pin 38).** It starts low. `ADC_Task` drives it high on multi-board units, or on single-board units when the input stays at or below 7 V. **Inferred:** a request line to the CH224K USB-PD sink (asks for a higher PD voltage). Needs a continuity check.
 2. **Power board PA6 (LQFP48 pin 16).** Switched only by the self-test/calibration code (`SelfTest_*`) and cleared by `Safety_AllOff`; never used during normal charging. Needs the trace followed.
-3. **Slot LED colours.** Which colour is bit 0 and which is bit 1 of a slot's LED byte.
+3. **Slot LED colours.** Red/green pair (yellow = both). bit 1 = green, bit 0 = red is inferred; confirm with one test write (2.5).
 4. **Host XTAL frequency** (crystal marking). The PLL does not use it, but the BSP enables it as the vendor does; a missing or different crystal would hang `CLK_XtalCmd`.
