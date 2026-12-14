@@ -38,7 +38,7 @@ typedef struct {
 extern HostAdc_t g_hadc;
 
 #define PORT_A      0
-#define PIN_USB_SEL 0x8000u      /* port A pin 15: CH442E IN, high = USB data to MCU (inferred) */
+#define PIN_USB_SEL 0x8000u      /* port A pin 15: CH442E IN, high = USB data to MCU */
 
 /* 0x000261B8 */
 void ADC_Task(void *arg)

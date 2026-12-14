@@ -69,8 +69,8 @@
 /* ---- Misc outputs -------------------------------------------------------- */
 #define BRD_CHAIN_OUT_PORT     BRD_PORTB       /* high: start slave address chain */
 #define BRD_CHAIN_OUT_PIN      BRD_PIN(5)
-/* PA15, pin 38: IN of the CH442E USB D+/D- switch. Inferred: low = USB-C data
- * lines to the CH224K (fast charge), high = to the MCU USB (PA11/PA12). */
+/* PA15, pin 38: IN of the CH442E USB D+/D- switch. High = USB data lines to
+ * the MCU USB (PA11/PA12, board-checked); low = to the CH224K (inferred). */
 #define BRD_USB_SEL_PORT       BRD_PORTA
 #define BRD_USB_SEL_PIN        BRD_PIN(15)
 

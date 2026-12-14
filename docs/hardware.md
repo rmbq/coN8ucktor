@@ -276,12 +276,10 @@ Firmware behaviour:
 - PA15 is low after reset.
 - `ADC_Task` drives it high at once on multi-board units. On single-board units it waits up to 40 s for the input to rise above 7 V. It drives PA15 high only when the input is still at or below 7 V; otherwise PA15 stays low.
 
-**Inferred:**
-- The common pins are the USB-C D+/D− lines.
-- One side goes to the CH224K D+/D− pins (fast-charge negotiation), the other to the MCU USB (PA11 D−, PA12 D+).
-- Probable mapping: low = CH224K. High = MCU USB, used when there is no high-voltage charger (input ≤ 7 V, e.g. a PC port) or the unit is fed from its own supply.
-- A continuity check of CH442E pins 3 and 7 against MCU pins 32 and 33 confirms it.
-- For your firmware: drive PA15 high to use the USB device (HID) interface.
+Routing:
+- **Checked on the board:** CH442E pins 3 and 7 (S2B/S2C, selected when IN is high) connect to MCU pins 32 and 33 (PA11 D−, PA12 D+). So **PA15 high = USB data to the MCU**.
+- **Inferred:** the common pins are the USB-C D+/D− lines, and side 1 (pins 2 and 8, PA15 low) goes to the CH224K for fast-charge negotiation. The MCU gets the data lines when there is no high-voltage charger (input ≤ 7 V, e.g. a PC port) or the unit has its own supply.
+- For your firmware: drive PA15 high to use the USB device (HID) interface. While PA15 is low the PC cannot see the device.
 
 Resolved since the first version:
 - Host PA15 (pin 38): drives `IN` (pin 1) of a WCH CH442E (MSOP-10, marked "442EE52"), next to the CH224K. Board check, see "USB data switch" below.
