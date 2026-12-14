@@ -32,17 +32,6 @@ uint HostLink_HandleFrame_frag_00008db6(int param_1,uint param_2)
   return *(uint *)(param_1 + DAT_00008e28) >> (param_2 & 0xff) & 1;
 }
 
-// ===== 00008df8 HostUart_frag_00008df8
-
-/* compiler fragment; callers: HostUart_Init,PowerHw_PwmInit */
-
-undefined4 HostUart_frag_00008df8(int param_1,int param_2,undefined4 param_3)
-
-{
-  *(undefined4 *)(param_1 + param_2 * 4 + DAT_00008e08) = param_3;
-  return 0;
-}
-
 // ===== 0000a396 Uart_TxBegin
 
 /* callgraph 1.00 from 0x08009948 */
@@ -140,7 +129,7 @@ void HostLink_DmaInit(void)
   undefined1 local_1c;
   undefined1 local_1b;
   
-  Wdt_frag_00008824(local_30,0x18);
+  __aeabi_memclr(local_30,0x18);
   Uart_EnableIrq(0,3);
   Uart_EnableIrq(0,4);
   iVar1 = DAT_0000a580;
@@ -223,19 +212,19 @@ void HostUart_Init(void)
   undefined4 *local_18;
   undefined1 local_14;
   
-  Wdt_frag_00008824(local_48,5);
-  Wdt_frag_00008824(&local_20,0x10);
-  Wdt_frag_00008824(&local_34,0x14);
-  Wdt_frag_00008824(&local_40,0xc);
+  __aeabi_memclr(local_48,5);
+  __aeabi_memclr(&local_20,0x10);
+  __aeabi_memclr(&local_34,0x14);
+  __aeabi_memclr(&local_40,0xc);
   Sysctrl_SetPeripheralGate(0x1c,1);
   Sysctrl_SetPeripheralGate(0,1);
   Sysctrl_SetPeripheralGate(0x1d,1);
   local_48[0] = 0;
   Gpio_Init(0,9,local_48);
-  HostUart_frag_00008df8(0,9,1);
+  Gpio_SetAfMode(0,9,1);
   local_48[0] = 1;
   Gpio_Init(0,10,local_48);
-  HostUart_frag_00008df8(0,10,1);
+  Gpio_SetAfMode(0,10,1);
   local_2c = DAT_0000a58c;
   local_34 = DAT_0000a590;
   local_30 = DAT_0000a594;

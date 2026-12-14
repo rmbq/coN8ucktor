@@ -109,10 +109,10 @@ undefined8 SystemClock_Init(void)
   undefined1 local_12;
   undefined1 uStack_11;
   
-  Wdt_frag_00008824(&local_14,3);
-  Wdt_frag_00008824(&local_18,4);
+  __aeabi_memclr(&local_14,3);
+  __aeabi_memclr(&local_18,4);
   Sysctrl_SetPeripheralGate(0x1f,1);
-  Flash_SectorErase(1);
+  Flash_SetWaitCycle(1);
   Sysctrl_GetTrim(0);
   local_18 = 0;
   local_17 = 4;

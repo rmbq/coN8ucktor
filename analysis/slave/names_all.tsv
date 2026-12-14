@@ -352,3 +352,28 @@
 00009818	SelfTest_Process	called every 10 ms from main
 00009cc8	SelfTest_StateMachine	
 0000a3ba	HostLink_PollRx	drain UART0 RX DMA ring (main loop, 1 ms)
+00007ee4	Tim3_ClearIntFlags	TIM3 0x40005814
+00007fa2	Tim3_Mode23_Init	TIM3 M23CR 0x4000580C
+0000804a	Tim3_M23_EnPWM_Output	TIM3 0x40005830 bits 11/12 (inferred)
+0000807a	Tim3_M23_ARRSet	TIM3 ARR 0x40005800, buffer bit (inferred)
+00008098	Tim3_M23_Cnt16Set	TIM3 CNT 0x40005804
+000083bc	Tim3_M23_SetDeadTime	TIM3 0x40005834 low byte (inferred)
+00008078	Tim3_M23_Run	TIM3 M23CR.CTEN
+0000809a	Tim3_M23_CCR_Set	TIM3 CCR0A..CCR2B at 0x4000583C
+0000812c	Tim3_M23_PortOutput_Cfg	(inferred)
+0000793c	Bt_ClearAllIntFlag	
+000079fc	Bt_Mode23_Init	BT units 0..2 (TIM0..2) PWM mode
+00007c34	Bt_M23_EnPWM_Output	
+00007c84	Bt_M23_Run	
+00007cbc	Bt_M23_ARRSet	
+00007d08	Bt_M23_Cnt16Set	
+00007db4	Bt_M23_PortOutput_Cfg	
+00007e9c	Bt_M23_SetDeadTime	(inferred)
+00008514	Adt_CHxXPortCfg	per-channel output config (inferred)
+00008718	Adt_Init	ADT units 0..2 (TIM4..6), count mode
+000087c8	Adt_SetPeriod	
+00008824	__aeabi_memclr	DDL_ZERO_STRUCT
+00008df4	Gpio_SetAnalogMode	
+00008df8	Gpio_SetAfMode	
+00003b40	Flash_WriteWord	
+00003c3c	Flash_SetWaitCycle	unlock 0x5A5A/0xA5A5 then set wait states

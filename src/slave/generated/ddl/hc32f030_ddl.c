@@ -8,11 +8,11 @@
  */
 #include "ghidra_types.h"
 
-// ===== 0000793c Bt_fn_L154
+// ===== 0000793c Bt_ClearAllIntFlag
 
 /* bt.c line 154 */
 
-undefined4 Bt_fn_L154(int param_1)
+undefined4 Bt_ClearAllIntFlag(int param_1)
 
 {
   int iVar1;
@@ -62,11 +62,11 @@ undefined4 Bt_IrqDispatch(uint param_1)
   return unaff_r7;
 }
 
-// ===== 000079fc Bt_Mode0_Init
+// ===== 000079fc Bt_Mode23_Init
 
-/* bt.c (inferred) */
+/* BT units 0..2 (TIM0..2) PWM mode */
 
-undefined8 Bt_Mode0_Init(byte param_1,char *param_2)
+undefined8 Bt_Mode23_Init(byte param_1,char *param_2)
 
 {
   uint uVar1;
@@ -134,11 +134,11 @@ LAB_000079e8:
   return CONCAT44(local_20,(int)(char)local_20);
 }
 
-// ===== 00007c34 Bt_fn_L1056
+// ===== 00007c34 Bt_M23_EnPWM_Output
 
 /* bt.c line 1056 */
 
-undefined4 Bt_fn_L1056(int param_1,uint param_2,uint param_3)
+undefined4 Bt_M23_EnPWM_Output(int param_1,uint param_2,uint param_3)
 
 {
   int iVar1;
@@ -152,11 +152,11 @@ undefined4 Bt_fn_L1056(int param_1,uint param_2,uint param_3)
   return 0;
 }
 
-// ===== 00007c84 Bt_fn_7c84
+// ===== 00007c84 Bt_M23_Run
 
 /* bt.c */
 
-undefined4 Bt_fn_7c84(int param_1)
+undefined4 Bt_M23_Run(int param_1)
 
 {
   int iVar1;
@@ -169,11 +169,11 @@ undefined4 Bt_fn_7c84(int param_1)
   return 0;
 }
 
-// ===== 00007cbc Bt_fn_L1120
+// ===== 00007cbc Bt_M23_ARRSet
 
 /* bt.c line 1120 */
 
-undefined4 Bt_fn_L1120(int param_1,uint param_2,uint param_3)
+undefined4 Bt_M23_ARRSet(int param_1,uint param_2,uint param_3)
 
 {
   uint *puVar1;
@@ -187,11 +187,11 @@ undefined4 Bt_fn_L1120(int param_1,uint param_2,uint param_3)
   return 0;
 }
 
-// ===== 00007d08 Bt_fn_7d08
+// ===== 00007d08 Bt_M23_Cnt16Set
 
 /* bt.c */
 
-longlong Bt_fn_7d08(int param_1,uint param_2,undefined4 param_3,uint param_4)
+longlong Bt_M23_Cnt16Set(int param_1,uint param_2,undefined4 param_3,uint param_4)
 
 {
   int iVar1;
@@ -231,11 +231,11 @@ undefined8 Bt_M23_CCR_Set(int param_1,int param_2,uint param_3,undefined4 param_
   return CONCAT44(param_4,uVar2);
 }
 
-// ===== 00007db4 Bt_fn_7db4
+// ===== 00007db4 Bt_M23_PortOutput_Cfg
 
 /* bt.c */
 
-longlong Bt_fn_7db4(int param_1,int param_2,undefined4 param_3,uint param_4)
+longlong Bt_M23_PortOutput_Cfg(int param_1,int param_2,undefined4 param_3,uint param_4)
 
 {
   int iVar1;
@@ -264,11 +264,11 @@ longlong Bt_fn_7db4(int param_1,int param_2,undefined4 param_3,uint param_4)
   return (ulonglong)param_4 << 0x20;
 }
 
-// ===== 00007e9c Bt_fn_7e9c
+// ===== 00007e9c Bt_M23_SetDeadTime
 
-/* bt.c */
+/* (inferred) */
 
-longlong Bt_fn_7e9c(int param_1,uint param_2,undefined4 param_3,uint param_4)
+longlong Bt_M23_SetDeadTime(int param_1,uint param_2,undefined4 param_3,uint param_4)
 
 {
   int iVar1;
@@ -279,6 +279,231 @@ longlong Bt_fn_7e9c(int param_1,uint param_2,undefined4 param_3,uint param_4)
   }
   *(uint *)(iVar1 + 0x34) = param_2 | *(uint *)(iVar1 + 0x34) & 0xffffff00;
   return (ulonglong)param_4 << 0x20;
+}
+
+// ===== 00007ee4 Tim3_ClearIntFlags
+
+/* TIM3 0x40005814 */
+
+undefined4 Tim3_ClearIntFlags(void)
+
+{
+  uint *puVar1;
+  
+  puVar1 = DAT_00007f60;
+  *DAT_00007f60 = *DAT_00007f60 & 0xfffffffe;
+  *puVar1 = *puVar1 & 0xfffffffb;
+  *puVar1 = *puVar1 & 0xfffffff7;
+  *puVar1 = *puVar1 & 0xffffffef;
+  *puVar1 = *puVar1 & 0xffffffdf;
+  *puVar1 = *puVar1 & 0xffffffbf;
+  *puVar1 = *puVar1 & 0xffffff7f;
+  *puVar1 = DAT_00007f64 & *puVar1;
+  *puVar1 = DAT_00007f68 & *puVar1;
+  *puVar1 = DAT_00007f6c & *puVar1;
+  *puVar1 = DAT_00007f70 & *puVar1;
+  *puVar1 = DAT_00007f74 & *puVar1;
+  *puVar1 = DAT_00007f78 & *puVar1;
+  *puVar1 = DAT_00007f7c & *puVar1;
+  *puVar1 = DAT_00007f80 & *puVar1;
+  return 0;
+}
+
+// ===== 00007f84 frag_00007f84
+
+/* compiler fragment; callers:  */
+
+undefined4 frag_00007f84(void)
+
+{
+  *DAT_0000810c = *DAT_0000810c | 1;
+  return 0;
+}
+
+// ===== 00007f92 frag_00007f92
+
+/* compiler fragment; callers:  */
+
+undefined4 frag_00007f92(uint param_1)
+
+{
+  *DAT_00008110 = *DAT_00008110 & 0xffff0000 | param_1;
+  return 0;
+}
+
+// ===== 00007fa2 Tim3_Mode23_Init
+
+/* TIM3 M23CR 0x4000580C */
+
+undefined4 Tim3_Mode23_Init(char *param_1)
+
+{
+  uint *puVar1;
+  
+  puVar1 = DAT_0000810c;
+  *DAT_0000810c = ((int)*param_1 & 3U) << 0xc | DAT_00008118 & *DAT_0000810c;
+  *puVar1 = ((int)param_1[2] & 7U) << 4 | *puVar1 & 0xffffff8f;
+  *puVar1 = ((int)param_1[3] & 1U) << 2 | *puVar1 & 0xfffffffb;
+  *puVar1 = ((int)param_1[4] & 1U) << 1 | *puVar1 & 0xfffffffd;
+  *puVar1 = ((int)param_1[5] & 1U) << 3 | *puVar1 & 0xfffffff7;
+  *puVar1 = (uint)(byte)param_1[6] << 0xe & (uint)puVar1 >> 0x10 | DAT_00008104 & *puVar1;
+  *puVar1 = ((byte)param_1[7] & 1) << 0x11 | DAT_0000811c & *puVar1;
+  *puVar1 = ((int)param_1[1] & 1U) << 0x1b | DAT_00008120 & *puVar1;
+  *DAT_00008124 = *(undefined4 *)(param_1 + 8);
+  return 0;
+}
+
+// ===== 0000804a Tim3_M23_EnPWM_Output
+
+/* TIM3 0x40005830 bits 11/12 (inferred) */
+
+undefined4 Tim3_M23_EnPWM_Output(int param_1,int param_2)
+
+{
+  uint *puVar1;
+  
+  puVar1 = DAT_00008074;
+  *DAT_00008074 = param_1 << 0xc & (uint)DAT_00008074 >> 0x12 | DAT_00008108 & *DAT_00008074;
+  *puVar1 = param_2 << 0xb & (uint)puVar1 >> 0x13 | DAT_00008100 & *puVar1;
+  return 0;
+}
+
+// ===== 00008078 Tim3_M23_Run
+
+/* TIM3 M23CR.CTEN */
+
+undefined4 Tim3_M23_Run(void)
+
+{
+  *DAT_0000810c = *DAT_0000810c | 1;
+  return 0;
+}
+
+// ===== 0000807a Tim3_M23_ARRSet
+
+/* TIM3 ARR 0x40005800, buffer bit (inferred) */
+
+undefined4 Tim3_M23_ARRSet(uint param_1,uint param_2)
+
+{
+  uint *puVar1;
+  
+  puVar1 = DAT_000080fc;
+  *DAT_000080fc = *DAT_000080fc & 0xffff0000 | param_1;
+  puVar1[3] = (param_2 & 1) << 7 | puVar1[3] & 0xffffff7f;
+  return 0;
+}
+
+// ===== 00008098 Tim3_M23_Cnt16Set
+
+/* TIM3 CNT 0x40005804 */
+
+undefined4 Tim3_M23_Cnt16Set(uint param_1)
+
+{
+  *DAT_00008110 = *DAT_00008110 & 0xffff0000 | param_1;
+  return 0;
+}
+
+// ===== 0000809a Tim3_M23_CCR_Set
+
+/* TIM3 CCR0A..CCR2B at 0x4000583C */
+
+undefined4 Tim3_M23_CCR_Set(int param_1,uint param_2)
+
+{
+  if (param_1 == 0) {
+    *DAT_00008114 = param_2 | DAT_00008128 & *DAT_00008114;
+    return 0;
+  }
+  if (param_1 == 1) {
+    DAT_00008114[1] = param_2 | DAT_00008128 & DAT_00008114[1];
+    return 0;
+  }
+  if (param_1 == 2) {
+    DAT_00008114[2] = param_2 | DAT_00008128 & DAT_00008114[2];
+    return 0;
+  }
+  if (param_1 == 3) {
+    DAT_00008114[3] = param_2 | DAT_00008128 & DAT_00008114[3];
+    return 0;
+  }
+  if (param_1 == 4) {
+    DAT_00008114[4] = param_2 | DAT_00008128 & DAT_00008114[4];
+    return 0;
+  }
+  if (param_1 == 5) {
+    DAT_00008114[5] = param_2 | DAT_00008128 & DAT_00008114[5];
+    return 0;
+  }
+  return 1;
+}
+
+// ===== 0000812c Tim3_M23_PortOutput_Cfg
+
+/* (inferred) */
+
+undefined8 Tim3_M23_PortOutput_Cfg(uint param_1,int param_2,undefined4 param_3,uint param_4)
+
+{
+  uint uVar1;
+  uint *puVar2;
+  uint local_18;
+  
+  puVar2 = DAT_0000839c;
+  uVar1 = DAT_00008398;
+  local_18 = param_4 & 0xffffff00;
+  if (param_1 == 0) {
+    DAT_0000839c[6] = DAT_0000839c[6] & 0xffffffef;
+    puVar2[4] = *(byte *)(param_2 + 1) & 7 | puVar2[4] & 0xfffffff8;
+    puVar2[4] = ((int)*(char *)(param_2 + 2) & 1U) << 3 | puVar2[4] & 0xfffffff7;
+    puVar2[6] = (*(byte *)(param_2 + 3) & 1) << 6 | puVar2[6] & 0xffffffbf;
+    *puVar2 = ((int)*(char *)(param_2 + 4) & 3U) << 0x15 | DAT_000083a0 & *puVar2;
+    puVar2[6] = puVar2[6] & 0xffffffdf;
+    puVar2[4] = ((int)*(char *)(param_2 + 6) & 7U) << 4 | puVar2[4] & 0xffffff8f;
+    puVar2[4] = ((int)*(char *)(param_2 + 7) & 1U) << 7 | puVar2[4] & 0xffffff7f;
+    puVar2[6] = (*(byte *)(param_2 + 8) & 1) << 7 | puVar2[6] & 0xffffff7f;
+    puVar2[6] = ((int)*(char *)(param_2 + 9) & 3U) << 0xc | uVar1 & puVar2[6];
+  }
+  else if (param_1 == 2) {
+    DAT_0000839c[8] = DAT_0000839c[8] & 0xffffffef;
+    puVar2[4] = ((int)*(char *)(param_2 + 1) & 7U) << 0x10 | DAT_000083ac & puVar2[4];
+    puVar2[4] = ((int)*(char *)(param_2 + 2) & 1U) << 0x13 | DAT_000083b0 & puVar2[4];
+    puVar2[8] = (*(byte *)(param_2 + 3) & 1) << 6 | puVar2[8] & 0xffffffbf;
+    *puVar2 = ((int)*(char *)(param_2 + 4) & 3U) << 0x15 | DAT_000083a0 & *puVar2;
+    puVar2[8] = puVar2[8] & 0xffffffdf;
+    puVar2[4] = ((int)*(char *)(param_2 + 6) & 7U) << 0x14 | DAT_000083b4 & puVar2[4];
+    puVar2[4] = ((int)*(char *)(param_2 + 7) & 1U) << 0x17 | DAT_000083b8 & puVar2[4];
+    puVar2[8] = (*(byte *)(param_2 + 8) & 1) << 7 | puVar2[8] & 0xffffff7f;
+    puVar2[8] = ((int)*(char *)(param_2 + 9) & 3U) << 0xc | uVar1 & puVar2[8];
+  }
+  else if (param_1 < 2) {
+    DAT_0000839c[7] = DAT_0000839c[7] & 0xffffffef;
+    puVar2[4] = ((int)*(char *)(param_2 + 1) & 7U) << 8 | DAT_00008394 & puVar2[4];
+    puVar2[4] = ((int)*(char *)(param_2 + 2) & 1U) << 0xb | DAT_000083a4 & puVar2[4];
+    puVar2[7] = (*(byte *)(param_2 + 3) & 1) << 6 | puVar2[7] & 0xffffffbf;
+    *puVar2 = ((int)*(char *)(param_2 + 4) & 3U) << 0x15 | DAT_000083a0 & *puVar2;
+    puVar2[7] = puVar2[7] & 0xffffffdf;
+    puVar2[4] = ((int)*(char *)(param_2 + 6) & 7U) << 0xc | DAT_000083a8 & puVar2[4];
+    puVar2[4] = ((int)*(char *)(param_2 + 7) & 1U) << 0xf | DAT_00008390 & puVar2[4];
+    puVar2[7] = (*(byte *)(param_2 + 8) & 1) << 7 | puVar2[7] & 0xffffff7f;
+    puVar2[7] = ((int)*(char *)(param_2 + 9) & 3U) << 0xc | uVar1 & puVar2[7];
+  }
+  else {
+    local_18 = CONCAT31((int3)(param_4 >> 8),1);
+  }
+  return CONCAT44(local_18,(int)(char)local_18);
+}
+
+// ===== 000083bc Tim3_M23_SetDeadTime
+
+/* TIM3 0x40005834 low byte (inferred) */
+
+undefined4 Tim3_M23_SetDeadTime(uint param_1)
+
+{
+  *DAT_000083d0 = param_1 | *DAT_000083d0 & 0xffffff00;
+  return 0;
 }
 
 // ===== 000083d4 Adt_ConfigPwm_frag_000083d4
@@ -389,9 +614,11 @@ void Adt_IrqChannel(char param_1)
   return;
 }
 
-// ===== 00008514 Adt_Init
+// ===== 00008514 Adt_CHxXPortCfg
 
-undefined4 Adt_Init(int param_1,int param_2,char *param_3)
+/* per-channel output config (inferred) */
+
+undefined4 Adt_CHxXPortCfg(int param_1,int param_2,char *param_3)
 
 {
   uint uVar1;
@@ -451,9 +678,11 @@ undefined4 Adt_Init(int param_1,int param_2,char *param_3)
   return 0;
 }
 
-// ===== 00008718 Adt_ConfigPwm
+// ===== 00008718 Adt_Init
 
-undefined4 Adt_ConfigPwm(int param_1,char *param_2)
+/* ADT units 0..2 (TIM4..6), count mode */
+
+undefined4 Adt_Init(int param_1,char *param_2)
 
 {
   char cVar1;
@@ -492,6 +721,20 @@ undefined4 Adt_StartCount(int param_1)
   iVar1 = param_1 * 0x400 + DAT_000087dc;
   if (param_1 < 3) {
     *(uint *)(iVar1 + 0x50) = *(uint *)(iVar1 + 0x50) | 1;
+    return 0;
+  }
+  return 4;
+}
+
+// ===== 000087c8 Adt_SetPeriod
+
+/* compiler fragment; callers: PowerHw_PwmInit */
+
+undefined4 Adt_SetPeriod(int param_1,undefined4 param_2)
+
+{
+  if (param_1 < 3) {
+    *(undefined4 *)(param_1 * 0x400 + DAT_00008820 + 4) = param_2;
     return 0;
   }
   return 4;
@@ -955,6 +1198,28 @@ undefined4 Gpio_WriteOutputIO(int param_1,uint param_2,int param_3)
   else {
     *puVar1 = uVar2 | *puVar1;
   }
+  return 0;
+}
+
+// ===== 00008df4 Gpio_SetAnalogMode
+
+/* compiler fragment; callers: Adc_Init */
+
+undefined4 Gpio_SetAnalogMode(int param_1,uint param_2)
+
+{
+  *(uint *)(param_1 + DAT_00008e30) = 1 << (param_2 & 0xff) | *(uint *)(param_1 + DAT_00008e30);
+  return 0;
+}
+
+// ===== 00008df8 Gpio_SetAfMode
+
+/* compiler fragment; callers: HostUart_Init,PowerHw_PwmInit */
+
+undefined4 Gpio_SetAfMode(int param_1,int param_2,undefined4 param_3)
+
+{
+  *(undefined4 *)(param_1 + param_2 * 4 + DAT_00008e08) = param_3;
   return 0;
 }
 

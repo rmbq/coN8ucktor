@@ -121,22 +121,22 @@ void Adc_Init(void)
   undefined4 local_34;
   undefined1 auStack_20 [24];
   
-  Wdt_frag_00008824(auStack_20,0x14);
-  Wdt_frag_00008824(&local_50,5);
-  Wdt_frag_00008824(&uStack_40,6);
-  Wdt_frag_00008824(auStack_38,0x18);
-  Wdt_frag_00008824(auStack_44,3);
-  Wdt_frag_00008824(auStack_48,4);
-  Wdt_frag_00008824(local_58,5);
+  __aeabi_memclr(auStack_20,0x14);
+  __aeabi_memclr(&local_50,5);
+  __aeabi_memclr(&uStack_40,6);
+  __aeabi_memclr(auStack_38,0x18);
+  __aeabi_memclr(auStack_44,3);
+  __aeabi_memclr(auStack_48,4);
+  __aeabi_memclr(local_58,5);
   Sysctrl_SetPeripheralGate(0x1c,1);
   Sysctrl_SetPeripheralGate(0x10,1);
   local_58[0] = 1;
   Gpio_Init(0,1,local_58);
-  Adc_Init_frag_00008df4(0,1);
+  Gpio_SetAnalogMode(0,1);
   Gpio_Init(0,2,local_58);
-  Adc_Init_frag_00008df4(0,2);
+  Gpio_SetAnalogMode(0,2);
   Gpio_Init(0,3,local_58);
-  Adc_Init_frag_00008df4(0,3);
+  Gpio_SetAnalogMode(0,3);
   Adc_Init_frag_000091a8();
   Adc_Init_frag_00009380();
   *DAT_00006c58 = *DAT_00006c58 & 0xfffffffd;
@@ -386,197 +386,6 @@ LAB_00006ce0:
 LAB_00006cf4:
   Gpio_WriteOutputIO(0x80,0xf,uVar1);
   return unaff_r7;
-}
-
-// ===== 00007ee4 Adc_Disable
-
-undefined4 Adc_Disable(void)
-
-{
-  uint *puVar1;
-  
-  puVar1 = DAT_00007f60;
-  *DAT_00007f60 = *DAT_00007f60 & 0xfffffffe;
-  *puVar1 = *puVar1 & 0xfffffffb;
-  *puVar1 = *puVar1 & 0xfffffff7;
-  *puVar1 = *puVar1 & 0xffffffef;
-  *puVar1 = *puVar1 & 0xffffffdf;
-  *puVar1 = *puVar1 & 0xffffffbf;
-  *puVar1 = *puVar1 & 0xffffff7f;
-  *puVar1 = DAT_00007f64 & *puVar1;
-  *puVar1 = DAT_00007f68 & *puVar1;
-  *puVar1 = DAT_00007f6c & *puVar1;
-  *puVar1 = DAT_00007f70 & *puVar1;
-  *puVar1 = DAT_00007f74 & *puVar1;
-  *puVar1 = DAT_00007f78 & *puVar1;
-  *puVar1 = DAT_00007f7c & *puVar1;
-  *puVar1 = DAT_00007f80 & *puVar1;
-  return 0;
-}
-
-// ===== 00007f84 frag_00007f84
-
-/* compiler fragment; callers:  */
-
-undefined4 frag_00007f84(void)
-
-{
-  *DAT_0000810c = *DAT_0000810c | 1;
-  return 0;
-}
-
-// ===== 00007f92 frag_00007f92
-
-/* compiler fragment; callers:  */
-
-undefined4 frag_00007f92(uint param_1)
-
-{
-  *DAT_00008110 = *DAT_00008110 & 0xffff0000 | param_1;
-  return 0;
-}
-
-// ===== 00007fa2 Adc_Init_Ddl
-
-undefined4 Adc_Init_Ddl(char *param_1)
-
-{
-  uint *puVar1;
-  
-  puVar1 = DAT_0000810c;
-  *DAT_0000810c = ((int)*param_1 & 3U) << 0xc | DAT_00008118 & *DAT_0000810c;
-  *puVar1 = ((int)param_1[2] & 7U) << 4 | *puVar1 & 0xffffff8f;
-  *puVar1 = ((int)param_1[3] & 1U) << 2 | *puVar1 & 0xfffffffb;
-  *puVar1 = ((int)param_1[4] & 1U) << 1 | *puVar1 & 0xfffffffd;
-  *puVar1 = ((int)param_1[5] & 1U) << 3 | *puVar1 & 0xfffffff7;
-  *puVar1 = (uint)(byte)param_1[6] << 0xe & (uint)puVar1 >> 0x10 | DAT_00008104 & *puVar1;
-  *puVar1 = ((byte)param_1[7] & 1) << 0x11 | DAT_0000811c & *puVar1;
-  *puVar1 = ((int)param_1[1] & 1U) << 0x1b | DAT_00008120 & *puVar1;
-  *DAT_00008124 = *(undefined4 *)(param_1 + 8);
-  return 0;
-}
-
-// ===== 0000804a Adc_SetRef
-
-undefined4 Adc_SetRef(int param_1,int param_2)
-
-{
-  uint *puVar1;
-  
-  puVar1 = DAT_00008074;
-  *DAT_00008074 = param_1 << 0xc & (uint)DAT_00008074 >> 0x12 | DAT_00008108 & *DAT_00008074;
-  *puVar1 = param_2 << 0xb & (uint)puVar1 >> 0x13 | DAT_00008100 & *puVar1;
-  return 0;
-}
-
-// ===== 0000807a Adc_ConfigDma
-
-undefined4 Adc_ConfigDma(uint param_1,uint param_2)
-
-{
-  uint *puVar1;
-  
-  puVar1 = DAT_000080fc;
-  *DAT_000080fc = *DAT_000080fc & 0xffff0000 | param_1;
-  puVar1[3] = (param_2 & 1) << 7 | puVar1[3] & 0xffffff7f;
-  return 0;
-}
-
-// ===== 0000809a Adc_SetSqrChannel
-
-undefined4 Adc_SetSqrChannel(int param_1,uint param_2)
-
-{
-  if (param_1 == 0) {
-    *DAT_00008114 = param_2 | DAT_00008128 & *DAT_00008114;
-    return 0;
-  }
-  if (param_1 == 1) {
-    DAT_00008114[1] = param_2 | DAT_00008128 & DAT_00008114[1];
-    return 0;
-  }
-  if (param_1 == 2) {
-    DAT_00008114[2] = param_2 | DAT_00008128 & DAT_00008114[2];
-    return 0;
-  }
-  if (param_1 == 3) {
-    DAT_00008114[3] = param_2 | DAT_00008128 & DAT_00008114[3];
-    return 0;
-  }
-  if (param_1 == 4) {
-    DAT_00008114[4] = param_2 | DAT_00008128 & DAT_00008114[4];
-    return 0;
-  }
-  if (param_1 == 5) {
-    DAT_00008114[5] = param_2 | DAT_00008128 & DAT_00008114[5];
-    return 0;
-  }
-  return 1;
-}
-
-// ===== 0000812c Adc_ConfigSequence
-
-undefined8 Adc_ConfigSequence(uint param_1,int param_2,undefined4 param_3,uint param_4)
-
-{
-  uint uVar1;
-  uint *puVar2;
-  uint local_18;
-  
-  puVar2 = DAT_0000839c;
-  uVar1 = DAT_00008398;
-  local_18 = param_4 & 0xffffff00;
-  if (param_1 == 0) {
-    DAT_0000839c[6] = DAT_0000839c[6] & 0xffffffef;
-    puVar2[4] = *(byte *)(param_2 + 1) & 7 | puVar2[4] & 0xfffffff8;
-    puVar2[4] = ((int)*(char *)(param_2 + 2) & 1U) << 3 | puVar2[4] & 0xfffffff7;
-    puVar2[6] = (*(byte *)(param_2 + 3) & 1) << 6 | puVar2[6] & 0xffffffbf;
-    *puVar2 = ((int)*(char *)(param_2 + 4) & 3U) << 0x15 | DAT_000083a0 & *puVar2;
-    puVar2[6] = puVar2[6] & 0xffffffdf;
-    puVar2[4] = ((int)*(char *)(param_2 + 6) & 7U) << 4 | puVar2[4] & 0xffffff8f;
-    puVar2[4] = ((int)*(char *)(param_2 + 7) & 1U) << 7 | puVar2[4] & 0xffffff7f;
-    puVar2[6] = (*(byte *)(param_2 + 8) & 1) << 7 | puVar2[6] & 0xffffff7f;
-    puVar2[6] = ((int)*(char *)(param_2 + 9) & 3U) << 0xc | uVar1 & puVar2[6];
-  }
-  else if (param_1 == 2) {
-    DAT_0000839c[8] = DAT_0000839c[8] & 0xffffffef;
-    puVar2[4] = ((int)*(char *)(param_2 + 1) & 7U) << 0x10 | DAT_000083ac & puVar2[4];
-    puVar2[4] = ((int)*(char *)(param_2 + 2) & 1U) << 0x13 | DAT_000083b0 & puVar2[4];
-    puVar2[8] = (*(byte *)(param_2 + 3) & 1) << 6 | puVar2[8] & 0xffffffbf;
-    *puVar2 = ((int)*(char *)(param_2 + 4) & 3U) << 0x15 | DAT_000083a0 & *puVar2;
-    puVar2[8] = puVar2[8] & 0xffffffdf;
-    puVar2[4] = ((int)*(char *)(param_2 + 6) & 7U) << 0x14 | DAT_000083b4 & puVar2[4];
-    puVar2[4] = ((int)*(char *)(param_2 + 7) & 1U) << 0x17 | DAT_000083b8 & puVar2[4];
-    puVar2[8] = (*(byte *)(param_2 + 8) & 1) << 7 | puVar2[8] & 0xffffff7f;
-    puVar2[8] = ((int)*(char *)(param_2 + 9) & 3U) << 0xc | uVar1 & puVar2[8];
-  }
-  else if (param_1 < 2) {
-    DAT_0000839c[7] = DAT_0000839c[7] & 0xffffffef;
-    puVar2[4] = ((int)*(char *)(param_2 + 1) & 7U) << 8 | DAT_00008394 & puVar2[4];
-    puVar2[4] = ((int)*(char *)(param_2 + 2) & 1U) << 0xb | DAT_000083a4 & puVar2[4];
-    puVar2[7] = (*(byte *)(param_2 + 3) & 1) << 6 | puVar2[7] & 0xffffffbf;
-    *puVar2 = ((int)*(char *)(param_2 + 4) & 3U) << 0x15 | DAT_000083a0 & *puVar2;
-    puVar2[7] = puVar2[7] & 0xffffffdf;
-    puVar2[4] = ((int)*(char *)(param_2 + 6) & 7U) << 0xc | DAT_000083a8 & puVar2[4];
-    puVar2[4] = ((int)*(char *)(param_2 + 7) & 1U) << 0xf | DAT_00008390 & puVar2[4];
-    puVar2[7] = (*(byte *)(param_2 + 8) & 1) << 7 | puVar2[7] & 0xffffff7f;
-    puVar2[7] = ((int)*(char *)(param_2 + 9) & 3U) << 0xc | uVar1 & puVar2[7];
-  }
-  else {
-    local_18 = CONCAT31((int3)(param_4 >> 8),1);
-  }
-  return CONCAT44(local_18,(int)(char)local_18);
-}
-
-// ===== 00008df4 Adc_Init_frag_00008df4
-
-/* compiler fragment; callers: Adc_Init */
-
-undefined4 Adc_Init_frag_00008df4(int param_1,uint param_2)
-
-{
-  *(uint *)(param_1 + DAT_00008e30) = 1 << (param_2 & 0xff) | *(uint *)(param_1 + DAT_00008e30);
-  return 0;
 }
 
 // ===== 00009020 Adc_IrqHandler

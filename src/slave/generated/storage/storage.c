@@ -243,9 +243,11 @@ undefined4 Flash_WriteByte(undefined1 *param_1)
   return 0;
 }
 
-// ===== 00003c3c Flash_SectorErase
+// ===== 00003c3c Flash_SetWaitCycle
 
-undefined4 Flash_SectorErase(int param_1)
+/* unlock 0x5A5A/0xA5A5 then set wait states */
+
+undefined4 Flash_SetWaitCycle(int param_1)
 
 {
   uint *puVar1;

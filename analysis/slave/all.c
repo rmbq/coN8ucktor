@@ -240,9 +240,11 @@ undefined4 Flash_WriteByte(undefined1 *param_1)
 }
 
 
-// ===== 00003c3c Flash_SectorErase
+// ===== 00003c3c Flash_SetWaitCycle
 
-undefined4 Flash_SectorErase(int param_1)
+/* unlock 0x5A5A/0xA5A5 then set wait states */
+
+undefined4 Flash_SetWaitCycle(int param_1)
 
 {
   uint *puVar1;
@@ -3766,7 +3768,7 @@ LAB_00005f72:
       if (param_1 == 5) {
         uVar2 = 0;
 LAB_00005f88:
-        Adc_SetSqrChannel(uVar2);
+        Tim3_M23_CCR_Set(uVar2);
         return unaff_r7;
       }
       if (param_1 == 6) {
@@ -3824,7 +3826,7 @@ LAB_00005fd4:
     goto LAB_00005fd4;
   }
   if (param_1 == 4) {
-    Adc_SetSqrChannel(1);
+    Tim3_M23_CCR_Set(1);
     return unaff_r7;
   }
   if (param_1 == 5) {
@@ -3897,9 +3899,9 @@ void PowerHw_PwmInit(void)
   undefined1 local_27;
   undefined2 local_26;
   
-  Wdt_frag_00008824(&local_38,0xc);
-  Wdt_frag_00008824(local_64,5);
-  Wdt_frag_00008824(&uStack_44,10);
+  __aeabi_memclr(&local_38,0xc);
+  __aeabi_memclr(local_64,5);
+  __aeabi_memclr(&uStack_44,10);
   Sysctrl_SetPeripheralGate(0x1c,1);
   Sysctrl_SetPeripheralGate(0xb,1);
   Sysctrl_SetPeripheralGate(8,1);
@@ -3907,13 +3909,13 @@ void PowerHw_PwmInit(void)
   uVar2 = 0;
   local_64[0] = 0;
   Gpio_Init(0x40,3,local_64);
-  HostUart_frag_00008df8(0x40,3,4);
+  Gpio_SetAfMode(0x40,3,4);
   Gpio_Init(0x40,4,local_64);
-  HostUart_frag_00008df8(0x40,4,6);
+  Gpio_SetAfMode(0x40,4,6);
   Gpio_Init(0x40,10,local_64);
-  HostUart_frag_00008df8(0x40,10,5);
+  Gpio_SetAfMode(0x40,10,5);
   Gpio_Init(0x40,0xe,local_64);
-  HostUart_frag_00008df8(0x40,0xe,3);
+  Gpio_SetAfMode(0x40,0xe,3);
   local_38 = 2;
   local_36 = 0;
   local_37 = 0;
@@ -3921,13 +3923,13 @@ void PowerHw_PwmInit(void)
   local_33 = 1;
   local_32 = 0;
   local_30 = 0;
-  Adc_Init_Ddl();
+  Tim3_Mode23_Init();
   uVar1 = __aeabi_uidivmod(*DAT_000063e4,DAT_000063e8);
-  Adc_ConfigDma(uVar1,1);
-  Adc_SetSqrChannel(0,2000);
-  Adc_SetSqrChannel(1,2000);
-  Adc_SetSqrChannel(2,2000);
-  Adc_SetSqrChannel(3,2000);
+  Tim3_M23_ARRSet(uVar1,1);
+  Tim3_M23_CCR_Set(0,2000);
+  Tim3_M23_CCR_Set(1,2000);
+  Tim3_M23_CCR_Set(2,2000);
+  Tim3_M23_CCR_Set(3,2000);
   local_43 = 6;
   local_42 = 0;
   local_41 = 1;
@@ -3936,47 +3938,47 @@ void PowerHw_PwmInit(void)
   local_3d = 0;
   local_3c = 1;
   local_3b = 0;
-  Adc_ConfigSequence(0,&uStack_44);
-  Adc_ConfigSequence(1,&uStack_44);
-  PowerHw_PwmInit_frag_000083bc(0);
-  PowerHw_PwmInit_frag_00008098(0);
-  Adc_Disable();
-  Adc_SetRef(1,0);
-  PowerHw_PwmInit_frag_00008078();
-  Wdt_frag_00008824(&uStack_50,10);
-  Wdt_frag_00008824(&local_2c,0x14);
-  Wdt_frag_00008824(local_6c,5);
+  Tim3_M23_PortOutput_Cfg(0,&uStack_44);
+  Tim3_M23_PortOutput_Cfg(1,&uStack_44);
+  Tim3_M23_SetDeadTime(0);
+  Tim3_M23_Cnt16Set(0);
+  Tim3_ClearIntFlags();
+  Tim3_M23_EnPWM_Output(1,0);
+  Tim3_M23_Run();
+  __aeabi_memclr(&uStack_50,10);
+  __aeabi_memclr(&local_2c,0x14);
+  __aeabi_memclr(local_6c,5);
   local_6c[0] = 0;
   Gpio_Init(0,0,local_6c);
-  HostUart_frag_00008df8(0,0,7);
+  Gpio_SetAfMode(0,0,7);
   Gpio_Init(0x40,0xf,local_6c);
-  HostUart_frag_00008df8(0x40,0xf,3);
+  Gpio_SetAfMode(0x40,0xf,3);
   Gpio_Init(0x40,0xd,local_6c);
-  HostUart_frag_00008df8(0x40,0xd,5);
+  Gpio_SetAfMode(0x40,0xd,5);
   Gpio_Init(0x40,6,local_6c);
-  HostUart_frag_00008df8(0x40,6,3);
+  Gpio_SetAfMode(0x40,6,3);
   Gpio_Init(0x40,7,local_6c);
-  HostUart_frag_00008df8(0x40,7,3);
+  Gpio_SetAfMode(0x40,7,3);
   Gpio_Init(0x40,8,local_6c);
-  HostUart_frag_00008df8(0x40,8,4);
+  Gpio_SetAfMode(0x40,8,4);
   local_2c = 2;
   local_2a = 0;
   local_2b = 0;
   local_28 = 0;
   local_27 = 1;
   local_26 = 0;
-  Bt_Mode0_Init(0,&local_2c);
-  Bt_Mode0_Init(1,&local_2c);
-  Bt_Mode0_Init(2,&local_2c);
+  Bt_Mode23_Init(0,&local_2c);
+  Bt_Mode23_Init(1,&local_2c);
+  Bt_Mode23_Init(2,&local_2c);
   local_78 = 1;
   uVar1 = __aeabi_uidivmod(*DAT_000063e4,DAT_000063e8);
-  Bt_fn_L1120(0,uVar1,1);
+  Bt_M23_ARRSet(0,uVar1,1);
   local_78 = 1;
   uVar1 = __aeabi_uidivmod(*DAT_000063e4,DAT_000063e8);
-  Bt_fn_L1120(1,uVar1,1);
+  Bt_M23_ARRSet(1,uVar1,1);
   local_78 = 1;
   uVar1 = __aeabi_uidivmod(*DAT_000063e4,DAT_000063e8);
-  Bt_fn_L1120(2,uVar1,1);
+  Bt_M23_ARRSet(2,uVar1,1);
   Bt_M23_CCR_Set(0,0,2000);
   Bt_M23_CCR_Set(0,1,2000);
   Bt_M23_CCR_Set(1,0,2000);
@@ -3991,50 +3993,50 @@ void PowerHw_PwmInit(void)
   local_49 = 0;
   local_48 = 1;
   local_47 = 0;
-  Bt_fn_7db4(0,&uStack_50);
-  Bt_fn_7db4(1,&uStack_50);
-  Bt_fn_7db4(2,&uStack_50);
-  Bt_fn_7e9c(0,0);
-  Bt_fn_7e9c(1,0);
-  Bt_fn_7e9c(2,0);
-  Bt_fn_7d08(0,0);
-  Bt_fn_7d08(1,0);
-  Bt_fn_7d08(2,0);
-  Bt_fn_L154(0);
-  Bt_fn_L154(1);
-  Bt_fn_L154(2);
-  Bt_fn_L1056(0,1,0);
-  Bt_fn_L1056(1,1,0);
-  Bt_fn_L1056(2,1,0);
-  Bt_fn_7c84(0);
-  Bt_fn_7c84(1);
-  Bt_fn_7c84(2);
-  Wdt_frag_00008824(local_74,5);
-  Wdt_frag_00008824(&local_78,3);
-  Wdt_frag_00008824(&local_5c,0xb);
+  Bt_M23_PortOutput_Cfg(0,&uStack_50);
+  Bt_M23_PortOutput_Cfg(1,&uStack_50);
+  Bt_M23_PortOutput_Cfg(2,&uStack_50);
+  Bt_M23_SetDeadTime(0,0);
+  Bt_M23_SetDeadTime(1,0);
+  Bt_M23_SetDeadTime(2,0);
+  Bt_M23_Cnt16Set(0,0);
+  Bt_M23_Cnt16Set(1,0);
+  Bt_M23_Cnt16Set(2,0);
+  Bt_ClearAllIntFlag(0);
+  Bt_ClearAllIntFlag(1);
+  Bt_ClearAllIntFlag(2);
+  Bt_M23_EnPWM_Output(0,1,0);
+  Bt_M23_EnPWM_Output(1,1,0);
+  Bt_M23_EnPWM_Output(2,1,0);
+  Bt_M23_Run(0);
+  Bt_M23_Run(1);
+  Bt_M23_Run(2);
+  __aeabi_memclr(local_74,5);
+  __aeabi_memclr(&local_78,3);
+  __aeabi_memclr(&local_5c,0xb);
   local_74[0] = 0;
   Gpio_Init(0,4,local_74);
-  HostUart_frag_00008df8(0,4,5);
+  Gpio_SetAfMode(0,4,5);
   Gpio_Init(0,8,local_74);
-  HostUart_frag_00008df8(0,8,6);
+  Gpio_SetAfMode(0,8,6);
   Gpio_Init(0,0xb,local_74);
-  HostUart_frag_00008df8(0,0xb,7);
+  Gpio_SetAfMode(0,0xb,7);
   Gpio_Init(0x40,0,local_74);
-  HostUart_frag_00008df8(0x40,0,4);
+  Gpio_SetAfMode(0x40,0,4);
   Gpio_Init(0x40,1,local_74);
-  HostUart_frag_00008df8(0x40,1,4);
+  Gpio_SetAfMode(0x40,1,4);
   Gpio_Init(0x40,0xb,local_74);
-  HostUart_frag_00008df8(0x40,0xb,5);
+  Gpio_SetAfMode(0x40,0xb,5);
   local_78 = CONCAT13((char)((uint)local_78 >> 0x18),0x100);
-  Adt_ConfigPwm(0,&local_78);
-  Adt_ConfigPwm(1,&local_78);
-  Adt_ConfigPwm(2,&local_78);
+  Adt_Init(0,&local_78);
+  Adt_Init(1,&local_78);
+  Adt_Init(2,&local_78);
   uVar1 = __aeabi_uidivmod(*DAT_000063e4,DAT_000063e8);
-  PowerHw_PwmInit_frag_000087c8(0,uVar1);
+  Adt_SetPeriod(0,uVar1);
   uVar1 = __aeabi_uidivmod(*DAT_000063e4,DAT_000063e8);
-  PowerHw_PwmInit_frag_000087c8(1,uVar1);
+  Adt_SetPeriod(1,uVar1);
   uVar1 = __aeabi_uidivmod(*DAT_000063e4,DAT_000064b4);
-  PowerHw_PwmInit_frag_000087c8(2,uVar1);
+  Adt_SetPeriod(2,uVar1);
   Adt_SetCompareValue(0,0,1000);
   Adt_SetCompareValue(0,1,1000);
   Adt_SetCompareValue(1,0,1000);
@@ -4047,12 +4049,12 @@ void PowerHw_PwmInit(void)
   local_59 = 0;
   local_58 = 0;
   local_56 = 0;
-  Adt_Init(0,0,&local_5c);
-  Adt_Init(0,1,&local_5c);
-  Adt_Init(1,0,&local_5c);
-  Adt_Init(1,1,&local_5c);
-  Adt_Init(2,0,&local_5c);
-  Adt_Init(2,1,&local_5c);
+  Adt_CHxXPortCfg(0,0,&local_5c);
+  Adt_CHxXPortCfg(0,1,&local_5c);
+  Adt_CHxXPortCfg(1,0,&local_5c);
+  Adt_CHxXPortCfg(1,1,&local_5c);
+  Adt_CHxXPortCfg(2,0,&local_5c);
+  Adt_CHxXPortCfg(2,1,&local_5c);
   Adt_StartCount(0);
   Adt_StartCount(1);
   Adt_StartCount(2);
@@ -4543,22 +4545,22 @@ void Adc_Init(void)
   undefined4 local_34;
   undefined1 auStack_20 [24];
   
-  Wdt_frag_00008824(auStack_20,0x14);
-  Wdt_frag_00008824(&local_50,5);
-  Wdt_frag_00008824(&uStack_40,6);
-  Wdt_frag_00008824(auStack_38,0x18);
-  Wdt_frag_00008824(auStack_44,3);
-  Wdt_frag_00008824(auStack_48,4);
-  Wdt_frag_00008824(local_58,5);
+  __aeabi_memclr(auStack_20,0x14);
+  __aeabi_memclr(&local_50,5);
+  __aeabi_memclr(&uStack_40,6);
+  __aeabi_memclr(auStack_38,0x18);
+  __aeabi_memclr(auStack_44,3);
+  __aeabi_memclr(auStack_48,4);
+  __aeabi_memclr(local_58,5);
   Sysctrl_SetPeripheralGate(0x1c,1);
   Sysctrl_SetPeripheralGate(0x10,1);
   local_58[0] = 1;
   Gpio_Init(0,1,local_58);
-  Adc_Init_frag_00008df4(0,1);
+  Gpio_SetAnalogMode(0,1);
   Gpio_Init(0,2,local_58);
-  Adc_Init_frag_00008df4(0,2);
+  Gpio_SetAnalogMode(0,2);
   Gpio_Init(0,3,local_58);
-  Adc_Init_frag_00008df4(0,3);
+  Gpio_SetAnalogMode(0,3);
   Adc_Init_frag_000091a8();
   Adc_Init_frag_00009380();
   *DAT_00006c58 = *DAT_00006c58 & 0xfffffffd;
@@ -4961,7 +4963,7 @@ undefined8 Board_GpioInit(void)
   undefined1 uStack_15;
   undefined4 uStack_14;
   
-  Wdt_frag_00008824(&local_18,5);
+  __aeabi_memclr(&local_18,5);
   Sysctrl_SetPeripheralGate(0x1c,1);
   AnalogMux_Select(0);
   Gpio_WriteOutputIO(0,6,0);
@@ -5621,11 +5623,11 @@ void PendSV_Handler(void)
 }
 
 
-// ===== 0000793c Bt_fn_L154
+// ===== 0000793c Bt_ClearAllIntFlag
 
 /* bt.c line 154 */
 
-undefined4 Bt_fn_L154(int param_1)
+undefined4 Bt_ClearAllIntFlag(int param_1)
 
 {
   int iVar1;
@@ -5677,11 +5679,11 @@ undefined4 Bt_IrqDispatch(uint param_1)
 }
 
 
-// ===== 000079fc Bt_Mode0_Init
+// ===== 000079fc Bt_Mode23_Init
 
-/* bt.c (inferred) */
+/* BT units 0..2 (TIM0..2) PWM mode */
 
-undefined8 Bt_Mode0_Init(byte param_1,char *param_2)
+undefined8 Bt_Mode23_Init(byte param_1,char *param_2)
 
 {
   uint uVar1;
@@ -5750,11 +5752,11 @@ LAB_000079e8:
 }
 
 
-// ===== 00007c34 Bt_fn_L1056
+// ===== 00007c34 Bt_M23_EnPWM_Output
 
 /* bt.c line 1056 */
 
-undefined4 Bt_fn_L1056(int param_1,uint param_2,uint param_3)
+undefined4 Bt_M23_EnPWM_Output(int param_1,uint param_2,uint param_3)
 
 {
   int iVar1;
@@ -5769,11 +5771,11 @@ undefined4 Bt_fn_L1056(int param_1,uint param_2,uint param_3)
 }
 
 
-// ===== 00007c84 Bt_fn_7c84
+// ===== 00007c84 Bt_M23_Run
 
 /* bt.c */
 
-undefined4 Bt_fn_7c84(int param_1)
+undefined4 Bt_M23_Run(int param_1)
 
 {
   int iVar1;
@@ -5787,11 +5789,11 @@ undefined4 Bt_fn_7c84(int param_1)
 }
 
 
-// ===== 00007cbc Bt_fn_L1120
+// ===== 00007cbc Bt_M23_ARRSet
 
 /* bt.c line 1120 */
 
-undefined4 Bt_fn_L1120(int param_1,uint param_2,uint param_3)
+undefined4 Bt_M23_ARRSet(int param_1,uint param_2,uint param_3)
 
 {
   uint *puVar1;
@@ -5806,11 +5808,11 @@ undefined4 Bt_fn_L1120(int param_1,uint param_2,uint param_3)
 }
 
 
-// ===== 00007d08 Bt_fn_7d08
+// ===== 00007d08 Bt_M23_Cnt16Set
 
 /* bt.c */
 
-longlong Bt_fn_7d08(int param_1,uint param_2,undefined4 param_3,uint param_4)
+longlong Bt_M23_Cnt16Set(int param_1,uint param_2,undefined4 param_3,uint param_4)
 
 {
   int iVar1;
@@ -5852,11 +5854,11 @@ undefined8 Bt_M23_CCR_Set(int param_1,int param_2,uint param_3,undefined4 param_
 }
 
 
-// ===== 00007db4 Bt_fn_7db4
+// ===== 00007db4 Bt_M23_PortOutput_Cfg
 
 /* bt.c */
 
-longlong Bt_fn_7db4(int param_1,int param_2,undefined4 param_3,uint param_4)
+longlong Bt_M23_PortOutput_Cfg(int param_1,int param_2,undefined4 param_3,uint param_4)
 
 {
   int iVar1;
@@ -5886,11 +5888,11 @@ longlong Bt_fn_7db4(int param_1,int param_2,undefined4 param_3,uint param_4)
 }
 
 
-// ===== 00007e9c Bt_fn_7e9c
+// ===== 00007e9c Bt_M23_SetDeadTime
 
-/* bt.c */
+/* (inferred) */
 
-longlong Bt_fn_7e9c(int param_1,uint param_2,undefined4 param_3,uint param_4)
+longlong Bt_M23_SetDeadTime(int param_1,uint param_2,undefined4 param_3,uint param_4)
 
 {
   int iVar1;
@@ -5904,9 +5906,11 @@ longlong Bt_fn_7e9c(int param_1,uint param_2,undefined4 param_3,uint param_4)
 }
 
 
-// ===== 00007ee4 Adc_Disable
+// ===== 00007ee4 Tim3_ClearIntFlags
 
-undefined4 Adc_Disable(void)
+/* TIM3 0x40005814 */
+
+undefined4 Tim3_ClearIntFlags(void)
 
 {
   uint *puVar1;
@@ -5955,9 +5959,11 @@ undefined4 frag_00007f92(uint param_1)
 }
 
 
-// ===== 00007fa2 Adc_Init_Ddl
+// ===== 00007fa2 Tim3_Mode23_Init
 
-undefined4 Adc_Init_Ddl(char *param_1)
+/* TIM3 M23CR 0x4000580C */
+
+undefined4 Tim3_Mode23_Init(char *param_1)
 
 {
   uint *puVar1;
@@ -5976,9 +5982,11 @@ undefined4 Adc_Init_Ddl(char *param_1)
 }
 
 
-// ===== 0000804a Adc_SetRef
+// ===== 0000804a Tim3_M23_EnPWM_Output
 
-undefined4 Adc_SetRef(int param_1,int param_2)
+/* TIM3 0x40005830 bits 11/12 (inferred) */
+
+undefined4 Tim3_M23_EnPWM_Output(int param_1,int param_2)
 
 {
   uint *puVar1;
@@ -5990,11 +5998,11 @@ undefined4 Adc_SetRef(int param_1,int param_2)
 }
 
 
-// ===== 00008078 PowerHw_PwmInit_frag_00008078
+// ===== 00008078 Tim3_M23_Run
 
-/* compiler fragment; callers: PowerHw_PwmInit */
+/* TIM3 M23CR.CTEN */
 
-undefined4 PowerHw_PwmInit_frag_00008078(void)
+undefined4 Tim3_M23_Run(void)
 
 {
   *DAT_0000810c = *DAT_0000810c | 1;
@@ -6002,9 +6010,11 @@ undefined4 PowerHw_PwmInit_frag_00008078(void)
 }
 
 
-// ===== 0000807a Adc_ConfigDma
+// ===== 0000807a Tim3_M23_ARRSet
 
-undefined4 Adc_ConfigDma(uint param_1,uint param_2)
+/* TIM3 ARR 0x40005800, buffer bit (inferred) */
+
+undefined4 Tim3_M23_ARRSet(uint param_1,uint param_2)
 
 {
   uint *puVar1;
@@ -6016,11 +6026,11 @@ undefined4 Adc_ConfigDma(uint param_1,uint param_2)
 }
 
 
-// ===== 00008098 PowerHw_PwmInit_frag_00008098
+// ===== 00008098 Tim3_M23_Cnt16Set
 
-/* compiler fragment; callers: PowerHw_PwmInit */
+/* TIM3 CNT 0x40005804 */
 
-undefined4 PowerHw_PwmInit_frag_00008098(uint param_1)
+undefined4 Tim3_M23_Cnt16Set(uint param_1)
 
 {
   *DAT_00008110 = *DAT_00008110 & 0xffff0000 | param_1;
@@ -6028,9 +6038,11 @@ undefined4 PowerHw_PwmInit_frag_00008098(uint param_1)
 }
 
 
-// ===== 0000809a Adc_SetSqrChannel
+// ===== 0000809a Tim3_M23_CCR_Set
 
-undefined4 Adc_SetSqrChannel(int param_1,uint param_2)
+/* TIM3 CCR0A..CCR2B at 0x4000583C */
+
+undefined4 Tim3_M23_CCR_Set(int param_1,uint param_2)
 
 {
   if (param_1 == 0) {
@@ -6061,9 +6073,11 @@ undefined4 Adc_SetSqrChannel(int param_1,uint param_2)
 }
 
 
-// ===== 0000812c Adc_ConfigSequence
+// ===== 0000812c Tim3_M23_PortOutput_Cfg
 
-undefined8 Adc_ConfigSequence(uint param_1,int param_2,undefined4 param_3,uint param_4)
+/* (inferred) */
+
+undefined8 Tim3_M23_PortOutput_Cfg(uint param_1,int param_2,undefined4 param_3,uint param_4)
 
 {
   uint uVar1;
@@ -6116,11 +6130,11 @@ undefined8 Adc_ConfigSequence(uint param_1,int param_2,undefined4 param_3,uint p
 }
 
 
-// ===== 000083bc PowerHw_PwmInit_frag_000083bc
+// ===== 000083bc Tim3_M23_SetDeadTime
 
-/* compiler fragment; callers: PowerHw_PwmInit */
+/* TIM3 0x40005834 low byte (inferred) */
 
-undefined4 PowerHw_PwmInit_frag_000083bc(uint param_1)
+undefined4 Tim3_M23_SetDeadTime(uint param_1)
 
 {
   *DAT_000083d0 = param_1 | *DAT_000083d0 & 0xffffff00;
@@ -6239,9 +6253,11 @@ void Adt_IrqChannel(char param_1)
 }
 
 
-// ===== 00008514 Adt_Init
+// ===== 00008514 Adt_CHxXPortCfg
 
-undefined4 Adt_Init(int param_1,int param_2,char *param_3)
+/* per-channel output config (inferred) */
+
+undefined4 Adt_CHxXPortCfg(int param_1,int param_2,char *param_3)
 
 {
   uint uVar1;
@@ -6302,9 +6318,11 @@ undefined4 Adt_Init(int param_1,int param_2,char *param_3)
 }
 
 
-// ===== 00008718 Adt_ConfigPwm
+// ===== 00008718 Adt_Init
 
-undefined4 Adt_ConfigPwm(int param_1,char *param_2)
+/* ADT units 0..2 (TIM4..6), count mode */
+
+undefined4 Adt_Init(int param_1,char *param_2)
 
 {
   char cVar1;
@@ -6350,11 +6368,11 @@ undefined4 Adt_StartCount(int param_1)
 }
 
 
-// ===== 000087c8 PowerHw_PwmInit_frag_000087c8
+// ===== 000087c8 Adt_SetPeriod
 
 /* compiler fragment; callers: PowerHw_PwmInit */
 
-undefined4 PowerHw_PwmInit_frag_000087c8(int param_1,undefined4 param_2)
+undefined4 Adt_SetPeriod(int param_1,undefined4 param_2)
 
 {
   if (param_1 < 3) {
@@ -6395,13 +6413,11 @@ undefined4 Adt_SetCompareValue(int param_1,int param_2,undefined4 param_3)
 }
 
 
-// ===== 00008824 Wdt_frag_00008824
+// ===== 00008824 __aeabi_memclr
 
-/* compiler fragment; callers:
-   Adc_Init,Board_GpioInit,HostLink_DmaInit,HostUart_Init,PowerHw_PwmInit,SystemClock_Init,Wdt_Setup
-    */
+/* DDL_ZERO_STRUCT */
 
-undefined4 Wdt_frag_00008824(int param_1,int param_2)
+undefined4 __aeabi_memclr(int param_1,int param_2)
 
 {
   undefined4 unaff_r7;
@@ -6922,11 +6938,11 @@ uint Out_frag_00008dd6(int param_1,uint param_2)
 }
 
 
-// ===== 00008df4 Adc_Init_frag_00008df4
+// ===== 00008df4 Gpio_SetAnalogMode
 
 /* compiler fragment; callers: Adc_Init */
 
-undefined4 Adc_Init_frag_00008df4(int param_1,uint param_2)
+undefined4 Gpio_SetAnalogMode(int param_1,uint param_2)
 
 {
   *(uint *)(param_1 + DAT_00008e30) = 1 << (param_2 & 0xff) | *(uint *)(param_1 + DAT_00008e30);
@@ -6934,11 +6950,11 @@ undefined4 Adc_Init_frag_00008df4(int param_1,uint param_2)
 }
 
 
-// ===== 00008df8 HostUart_frag_00008df8
+// ===== 00008df8 Gpio_SetAfMode
 
 /* compiler fragment; callers: HostUart_Init,PowerHw_PwmInit */
 
-undefined4 HostUart_frag_00008df8(int param_1,int param_2,undefined4 param_3)
+undefined4 Gpio_SetAfMode(int param_1,int param_2,undefined4 param_3)
 
 {
   *(undefined4 *)(param_1 + param_2 * 4 + DAT_00008e08) = param_3;
@@ -7035,10 +7051,10 @@ undefined8 SystemClock_Init(void)
   undefined1 local_12;
   undefined1 uStack_11;
   
-  Wdt_frag_00008824(&local_14,3);
-  Wdt_frag_00008824(&local_18,4);
+  __aeabi_memclr(&local_14,3);
+  __aeabi_memclr(&local_18,4);
   Sysctrl_SetPeripheralGate(0x1f,1);
-  Flash_SectorErase(1);
+  Flash_SetWaitCycle(1);
   Sysctrl_GetTrim(0);
   local_18 = 0;
   local_17 = 4;
@@ -7065,7 +7081,7 @@ undefined8 Wdt_Setup(void)
   undefined1 local_f;
   undefined6 uStack_e;
   
-  Wdt_frag_00008824(&local_10,8);
+  __aeabi_memclr(&local_10,8);
   Sysctrl_SetPeripheralGate(0xf,1);
   local_10 = 0xb;
   local_f = 0;
@@ -9413,7 +9429,7 @@ void HostLink_DmaInit(void)
   undefined1 local_1c;
   undefined1 local_1b;
   
-  Wdt_frag_00008824(local_30,0x18);
+  __aeabi_memclr(local_30,0x18);
   Uart_EnableIrq(0,3);
   Uart_EnableIrq(0,4);
   iVar1 = DAT_0000a580;
@@ -9499,19 +9515,19 @@ void HostUart_Init(void)
   undefined4 *local_18;
   undefined1 local_14;
   
-  Wdt_frag_00008824(local_48,5);
-  Wdt_frag_00008824(&local_20,0x10);
-  Wdt_frag_00008824(&local_34,0x14);
-  Wdt_frag_00008824(&local_40,0xc);
+  __aeabi_memclr(local_48,5);
+  __aeabi_memclr(&local_20,0x10);
+  __aeabi_memclr(&local_34,0x14);
+  __aeabi_memclr(&local_40,0xc);
   Sysctrl_SetPeripheralGate(0x1c,1);
   Sysctrl_SetPeripheralGate(0,1);
   Sysctrl_SetPeripheralGate(0x1d,1);
   local_48[0] = 0;
   Gpio_Init(0,9,local_48);
-  HostUart_frag_00008df8(0,9,1);
+  Gpio_SetAfMode(0,9,1);
   local_48[0] = 1;
   Gpio_Init(0,10,local_48);
-  HostUart_frag_00008df8(0,10,1);
+  Gpio_SetAfMode(0,10,1);
   local_2c = DAT_0000a58c;
   local_34 = DAT_0000a590;
   local_30 = DAT_0000a594;

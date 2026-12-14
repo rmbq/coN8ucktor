@@ -128,6 +128,8 @@ main 0x8F68: Board_Init (clock, watchdog, PWM, calibration, settings, GPIO, ADC,
 | `host/startup/vectors.c`, `slave/startup/vectors.c` | Vector tables with handler names |
 | `host/generated/**` | Ghidra pseudocode of all 1465 host functions, by subsystem |
 | `slave/generated/**` | Ghidra pseudocode of all 339 slave functions, by subsystem |
+| `bsp/` | Board-support layer for your own firmware (pins, clocks, LCD driver, PWM map); see `bsp/README.md` |
+| `../docs/hardware.md` | Hardware reference for both boards, with the source of every value |
 
 ## How the names were produced and how certain they are
 

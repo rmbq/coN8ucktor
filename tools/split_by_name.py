@@ -49,7 +49,7 @@ SLAVE_RULES = [
     (r"^(SelfTest_)", "app/self_test.c"),
     (r"^(HostLink_|HostUart_|Link_|Boot_|Uart_Dma|Uart_Tx)", "app/host_link.c"),
     (r"^(main|SystemClock_Init|SysTick_Handler|delay1ms|App_InitChannels)$", "app/main.c"),
-    (r"^(Bt_|Adt_|Uart_|Dma_|Gpio_|Sysctrl_|Vc_|Lvd_|I2c_|NVIC|EnableNvic|SysTick_Config|SystemCoreClockUpdate|DDL_|Flash_Irq)", "ddl/hc32f030_ddl.c"),
+    (r"^(Bt_|Adt_|Tim3_|Uart_|Dma_|Gpio_|Sysctrl_|Vc_|Lvd_|I2c_|NVIC|EnableNvic|SysTick_Config|SystemCoreClockUpdate|DDL_|Flash_Irq)", "ddl/hc32f030_ddl.c"),
     (r"_IRQHandler$|_Handler$", "startup/handlers.c"),
     (r"^(__aeabi|__rt|__scatter|__decompress|_sys|mem|exit)", "third_party/libc/libc.c"),
 ]

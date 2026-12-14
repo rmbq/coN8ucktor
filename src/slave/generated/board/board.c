@@ -135,7 +135,7 @@ undefined8 Board_GpioInit(void)
   undefined1 uStack_15;
   undefined4 uStack_14;
   
-  Wdt_frag_00008824(&local_18,5);
+  __aeabi_memclr(&local_18,5);
   Sysctrl_SetPeripheralGate(0x1c,1);
   AnalogMux_Select(0);
   Gpio_WriteOutputIO(0,6,0);
@@ -367,26 +367,6 @@ undefined4 Leds_Tick(undefined4 param_1,undefined4 param_2,undefined4 param_3,un
   return param_4;
 }
 
-// ===== 00008824 Wdt_frag_00008824
-
-/* compiler fragment; callers:
-   Adc_Init,Board_GpioInit,HostLink_DmaInit,HostUart_Init,PowerHw_PwmInit,SystemClock_Init,Wdt_Setup
-    */
-
-undefined4 Wdt_frag_00008824(int param_1,int param_2)
-
-{
-  undefined4 unaff_r7;
-  
-  if (param_1 == 0) {
-    return 0;
-  }
-  if (param_2 != 0) {
-    __aeabi_memclr();
-  }
-  return unaff_r7;
-}
-
 // ===== 00008dd6 Out_frag_00008dd6
 
 /* compiler fragment; callers: Out_PA6_Set,Out_PD1_Set */
@@ -421,7 +401,7 @@ undefined8 Wdt_Setup(void)
   undefined1 local_f;
   undefined6 uStack_e;
   
-  Wdt_frag_00008824(&local_10,8);
+  __aeabi_memclr(&local_10,8);
   Sysctrl_SetPeripheralGate(0xf,1);
   local_10 = 0xb;
   local_f = 0;

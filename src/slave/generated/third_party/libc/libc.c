@@ -328,6 +328,24 @@ undefined4 memcmp(byte *param_1,byte *param_2,int param_3)
   return 1;
 }
 
+// ===== 00008824 __aeabi_memclr
+
+/* DDL_ZERO_STRUCT */
+
+undefined4 __aeabi_memclr(int param_1,int param_2)
+
+{
+  undefined4 unaff_r7;
+  
+  if (param_1 == 0) {
+    return 0;
+  }
+  if (param_2 != 0) {
+    __aeabi_memclr();
+  }
+  return unaff_r7;
+}
+
 // ===== 00009508 __aeabi_lmul
 
 undefined8 __aeabi_lmul(uint param_1,int param_2,uint param_3,int param_4)
