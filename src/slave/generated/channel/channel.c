@@ -1,51 +1,16 @@
 /*
- * generated/channel/channel.c
+ * channel/channel.c
  *
- * Ghidra 12.2 decompiler output (not original source). Function names were
- * assigned during analysis; FUN_xxxxxxxx are still unidentified. DAT_xxxxxxxx
- * are literal-pool constants in flash; see analysis/slave/functions.tsv.
- * Address range: 0x08002800 .. 0x08003e6c
+ * Ghidra 12.2 decompiler output (not original source), grouped by function
+ * name. Names were assigned during analysis (see analysis/slave/); DAT_xxxxxxxx
+ * are literal-pool constants in flash. Compiler-outlined fragments are named
+ * <owner>_frag_<addr> and placed with their owner.
  */
 #include "ghidra_types.h"
 
-// ===== 08002968 ChannelBase_ctor
+// ===== 00003ca0 Meter_Init
 
-undefined1 * ChannelBase_ctor(undefined1 *param_1)
-
-{
-  Meter_Init(param_1 + 0xc);
-  Filter_Init(param_1 + 0x50);
-  *param_1 = 0;
-  param_1[2] = 2;
-  *(undefined4 *)(param_1 + 8) = 0;
-  return param_1;
-}
-
-// ===== 0800296c ChannelDerived_ctor
-
-int ChannelDerived_ctor(int param_1)
-
-{
-  ChannelBase_ctor();
-  *(undefined1 *)(param_1 + 0x74) = 0;
-  return param_1;
-}
-
-// ===== 08002970 Channel_ctor
-
-int Channel_ctor(int param_1)
-
-{
-  ChannelDerived_ctor();
-  Filter_Reset(param_1 + 0x50,3);
-  Filter_SetThreshold(param_1 + 0x50,5000);
-  *(undefined2 *)(param_1 + 0xca) = 0;
-  return param_1;
-}
-
-// ===== 08002974 Meter_Init
-
-/* capacity/energy meter: zero counters, default temperature 25 C */
+/* exact 1.00 from 0x08002974 */
 
 void Meter_Init(int param_1)
 
@@ -65,29 +30,24 @@ void Meter_Init(int param_1)
   return;
 }
 
-// ===== 080029a2 Meter_Reset
+// ===== 00003cca Meter_Reset
 
-/* clear instantaneous values and counters */
-
-void Meter_Reset(undefined4 *param_1)
+void Meter_Reset(int param_1)
 
 {
-  param_1[6] = 0;
-  param_1[5] = 0;
-  param_1[8] = 0;
-  param_1[0xc] = 0;
-  *(undefined1 *)(param_1 + 0xd) = 0;
-  param_1[9] = 0;
-  param_1[10] = 0;
-  param_1[0xb] = 0;
-  *param_1 = 0;
-  param_1[1] = 0;
+  *(undefined4 *)(param_1 + 0x18) = 0;
+  *(undefined4 *)(param_1 + 0x14) = 0;
+  *(undefined4 *)(param_1 + 0x20) = 0;
+  *(undefined4 *)(param_1 + 0x30) = 0;
+  *(undefined1 *)(param_1 + 0x34) = 0;
+  *(undefined4 *)(param_1 + 0x24) = 0;
+  Meter_ResetTotals();
   return;
 }
 
-// ===== 080029b6 Meter_ResetTotals
+// ===== 00003ce6 Meter_ResetTotals
 
-/* clear mAh/mWh totals */
+/* exact 1.00 from 0x080029b6 */
 
 void Meter_ResetTotals(undefined4 *param_1)
 
@@ -99,60 +59,63 @@ void Meter_ResetTotals(undefined4 *param_1)
   return;
 }
 
-// ===== 080029c2 Meter_Integrate
+// ===== 00003cf2 Meter_Integrate
 
-/* integrate current (97 % factor) to mAh and power to mWh over dt ms */
-
-void Meter_Integrate(uint *param_1,int param_2)
+undefined8 Meter_Integrate(uint *param_1,int param_2)
 
 {
   uint uVar1;
-  uint uVar2;
-  uint uVar3;
-  bool bVar4;
+  int iVar2;
+  uint extraout_r1;
+  uint extraout_r1_00;
+  int iVar3;
+  uint uVar4;
+  bool bVar5;
+  uint local_1c;
   
-  uVar1 = 0;
-  uVar2 = param_1[6];
-  bVar4 = -1 < (int)uVar2;
-  if (!bVar4) {
-    uVar2 = -uVar2;
+  iVar3 = 0;
+  uVar1 = param_1[6];
+  bVar5 = (int)uVar1 < 0;
+  if (bVar5) {
+    uVar1 = -uVar1;
   }
-  uVar3 = param_2 * ((int)(uVar2 * 0x61) / 100) + *param_1;
-  *param_1 = uVar3;
-  uVar2 = DAT_080036e4;
-  if (DAT_080036e4 <= uVar3) {
-    uVar1 = uVar3 / DAT_080036e8;
-    *param_1 = uVar3 - DAT_080036e8 * uVar1;
+  local_1c = (uint)bVar5;
+  uVar4 = *param_1;
+  iVar2 = __aeabi_idivmod(uVar1 * 0x61,100);
+  uVar4 = uVar4 + param_2 * iVar2;
+  if (DAT_00003e3c <= uVar4) {
+    iVar3 = __aeabi_uidivmod(uVar4,DAT_00003e40);
+    __aeabi_uidivmod(uVar4,DAT_00003e40);
+    uVar4 = extraout_r1;
   }
-  if (bVar4) {
-    param_1[10] = uVar1 + param_1[10];
+  *param_1 = uVar4;
+  iVar2 = iVar3;
+  if (local_1c != 0) {
+    iVar2 = -iVar3;
   }
-  else {
-    param_1[10] = param_1[10] - uVar1;
+  param_1[10] = param_1[10] + iVar2;
+  uVar1 = param_1[8];
+  bVar5 = (int)uVar1 < 0;
+  if (bVar5) {
+    uVar1 = -uVar1;
   }
-  uVar3 = param_1[8];
-  bVar4 = -1 < (int)uVar3;
-  if (!bVar4) {
-    uVar3 = -uVar3;
+  uVar1 = param_1[1] + param_2 * uVar1;
+  if (DAT_00003e3c <= uVar1) {
+    iVar3 = __aeabi_uidivmod(uVar1,DAT_00003e40);
+    __aeabi_uidivmod(uVar1,DAT_00003e40);
+    uVar1 = extraout_r1_00;
   }
-  uVar3 = param_2 * uVar3 + param_1[1];
-  param_1[1] = uVar3;
-  if (uVar2 <= uVar3) {
-    uVar1 = uVar3 / DAT_080036e8;
-    param_1[1] = uVar3 - DAT_080036e8 * uVar1;
+  param_1[1] = uVar1;
+  if (bVar5) {
+    iVar3 = -iVar3;
   }
-  if (bVar4) {
-    param_1[0xb] = uVar1 + param_1[0xb];
-  }
-  else {
-    param_1[0xb] = param_1[0xb] - uVar1;
-  }
-  return;
+  param_1[0xb] = param_1[0xb] + iVar3;
+  return CONCAT44(param_2,local_1c);
 }
 
-// ===== 08002a4c Channel_Construct
+// ===== 00003d88 Channel_Construct
 
-/* this->hw = power stage, this->chem = chemistry detector */
+/* exact 1.00 from 0x08002a4c */
 
 int Channel_Construct(int param_1,undefined4 param_2,undefined4 param_3)
 
@@ -163,143 +126,72 @@ int Channel_Construct(int param_1,undefined4 param_2,undefined4 param_3)
   return param_1;
 }
 
-// ===== 08002a60 Channel_ReadMeasurements
+// ===== 00003d9c Channel_ReadMeasurements
 
-/* copy voltage/current/temperatures from the power stage */
+/* fuzzy 0.85 from 0x08002a60 */
 
 void Channel_ReadMeasurements(int param_1)
 
 {
   undefined1 uVar1;
+  int iVar2;
   
   PowerStage_Update(*(undefined4 *)(param_1 + 0x44));
-  *(int *)(param_1 + 0x24) = (int)*(short *)(*(int *)(param_1 + 0x44) + 4);
-  *(uint *)(param_1 + 0x18) = (uint)*(ushort *)(*(int *)(param_1 + 0x44) + 8);
-  *(int *)(param_1 + 0x1c) = (int)*(short *)(*(int *)(param_1 + 0x44) + 6);
-  *(undefined1 *)(param_1 + 0x41) = *(undefined1 *)(*(int *)(param_1 + 0x44) + 0xc);
+  iVar2 = *(int *)(param_1 + 0x44);
+  *(int *)(param_1 + 0x24) = (int)*(short *)(iVar2 + 4);
+  *(uint *)(param_1 + 0x18) = (uint)*(ushort *)(iVar2 + 8);
+  *(int *)(param_1 + 0x1c) = (int)*(short *)(iVar2 + 6);
+  *(undefined1 *)(param_1 + 0x41) = *(undefined1 *)(iVar2 + 0xc);
   *(undefined1 *)(param_1 + 0x42) = *(undefined1 *)(*(int *)(param_1 + 0x44) + 0xd);
   uVar1 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
   *(undefined1 *)(param_1 + 0x16) = uVar1;
   return;
 }
 
-// ===== 08002a9e Channel_AutoStartCheck
+// ===== 00003dd4 Channel_AutoStartCheck
 
-/* battery presence debounce (500 ms) before auto start */
-
-undefined8 Channel_AutoStartCheck(undefined1 *param_1,short param_2)
+void Channel_AutoStartCheck(int param_1,short param_2)
 
 {
-  short sVar1;
+  ushort uVar1;
   char cVar2;
-  int iVar3;
-  uint uVar4;
-  int iVar5;
-  uint uVar6;
+  ushort *puVar3;
   
-  if ((param_1[0x16] == '\x04') || ('\x02' < (char)param_1[0x14])) {
-    uVar4 = 0;
-    *(undefined2 *)(param_1 + 0xca) = 0;
+  puVar3 = (ushort *)(param_1 + 0xca);
+  if ((*(char *)(param_1 + 0x16) == '\x04') || ('\x02' < *(char *)(param_1 + 0x14))) {
+    *puVar3 = 0;
   }
   else {
-    sVar1 = *(short *)(param_1 + 0xca);
-    *(short *)(param_1 + 0xca) = param_2 + sVar1;
-    uVar4 = (uint)(ushort)(param_2 + sVar1);
-    if (500 < uVar4) {
-      uVar4 = (uint)*(ushort *)(DAT_080036ec + 4);
-      cVar2 = DAT_080036ec[1];
-      iVar5 = (int)*DAT_080036ec;
-      if (iVar5 == 4) {
-        uVar6 = 0;
-        if (param_1[2] != '\x02') {
-          uVar6 = 4;
-        }
-        iVar5 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
-        if (iVar5 == 4) {
-          uVar6 = uVar6 | 1;
-        }
-        if (uVar6 == 0) {
-          *param_1 = 4;
-          param_1[1] = cVar2;
-          param_1[2] = 0;
-          *(uint *)(param_1 + 4) = uVar4;
-        }
-        return CONCAT44(4,uVar6);
+    uVar1 = *puVar3;
+    *puVar3 = uVar1 + param_2;
+    if (500 < (ushort)(uVar1 + param_2)) {
+      cVar2 = *DAT_00003e44;
+      if (cVar2 == '\x04') {
+        Channel_RequestMode4();
+        return;
       }
-      if (iVar5 == 1) {
-        uVar6 = 0;
-        if (param_1[2] != '\x02') {
-          uVar6 = 4;
-        }
-        iVar5 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
-        if (iVar5 == 4) {
-          uVar6 = uVar6 | 1;
-        }
-        if (uVar6 == 0) {
-          *param_1 = 1;
-          param_1[1] = cVar2;
-          param_1[2] = 0;
-          *(uint *)(param_1 + 4) = uVar4;
-        }
-        return CONCAT44(1,uVar6);
+      if (cVar2 == '\x01') {
+        Channel_RequestMode1();
+        return;
       }
-      if (iVar5 == 3) {
-        uVar6 = 0;
-        if (param_1[2] != '\x02') {
-          uVar6 = 4;
-        }
-        iVar5 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
-        if (iVar5 == 4) {
-          uVar6 = uVar6 | 1;
-        }
-        if (uVar6 == 0) {
-          *param_1 = 3;
-          param_1[1] = cVar2;
-          param_1[2] = 0;
-          *(uint *)(param_1 + 4) = uVar4;
-        }
-        return CONCAT44(3,uVar6);
+      if (cVar2 == '\x03') {
+        Channel_RequestMode3();
+        return;
       }
-      if (iVar5 == 2) {
-        uVar6 = 0;
-        if (param_1[2] != '\x02') {
-          uVar6 = 4;
-        }
-        iVar5 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
-        if (iVar5 == 4) {
-          uVar6 = uVar6 | 1;
-        }
-        if (uVar6 == 0) {
-          *param_1 = 2;
-          param_1[1] = cVar2;
-          param_1[2] = 0;
-          *(uint *)(param_1 + 4) = uVar4;
-        }
-        return CONCAT44(2,uVar6);
+      if (cVar2 == '\x02') {
+        Channel_RequestMode2();
+        return;
       }
-      uVar6 = 0;
-      if (param_1[2] != '\x02') {
-        uVar6 = 4;
-      }
-      iVar3 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
-      if (iVar3 == 4) {
-        uVar6 = uVar6 | 1;
-      }
-      if (uVar6 == 0) {
-        *param_1 = 0;
-        param_1[1] = cVar2;
-        param_1[2] = 0;
-        *(uint *)(param_1 + 4) = uVar4;
-      }
-      return CONCAT44(iVar5,uVar6);
+      Channel_RequestMode0(param_1,(int)DAT_00003e44[1],*(undefined2 *)(DAT_00003e44 + 4));
+      return;
     }
   }
-  return CONCAT44(uVar4,param_1);
+  return;
 }
 
-// ===== 08002af4 Channel_Abort
+// ===== 00003e48 Channel_Abort
 
-/* stop output and clear running state */
+/* exact 1.00 from 0x08002af4 */
 
 void Channel_Abort(int param_1)
 
@@ -309,110 +201,136 @@ void Channel_Abort(int param_1)
   return;
 }
 
-// ===== 08002b04 Channel_Start
+// ===== 00003e56 Channel_Start
 
-/* start job by mode (charge, discharge, storage, cycle, analyze) */
+/* fuzzy 0.75 from 0x08002b04 */
 
-void Channel_Start(undefined1 *param_1)
+undefined4 Channel_Start(byte *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
 
 {
-  undefined1 uVar1;
+  byte bVar1;
   int iVar2;
   
-  *(undefined4 *)(param_1 + 8) = 0;
+  param_1[8] = 0;
+  param_1[9] = 0;
+  param_1[10] = 0;
+  param_1[0xb] = 0;
   iVar2 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
   if (iVar2 == 4) {
     *(uint *)(param_1 + 8) = *(uint *)(param_1 + 8) | 1;
   }
-  if (*(int *)(param_1 + 8) == 0) {
-    param_1[2] = 1;
-    *(undefined4 *)(param_1 + 8) = 0;
-    *(undefined2 *)(param_1 + 0xce) = 0;
-    *(undefined2 *)(param_1 + 100) = 0;
-    Meter_Reset(param_1 + 0xc);
-    param_1[0x15] = param_1[1];
-    uVar1 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
-    param_1[0x16] = uVar1;
-    uVar1 = Chem_VoltageToPercent((int)(char)param_1[1],*(uint *)(param_1 + 0x18) & 0xffff);
-    param_1[0x40] = uVar1;
-    switch(*param_1) {
-    case 0:
-      Channel_BeginCharge(param_1,(int)(char)param_1[0x15],100);
-      param_1[0x14] = 3;
-      return;
-    case 1:
-      Channel_BeginDischarge(param_1,(int)(char)param_1[0x15],100);
-      param_1[0x14] = 5;
-      return;
-    case 2:
+  if (*(int *)(param_1 + 8) != 0) {
+LAB_00003f1c:
+    Channel_Stop(param_1);
+    return param_4;
+  }
+  param_1[2] = 1;
+  param_1[0xce] = 0;
+  param_1[0xcf] = 0;
+  param_1[100] = 0;
+  param_1[0x65] = 0;
+  Meter_Reset(param_1 + 0xc);
+  param_1[0x15] = param_1[1];
+  bVar1 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
+  param_1[0x16] = bVar1;
+  bVar1 = Chem_VoltageToPercent((int)(char)param_1[1],*(uint *)(param_1 + 0x18) & 0xffff,0);
+  param_1[0x40] = bVar1;
+  bVar1 = *param_1;
+  if (bVar1 == 0) {
+    Channel_BeginCharge(param_1,(int)(char)param_1[0x15],100);
+    bVar1 = 3;
+  }
+  else {
+    if (bVar1 == 2) {
       Channel_BeginDischarge(param_1,(int)(char)param_1[0x15],100);
       param_1[0x14] = 0xd;
       param_1[0xd3] = 0;
-      return;
-    case 3:
-      Channel_BeginCharge(param_1,(int)(char)param_1[0x15],100);
-      param_1[0x14] = 0xb;
-      param_1[0xd2] = 0;
-      return;
-    case 4:
-      Channel_BeginDischarge(param_1,(int)(char)param_1[0x15],100);
-      param_1[0x14] = 0xf;
-      param_1[0xd4] = 0;
-      return;
+      return param_4;
     }
+    if (1 < bVar1) {
+      if (bVar1 == 4) {
+        Channel_BeginDischarge(param_1,(int)(char)param_1[0x15],100);
+        param_1[0x14] = 0xf;
+        param_1[0xd4] = 0;
+        return param_4;
+      }
+      if (bVar1 < 4) {
+        Channel_BeginCharge(param_1,(int)(char)param_1[0x15],100);
+        param_1[0x14] = 0xb;
+        param_1[0xd2] = 0;
+        return param_4;
+      }
+      goto LAB_00003f1c;
+    }
+    Channel_BeginDischarge(param_1,(int)(char)param_1[0x15],100);
+    bVar1 = 5;
   }
-  Channel_Stop(param_1);
-  return;
+  param_1[0x14] = bVar1;
+  return param_4;
 }
 
-// ===== 08002bdc Channel_ChargeStep
+// ===== 00003f24 Channel_ChargeStep
 
-/* charge step per chemistry (Li CC/CV or Ni peak detection) */
+/* fuzzy 0.85 from 0x08002bdc */
 
-void Channel_ChargeStep(int param_1,int param_2)
+undefined4 Channel_ChargeStep(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
 
 {
-  char cVar1;
-  int iVar2;
+  undefined1 uVar1;
+  char cVar2;
   int iVar3;
-  uint *puVar4;
-  char *pcVar5;
+  undefined4 uVar4;
+  uint uVar5;
+  int iVar6;
+  uint *puVar7;
+  char *pcVar8;
   
-  pcVar5 = (char *)(param_1 + 0x40);
-  puVar4 = (uint *)(param_1 + 0x18);
+  pcVar8 = (char *)(param_1 + 0x40);
+  puVar7 = (uint *)(param_1 + 0x18);
   switch(*(undefined1 *)(param_1 + 1)) {
   case 0:
   case 4:
-    Charge_AutoChemistry(param_1);
-    break;
+    Charge_AutoChemistry(param_1,param_2);
+    goto switchD_00003f3e_default;
   case 1:
-    Charge_Algorithm(param_1,0,param_2);
-    cVar1 = Chem_VoltageToPercent(1,*puVar4 & 0xffff);
-    *pcVar5 = cVar1;
+    Charge_Run(param_1,0,param_2);
+    uVar1 = Channel_frag_000052b2(*(undefined4 *)(param_1 + 0x44));
+    uVar5 = *puVar7 & 0xffff;
+    uVar4 = 1;
     break;
   case 2:
-    Charge_Algorithm(param_1,0,param_2);
-    cVar1 = Chem_VoltageToPercent(2,*puVar4 & 0xffff);
-    *pcVar5 = cVar1;
+    Charge_Run(param_1,0,param_2);
+    uVar1 = Channel_frag_000052b2(*(undefined4 *)(param_1 + 0x44));
+    uVar5 = *puVar7 & 0xffff;
+    uVar4 = 2;
     break;
   case 3:
-    Charge_Algorithm(param_1,0,param_2);
-    cVar1 = Chem_VoltageToPercent(3,*puVar4 & 0xffff);
-    *pcVar5 = cVar1;
+    Charge_Run(param_1,0,param_2);
+    uVar1 = Channel_frag_000052b2(*(undefined4 *)(param_1 + 0x44));
+    uVar5 = *puVar7 & 0xffff;
+    uVar4 = 3;
     break;
   case 5:
-    Charge_Algorithm(param_1,0,param_2);
-    cVar1 = Chem_VoltageToPercent(5,*puVar4 & 0xffff);
-    *pcVar5 = cVar1;
+    Charge_Run(param_1,0,param_2);
+    uVar1 = Channel_frag_000052b2(*(undefined4 *)(param_1 + 0x44));
+    uVar5 = *puVar7 & 0xffff;
+    uVar4 = 5;
     break;
   case 6:
   case 7:
   case 8:
   case 9:
-    Charge_Algorithm(param_1,1,param_2);
-    cVar1 = Chem_VoltageToPercent(9,*puVar4 & 0xffff);
-    *pcVar5 = cVar1;
+    Charge_Run(param_1,1,param_2);
+    uVar1 = Channel_frag_000052b2(*(undefined4 *)(param_1 + 0x44));
+    uVar5 = *puVar7 & 0xffff;
+    uVar4 = 9;
+    break;
+  default:
+    goto switchD_00003f3e_default;
   }
+  cVar2 = Chem_VoltageToPercent(uVar4,uVar5,uVar1);
+  *pcVar8 = cVar2;
+switchD_00003f3e_default:
   if (*(char *)(param_1 + 0x74) != '\0') {
     if (*(char *)(param_1 + 0x14) == '\x03') {
       *(undefined1 *)(param_1 + 0x14) = 4;
@@ -421,42 +339,51 @@ void Channel_ChargeStep(int param_1,int param_2)
     *(undefined4 *)(param_1 + 0x24) = 0;
     *(undefined4 *)(param_1 + 0x2c) = 0;
     *(undefined4 *)(param_1 + 0x98) = 0;
-    return;
+    return param_4;
   }
-  *(int *)(param_1 + 0x3c) = param_2 + *(int *)(param_1 + 0x3c);
-  if (*pcVar5 == 'd') {
-    *pcVar5 = 'c';
+  *(int *)(param_1 + 0x3c) = *(int *)(param_1 + 0x3c) + param_2;
+  if (*pcVar8 == 'd') {
+    cVar2 = 'c';
   }
-  else if (*pcVar5 == '\0') {
-    *pcVar5 = '\x01';
+  else {
+    if (*pcVar8 != '\0') goto LAB_00004018;
+    cVar2 = '\x01';
   }
-  iVar2 = (int)*(short *)(*(int *)(param_1 + 0x44) + 4);
-  *(int *)(param_1 + 0x24) = iVar2;
-  iVar3 = *(int *)(param_1 + 0x1c);
-  if (iVar2 < 0) {
-    iVar2 = 0;
-  }
+  *pcVar8 = cVar2;
+LAB_00004018:
+  iVar3 = (int)*(short *)(*(int *)(param_1 + 0x44) + 4);
+  *(int *)(param_1 + 0x24) = iVar3;
+  iVar6 = *(int *)(param_1 + 0x1c);
   if (iVar3 < 0) {
     iVar3 = 0;
   }
-  *(int *)(param_1 + 0x2c) = (iVar3 * iVar2) / 1000;
+  if (iVar6 < 0) {
+    iVar6 = 0;
+  }
+  uVar4 = __aeabi_idivmod(iVar6 * iVar3,1000);
+  *(undefined4 *)(param_1 + 0x2c) = uVar4;
   Meter_Integrate(param_1 + 0xc,param_2);
-  return;
+  return param_4;
 }
 
-// ===== 08002cf4 Channel_DischargeStep
+// ===== 00004046 Channel_DischargeStep
 
-/* discharge to cut-off voltage of the chemistry */
+/* fuzzy 0.88 from 0x08002cf4 */
 
-undefined4 Channel_DischargeStep(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
+int Channel_DischargeStep(int param_1,int param_2)
 
 {
-  int iVar1;
-  undefined1 *puVar2;
+  undefined1 uVar1;
+  int iVar2;
+  uint uVar3;
+  undefined4 uVar4;
+  undefined1 *puVar5;
   
   Discharge_Regulate();
-  iVar1 = Chem_GetMaxVoltage((int)*(char *)(param_1 + 0x15));
-  if ((uint)((iVar1 * 0xc) / 10) < *(uint *)(param_1 + 0x18)) {
+  iVar2 = Chem_GetMaxVoltage((int)*(char *)(param_1 + 0x15));
+  puVar5 = (undefined1 *)(param_1 + 0x40);
+  uVar3 = __aeabi_idivmod(iVar2 * 0xc,10);
+  if (uVar3 < *(uint *)(param_1 + 0x18)) {
     *(uint *)(param_1 + 8) = *(uint *)(param_1 + 8) | 0x10;
     *(undefined1 *)(param_1 + 0x74) = 1;
     PowerStage_Off(*(undefined4 *)(param_1 + 0x44));
@@ -464,203 +391,210 @@ undefined4 Channel_DischargeStep(int param_1,int param_2,undefined4 param_3,unde
   if (*(char *)(param_1 + 0x74) != '\0') {
     if (*(char *)(param_1 + 0x14) == '\x05') {
       *(undefined1 *)(param_1 + 0x14) = 6;
-      *(undefined1 *)(param_1 + 0x40) = 0;
+      *puVar5 = 0;
     }
     *(undefined4 *)(param_1 + 0x20) = 0;
     *(undefined4 *)(param_1 + 0x24) = 0;
     *(undefined4 *)(param_1 + 0x2c) = 0;
-    return param_4;
+    return param_2;
   }
-  *(int *)(param_1 + 0x3c) = param_2 + *(int *)(param_1 + 0x3c);
-  puVar2 = (undefined1 *)(param_1 + 0x40);
-  *(int *)(param_1 + 0x24) = (int)*(short *)(*(int *)(param_1 + 0x44) + 4);
+  *(int *)(param_1 + 0x3c) = *(int *)(param_1 + 0x3c) + param_2;
+  iVar2 = (int)*(short *)(*(int *)(param_1 + 0x44) + 4);
+  *(int *)(param_1 + 0x24) = iVar2;
   *(int *)(param_1 + 0x20) = -*(int *)(*(int *)(param_1 + 0x44) + 0x1c);
-  *(int *)(param_1 + 0x2c) = (*(int *)(param_1 + 0x18) * *(int *)(param_1 + 0x24)) / 1000;
+  uVar4 = __aeabi_idivmod(*(int *)(param_1 + 0x18) * iVar2,1000);
+  *(undefined4 *)(param_1 + 0x2c) = uVar4;
   Meter_Integrate(param_1 + 0xc,param_2);
-  iVar1 = Chem_VoltageToPercent((int)*(char *)(param_1 + 1),*(uint *)(param_1 + 0x18) & 0xffff);
-  *puVar2 = (char)iVar1;
-  if (iVar1 == 0) {
-    *puVar2 = 1;
-    return param_4;
+  uVar1 = Channel_frag_000052b2(*(undefined4 *)(param_1 + 0x44));
+  iVar2 = Chem_VoltageToPercent
+                    ((int)*(char *)(param_1 + 1),*(uint *)(param_1 + 0x18) & 0xffff,uVar1);
+  *puVar5 = (char)iVar2;
+  if (iVar2 == 0) {
+    *puVar5 = 1;
+    return param_2;
   }
-  if (iVar1 == 100) {
-    *puVar2 = 99;
+  if (iVar2 == 100) {
+    *puVar5 = 99;
   }
-  return param_4;
+  return param_2;
 }
 
-// ===== 08002dae Channel_DischargeChargeStep
+// ===== 000040f8 Channel_DischargeChargeStep
 
-/* cycle job: discharge, wait 10 s, then charge */
-
-undefined4
-Channel_DischargeChargeStep(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
+int Channel_DischargeChargeStep(int param_1,int param_2)
 
 {
-  undefined4 uVar1;
-  char *pcVar2;
-  short *psVar3;
+  ushort uVar1;
+  char cVar2;
+  ushort *puVar3;
   
-  pcVar2 = (char *)(param_1 + 0x14);
-  if (*pcVar2 == '\x10') {
-    uVar1 = PowerStage_Off(*(undefined4 *)(param_1 + 0x44),param_4);
-    return uVar1;
-  }
-  if (*(char *)(param_1 + 0xd4) == '\0') {
+  if (*(char *)(param_1 + 0x14) != '\x10') {
+    cVar2 = *(char *)(param_1 + 0xd4);
+    puVar3 = (ushort *)(param_1 + 100);
+    if (cVar2 != '\0') {
+      if (cVar2 == '\x01') {
+        if (*puVar3 != 0) {
+          PowerStage_Off(*(undefined4 *)(param_1 + 0x44));
+          uVar1 = *puVar3;
+          *puVar3 = (ushort)((uint)uVar1 - param_2);
+          *(int *)(param_1 + 0x3c) = *(int *)(param_1 + 0x3c) + param_2;
+          if (((uint)uVar1 - param_2 & 0xffff) == 0) {
+            Channel_BeginCharge(param_1,(int)*(char *)(param_1 + 0x15),100);
+            return param_2;
+          }
+          return param_2;
+        }
+        Channel_ChargeStep(param_1,param_2);
+        if (*(char *)(param_1 + 0x74) == '\0') {
+          return param_2;
+        }
+      }
+      else {
+        PowerStage_Off(*(undefined4 *)(param_1 + 0x44));
+      }
+      *(char *)(param_1 + 0x14) = '\x10';
+      return param_2;
+    }
     Channel_DischargeStep(param_1,param_2);
-    if ((*(char *)(param_1 + 0x74) != '\0') || (*(char *)(param_1 + 0x75) != '\0')) {
-      *(undefined2 *)(param_1 + 100) = 10000;
-      *(undefined1 *)(param_1 + 0xd4) = 1;
-      uVar1 = PowerStage_Off(*(undefined4 *)(param_1 + 0x44),param_4);
-      return uVar1;
+    if ((*(char *)(param_1 + 0x74) == '\0') && (*(char *)(param_1 + 0x75) == '\0')) {
+      return param_2;
     }
+    *puVar3 = (ushort)DAT_00004364;
+    *(char *)(param_1 + 0xd4) = '\x01';
   }
-  else if (*(char *)(param_1 + 0xd4) == '\x01') {
-    psVar3 = (short *)(param_1 + 100);
-    if (*psVar3 == 0) {
-      Channel_ChargeStep(param_1,param_2);
-      if (*(char *)(param_1 + 0x74) != '\0') {
-        *pcVar2 = '\x10';
-        return param_4;
-      }
-    }
-    else {
-      PowerStage_Off(*(undefined4 *)(param_1 + 0x44));
-      *psVar3 = *psVar3 - (short)param_2;
-      *(int *)(param_1 + 0x3c) = param_2 + *(int *)(param_1 + 0x3c);
-      if (*psVar3 == 0) {
-        uVar1 = Channel_BeginCharge(param_1,(int)*(char *)(param_1 + 0x15),100,param_4);
-        return uVar1;
-      }
-    }
-  }
-  else {
-    PowerStage_Off(*(undefined4 *)(param_1 + 0x44));
-    *pcVar2 = '\x10';
-  }
-  return param_4;
+  PowerStage_Off(*(undefined4 *)(param_1 + 0x44));
+  return param_2;
 }
 
-// ===== 08002e56 Channel_ChargeDischargeStep
+// ===== 00004184 Channel_ChargeDischargeStep
 
-/* analyze job: charge, rest, discharge */
-
-undefined4
-Channel_ChargeDischargeStep(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
+int Channel_ChargeDischargeStep(int param_1,int param_2)
 
 {
-  undefined4 uVar1;
-  short *psVar2;
+  ushort uVar1;
+  undefined1 uVar2;
+  ushort *puVar3;
   
-  if (*(char *)(param_1 + 0x14) == '\f') {
-    uVar1 = PowerStage_Off(*(undefined4 *)(param_1 + 0x44),param_4);
-    return uVar1;
-  }
-  psVar2 = (short *)(param_1 + 100);
-  if (*(char *)(param_1 + 0xd2) == '\0') {
-    Channel_ChargeStep(param_1,param_2);
-    if (*(char *)(param_1 + 0x74) != '\0') {
-      *psVar2 = 10000;
-      *(undefined1 *)(param_1 + 0xd2) = 1;
-      uVar1 = PowerStage_Off(*(undefined4 *)(param_1 + 0x44),param_4);
-      return uVar1;
-    }
-  }
-  else if (*(char *)(param_1 + 0xd2) == '\x01') {
-    if (*psVar2 == 0) {
-      Channel_DischargeStep(param_1,param_2);
-      if (*(char *)(param_1 + 0x74) != '\0') {
-        *psVar2 = 10000;
-        *(undefined1 *)(param_1 + 0xd2) = 2;
-        uVar1 = PowerStage_Off(*(undefined4 *)(param_1 + 0x44),param_4);
-        return uVar1;
+  if (*(char *)(param_1 + 0x14) != '\f') {
+    puVar3 = (ushort *)(param_1 + 100);
+    uVar1 = (ushort)DAT_00004364;
+    if (*(char *)(param_1 + 0xd2) == '\0') {
+      Channel_ChargeStep(param_1,param_2);
+      if (*(char *)(param_1 + 0x74) == '\0') {
+        return param_2;
       }
+      *puVar3 = uVar1;
+      uVar2 = 1;
     }
     else {
-      PowerStage_Off(*(undefined4 *)(param_1 + 0x44));
-      *psVar2 = *psVar2 - (short)param_2;
-      *(int *)(param_1 + 0x3c) = param_2 + *(int *)(param_1 + 0x3c);
-      if (*psVar2 == 0) {
-        uVar1 = Channel_BeginDischarge(param_1,(int)*(char *)(param_1 + 0x15),100,param_4);
-        return uVar1;
+      if (*(char *)(param_1 + 0xd2) != '\x01') {
+        if (*puVar3 == 0) {
+          Channel_ChargeStep(param_1,param_2);
+          if (*(char *)(param_1 + 0x74) != '\0') {
+            *(char *)(param_1 + 0x14) = '\f';
+          }
+        }
+        else {
+          PowerStage_Off(*(undefined4 *)(param_1 + 0x44));
+          uVar1 = *puVar3;
+          *puVar3 = (ushort)((uint)uVar1 - param_2);
+          *(int *)(param_1 + 0x3c) = *(int *)(param_1 + 0x3c) + param_2;
+          if (((uint)uVar1 - param_2 & 0xffff) == 0) {
+            Channel_BeginCharge(param_1,(int)*(char *)(param_1 + 0x15),100);
+            return param_2;
+          }
+        }
+        return param_2;
       }
+      if (*puVar3 != 0) {
+        PowerStage_Off(*(undefined4 *)(param_1 + 0x44));
+        uVar1 = *puVar3;
+        *puVar3 = (ushort)((uint)uVar1 - param_2);
+        *(int *)(param_1 + 0x3c) = *(int *)(param_1 + 0x3c) + param_2;
+        if (((uint)uVar1 - param_2 & 0xffff) == 0) {
+          Channel_BeginDischarge(param_1,(int)*(char *)(param_1 + 0x15),100);
+          return param_2;
+        }
+        return param_2;
+      }
+      Channel_DischargeStep(param_1,param_2);
+      if (*(char *)(param_1 + 0x74) == '\0') {
+        return param_2;
+      }
+      *puVar3 = uVar1;
+      uVar2 = 2;
     }
+    *(undefined1 *)(param_1 + 0xd2) = uVar2;
   }
-  else if (*psVar2 == 0) {
-    Channel_ChargeStep(param_1,param_2);
-    if (*(char *)(param_1 + 0x74) != '\0') {
-      *(char *)(param_1 + 0x14) = '\f';
-    }
-  }
-  else {
-    PowerStage_Off(*(undefined4 *)(param_1 + 0x44));
-    *psVar2 = *psVar2 - (short)param_2;
-    *(int *)(param_1 + 0x3c) = param_2 + *(int *)(param_1 + 0x3c);
-    if (*psVar2 == 0) {
-      uVar1 = Channel_BeginCharge(param_1,(int)*(char *)(param_1 + 0x15),100,param_4);
-      return uVar1;
-    }
-  }
-  return param_4;
+  PowerStage_Off(*(undefined4 *)(param_1 + 0x44));
+  return param_2;
 }
 
-// ===== 08002f38 Channel_CycleStep
+// ===== 00004248 Channel_CycleStep
 
-/* repeated charge/discharge cycles (counter at +0xD3) */
+/* fuzzy 0.83 from 0x08002f38 */
 
-void Channel_CycleStep(int param_1,int param_2)
+undefined8 Channel_CycleStep(int param_1,int param_2)
 
 {
-  char cVar1;
-  short *psVar2;
+  ushort uVar1;
+  char cVar2;
+  undefined1 uVar3;
+  ushort *puVar4;
+  undefined4 uStack_20;
   
   if (*(char *)(param_1 + 0x14) == '\x0e') {
     PowerStage_Off(*(undefined4 *)(param_1 + 0x44));
-    return;
+    return CONCAT44(param_1,uStack_20);
   }
-  cVar1 = *(char *)(param_1 + 0xd3);
-  if (((cVar1 == '\0') || (cVar1 == '\x02')) || (cVar1 == '\x04')) {
-    psVar2 = (short *)(param_1 + 100);
-    if (*psVar2 == 0) {
+  cVar2 = *(char *)(param_1 + 0xd3);
+  puVar4 = (ushort *)(param_1 + 100);
+  uVar1 = (ushort)DAT_00004364;
+  if (((cVar2 == '\0') || (cVar2 == '\x02')) || (cVar2 == '\x04')) {
+    if (*puVar4 == 0) {
       Channel_DischargeStep(param_1,param_2);
       if ((*(char *)(param_1 + 0x74) != '\0') || (*(char *)(param_1 + 0x75) != '\0')) {
-        *psVar2 = 10000;
+        *puVar4 = uVar1;
         PowerStage_Off(*(undefined4 *)(param_1 + 0x44));
         if (*(char *)(param_1 + 0xd3) == '\0') {
-          *(undefined1 *)(param_1 + 0xd3) = 1;
+          uVar3 = 1;
         }
         else if (*(char *)(param_1 + 0xd3) == '\x02') {
-          *(undefined1 *)(param_1 + 0xd3) = 3;
+          uVar3 = 3;
         }
         else {
-          *(undefined1 *)(param_1 + 0xd3) = 5;
+          uVar3 = 5;
         }
+LAB_0000434c:
+        *(undefined1 *)(param_1 + 0xd3) = uVar3;
+        return CONCAT44(param_1,uStack_20);
       }
     }
     else {
       PowerStage_Off(*(undefined4 *)(param_1 + 0x44));
-      *psVar2 = *psVar2 - (short)param_2;
-      *(int *)(param_1 + 0x3c) = param_2 + *(int *)(param_1 + 0x3c);
-      if (*psVar2 == 0) {
+      uVar1 = *puVar4;
+      *puVar4 = (ushort)((uint)uVar1 - param_2);
+      *(int *)(param_1 + 0x3c) = *(int *)(param_1 + 0x3c) + param_2;
+      if (((uint)uVar1 - param_2 & 0xffff) == 0) {
         Channel_BeginDischarge(param_1,(int)*(char *)(param_1 + 0x15),100);
-        return;
+        return CONCAT44(param_1,uStack_20);
       }
     }
   }
-  else if (((cVar1 == '\x01') || (cVar1 == '\x03')) || (cVar1 == '\x05')) {
-    psVar2 = (short *)(param_1 + 100);
-    if (*psVar2 == 0) {
+  else if (((cVar2 == '\x01') || (cVar2 == '\x03')) || (cVar2 == '\x05')) {
+    if (*puVar4 == 0) {
       Channel_ChargeStep(param_1,param_2);
       if ((*(char *)(param_1 + 0xd3) == '\x01') || (*(char *)(param_1 + 0xd3) == '\x03')) {
         if ((*(char *)(param_1 + 0x74) != '\0') || (*(char *)(param_1 + 0xc0) != '\0')) {
-          *psVar2 = 10000;
+          *puVar4 = uVar1;
           PowerStage_Off(*(undefined4 *)(param_1 + 0x44));
           if (*(char *)(param_1 + 0xd3) == '\x01') {
-            *(undefined1 *)(param_1 + 0xd3) = 2;
+            uVar3 = 2;
           }
           else {
-            *(undefined1 *)(param_1 + 0xd3) = 4;
+            uVar3 = 4;
           }
+          goto LAB_0000434c;
         }
       }
       else if (*(char *)(param_1 + 0x74) != '\0') {
@@ -670,28 +604,25 @@ void Channel_CycleStep(int param_1,int param_2)
     }
     else {
       PowerStage_Off(*(undefined4 *)(param_1 + 0x44));
-      *psVar2 = *psVar2 - (short)param_2;
-      *(int *)(param_1 + 0x3c) = param_2 + *(int *)(param_1 + 0x3c);
-      if (*psVar2 == 0) {
+      uVar1 = *puVar4;
+      *puVar4 = (ushort)((uint)uVar1 - param_2);
+      *(int *)(param_1 + 0x3c) = *(int *)(param_1 + 0x3c) + param_2;
+      if (((uint)uVar1 - param_2 & 0xffff) == 0) {
         Channel_BeginCharge(param_1,(int)*(char *)(param_1 + 0x15),100);
-        return;
+        return CONCAT44(param_1,uStack_20);
       }
     }
   }
-  return;
+  return CONCAT44(param_1,uStack_20);
 }
 
-// ===== 08003088 Channel_Process
+// ===== 00004368 Channel_Process
 
-/* per-channel job dispatcher (called every 10 ms) */
-
-undefined4
-Channel_Process(undefined1 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+void Channel_Process(byte *param_1,undefined4 param_2)
 
 {
   byte bVar1;
   int iVar2;
-  undefined4 uVar3;
   
   Channel_AutoStartCheck();
   bVar1 = param_1[2];
@@ -700,20 +631,35 @@ Channel_Process(undefined1 *param_1,undefined4 param_2,undefined4 param_3,undefi
   }
   else {
     if (bVar1 == 2) {
-      *(undefined4 *)(param_1 + 0x2c) = 0;
-      *(undefined4 *)(param_1 + 0x28) = 0;
-      *(undefined4 *)(param_1 + 0x24) = 0;
-      *(undefined4 *)(param_1 + 0x98) = 0;
+      param_1[0x2c] = 0;
+      param_1[0x2d] = 0;
+      param_1[0x2e] = 0;
+      param_1[0x2f] = 0;
+      param_1[0x28] = 0;
+      param_1[0x29] = 0;
+      param_1[0x2a] = 0;
+      param_1[0x2b] = 0;
+      param_1[0x24] = 0;
+      param_1[0x25] = 0;
+      param_1[0x26] = 0;
+      param_1[0x27] = 0;
+      param_1[0x98] = 0;
+      param_1[0x99] = 0;
+      param_1[0x9a] = 0;
+      param_1[0x9b] = 0;
       iVar2 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
       if (iVar2 == 4) {
         param_1[0x14] = 0;
-        *(undefined4 *)(param_1 + 8) = 0;
-        return param_4;
+        param_1[8] = 0;
+        param_1[9] = 0;
+        param_1[10] = 0;
+        param_1[0xb] = 0;
+        return;
       }
-      return param_4;
+      return;
     }
     if (1 < bVar1) {
-      return param_4;
+      return;
     }
   }
   iVar2 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
@@ -722,33 +668,174 @@ Channel_Process(undefined1 *param_1,undefined4 param_2,undefined4 param_3,undefi
     Channel_Stop(param_1);
   }
   else {
-    switch(*param_1) {
-    case 0:
+    bVar1 = *param_1;
+    if (bVar1 == 0) {
       Channel_ChargeStep(param_1,param_2);
-      break;
-    case 1:
-      Channel_DischargeStep(param_1,param_2);
-      break;
-    case 2:
+    }
+    else if (bVar1 == 2) {
       Channel_CycleStep(param_1,param_2);
-      break;
-    case 3:
-      Channel_ChargeDischargeStep(param_1,param_2);
-      break;
-    case 4:
+    }
+    else if (bVar1 < 2) {
+      Channel_DischargeStep(param_1,param_2);
+    }
+    else if (bVar1 == 4) {
       Channel_DischargeChargeStep(param_1,param_2);
+    }
+    else if (bVar1 < 4) {
+      Channel_ChargeDischargeStep(param_1,param_2);
     }
   }
   if (*(int *)(param_1 + 8) == 0) {
-    return param_4;
+    return;
   }
-  uVar3 = Channel_Stop(param_1,param_4);
-  return uVar3;
+  Channel_Stop(param_1);
+  return;
 }
 
-// ===== 08003238 Channel_SetCurrentLimit
+// ===== 0000440c Channel_RequestMode0
 
-/* this->current = value (from host budget) */
+/* job mode 0 (charge) */
+
+undefined8 Channel_RequestMode0(undefined1 *param_1,undefined4 param_2,undefined4 param_3)
+
+{
+  int iVar1;
+  uint uVar2;
+  undefined1 local_18;
+  
+  uVar2 = 0;
+  if (param_1[2] != '\x02') {
+    uVar2 = 4;
+  }
+  iVar1 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
+  if (iVar1 == 4) {
+    uVar2 = uVar2 | 1;
+  }
+  if (uVar2 == 0) {
+    *param_1 = 0;
+    local_18 = (undefined1)param_2;
+    param_1[1] = local_18;
+    param_1[2] = 0;
+    *(undefined4 *)(param_1 + 4) = param_3;
+  }
+  return CONCAT44(param_2,uVar2);
+}
+
+// ===== 00004444 Channel_RequestMode4
+
+/* job mode 4 */
+
+undefined8 Channel_RequestMode4(undefined1 *param_1,undefined1 param_2,undefined4 param_3)
+
+{
+  int iVar1;
+  uint uVar2;
+  
+  uVar2 = 0;
+  if (param_1[2] != '\x02') {
+    uVar2 = 4;
+  }
+  iVar1 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
+  if (iVar1 == 4) {
+    uVar2 = uVar2 | 1;
+  }
+  if (uVar2 == 0) {
+    *param_1 = 4;
+    param_1[1] = param_2;
+    param_1[2] = 0;
+    *(undefined4 *)(param_1 + 4) = param_3;
+  }
+  return CONCAT44(param_1,uVar2);
+}
+
+// ===== 0000447e Channel_RequestMode1
+
+/* job mode 1 (discharge) */
+
+undefined8 Channel_RequestMode1(undefined1 *param_1,undefined1 param_2,undefined4 param_3)
+
+{
+  int iVar1;
+  uint uVar2;
+  
+  uVar2 = 0;
+  if (param_1[2] != '\x02') {
+    uVar2 = 4;
+  }
+  iVar1 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
+  if (iVar1 == 4) {
+    uVar2 = uVar2 | 1;
+  }
+  if (uVar2 == 0) {
+    *param_1 = 1;
+    param_1[1] = param_2;
+    param_1[2] = 0;
+    *(undefined4 *)(param_1 + 4) = param_3;
+  }
+  return CONCAT44(param_1,uVar2);
+}
+
+// ===== 000044b4 Channel_RequestMode3
+
+/* job mode 3 */
+
+undefined8 Channel_RequestMode3(undefined1 *param_1,undefined4 param_2,undefined4 param_3)
+
+{
+  int iVar1;
+  uint uVar2;
+  undefined1 local_18;
+  
+  uVar2 = 0;
+  if (param_1[2] != '\x02') {
+    uVar2 = 4;
+  }
+  iVar1 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
+  if (iVar1 == 4) {
+    uVar2 = uVar2 | 1;
+  }
+  if (uVar2 == 0) {
+    *param_1 = 3;
+    local_18 = (undefined1)param_2;
+    param_1[1] = local_18;
+    param_1[2] = 0;
+    *(undefined4 *)(param_1 + 4) = param_3;
+  }
+  return CONCAT44(param_2,uVar2);
+}
+
+// ===== 000044ee Channel_RequestMode2
+
+/* job mode 2 */
+
+undefined8 Channel_RequestMode2(undefined1 *param_1,undefined4 param_2,undefined4 param_3)
+
+{
+  int iVar1;
+  uint uVar2;
+  undefined1 local_18;
+  
+  uVar2 = 0;
+  if (param_1[2] != '\x02') {
+    uVar2 = 4;
+  }
+  iVar1 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
+  if (iVar1 == 4) {
+    uVar2 = uVar2 | 1;
+  }
+  if (uVar2 == 0) {
+    *param_1 = 2;
+    local_18 = (undefined1)param_2;
+    param_1[1] = local_18;
+    param_1[2] = 0;
+    *(undefined4 *)(param_1 + 4) = param_3;
+  }
+  return CONCAT44(param_2,uVar2);
+}
+
+// ===== 00004528 Channel_SetCurrentLimit
+
+/* fuzzy 1.00 from 0x08003238 */
 
 void Channel_SetCurrentLimit(int param_1,undefined4 param_2)
 
@@ -757,9 +844,9 @@ void Channel_SetCurrentLimit(int param_1,undefined4 param_2)
   return;
 }
 
-// ===== 0800323c Channel_Stop
+// ===== 0000452c Channel_Stop
 
-/* output off, reset meter, state idle */
+/* exact 1.00 from 0x0800323c */
 
 void Channel_Stop(int param_1)
 
@@ -771,19 +858,19 @@ void Channel_Stop(int param_1)
   return;
 }
 
-// ===== 0800325a Channel_GetMeter
+// ===== 0000454a ChannelGroup_frag_0000454a
 
-/* returns &this->meter (+0x0C) */
+/* compiler fragment; callers: ChannelGroup_UpdateIndicators,Channel_FillStatus */
 
-int Channel_GetMeter(int param_1)
+int ChannelGroup_frag_0000454a(int param_1)
 
 {
   return param_1 + 0xc;
 }
 
-// ===== 0800325e Channel_GetFlags
+// ===== 0000454e Channel_GetFlags
 
-/* returns error/warning flags (+0x08) */
+/* fuzzy 1.00 from 0x0800325e */
 
 undefined4 Channel_GetFlags(int param_1)
 
@@ -791,9 +878,9 @@ undefined4 Channel_GetFlags(int param_1)
   return *(undefined4 *)(param_1 + 8);
 }
 
-// ===== 08003262 ChannelBase_ctor
+// ===== 00004552 ChannelBase_ctor
 
-/* C++ base constructor */
+/* callgraph 1.00 from 0x08003262 */
 
 undefined1 * ChannelBase_ctor(undefined1 *param_1)
 
@@ -806,211 +893,57 @@ undefined1 * ChannelBase_ctor(undefined1 *param_1)
   return param_1;
 }
 
-// ===== 08003286 Channel_ctor
+// ===== 00004572 Channel_ctor
 
-/* C++ constructor: filter (shift 3, threshold 5000) */
+/* callgraph 0.91 from 0x08003286 */
 
 int Channel_ctor(int param_1)
 
 {
   ChannelDerived_ctor();
-  Filter_Reset(param_1 + 0x50,3);
-  Filter_SetThreshold(param_1 + 0x50,5000);
+  Channel_ctor_frag_000054b0(param_1 + 0x50,3);
+  Filter_SetThreshold(param_1 + 0x50,DAT_0000466c);
   *(undefined2 *)(param_1 + 0xca) = 0;
   return param_1;
 }
 
-// ===== 080032ae Charge_Algorithm
+// ===== 00004598 Charge_Run
 
-/* 0 = Li CC/CV, 1 = NiMH/NiCd -dV and timeout */
+/* 0 = Li CC/CV, 1 = Ni algorithm */
 
-int Charge_Algorithm(int param_1,int param_2,int param_3,int param_4)
+undefined4 Charge_Run(undefined4 param_1,int param_2,undefined4 param_3)
 
 {
-  ushort uVar1;
-  char cVar2;
-  short sVar3;
-  uint uVar4;
-  int iVar5;
-  undefined4 uVar6;
-  uint uVar7;
+  undefined4 unaff_r7;
   
   if (param_2 == 0) {
-    iVar5 = Charge_CCCV(param_1,param_3);
-    return iVar5;
+    Charge_CCCV(param_1,param_3);
+    return unaff_r7;
   }
-  if (param_2 != 1) {
-    return param_1;
+  if (param_2 == 1) {
+    Charge_Algorithm(param_1,param_3);
+    return unaff_r7;
   }
-  if (*(char *)(param_1 + 0x74) != '\0') {
-    return param_4;
-  }
-  uVar4 = param_3 + *(int *)(param_1 + 0xa0);
-  *(uint *)(param_1 + 0xa0) = uVar4;
-  if (60000 < uVar4) {
-    uVar4 = (uint)*(ushort *)(param_1 + 0x78);
-    uVar7 = *(uint *)(param_1 + 0x18);
-    if (uVar4 < uVar7) {
-      *(short *)(param_1 + 0x78) = (short)uVar7;
-      *(undefined4 *)(param_1 + 0x9c) = 0;
-    }
-    else {
-      if (uVar7 < 0x579) {
-        if (uVar7 + 0x14 <= uVar4) {
-          iVar5 = param_3 + *(int *)(param_1 + 0x9c);
-          *(int *)(param_1 + 0x9c) = iVar5;
-          if (60000 < iVar5) goto LAB_08003920;
-          goto LAB_08003934;
-        }
-      }
-      else if (uVar7 + 10 <= uVar4) {
-        iVar5 = param_3 + *(int *)(param_1 + 0x9c);
-        *(int *)(param_1 + 0x9c) = iVar5;
-        if (30000 < iVar5) {
-LAB_08003920:
-          iVar5 = Channel_Finish(param_1,2,param_4);
-          return iVar5;
-        }
-        goto LAB_08003934;
-      }
-      if (0 < *(int *)(param_1 + 0x9c)) {
-        *(int *)(param_1 + 0x9c) = *(int *)(param_1 + 0x9c) - param_3;
-      }
-    }
-  }
-LAB_08003934:
-  if (*(uint *)(param_1 + 0x18) < 0x5ab) {
-    *(undefined4 *)(param_1 + 0xa4) = 0;
-    *(undefined2 *)(param_1 + 0xa8) = 0;
-    *(undefined2 *)(param_1 + 0xaa) = 0;
-  }
-  else {
-    uVar4 = param_3 + *(int *)(param_1 + 0xa4);
-    *(uint *)(param_1 + 0xa4) = uVar4;
-    if (DAT_08003e64 <= uVar4) {
-      *(undefined4 *)(param_1 + 0xa4) = 0;
-      *(short *)(param_1 + 0xaa) = *(short *)(param_1 + 0xaa) + 1;
-      *(ushort *)(param_1 + 0xa8) = *(ushort *)(param_1 + 0xa8) % 10;
-      *(short *)(param_1 + (uint)*(ushort *)(param_1 + 0xa8) * 2 + 0xac) =
-           (short)*(undefined4 *)(param_1 + 0x18);
-      uVar1 = *(ushort *)(param_1 + 0xa8);
-      if ((10 < *(ushort *)(param_1 + 0xaa)) &&
-         ((uint)*(ushort *)(param_1 + (uint)uVar1 * 2 + 0xac) <
-          *(ushort *)(param_1 + ((uVar1 + 1) % 10) * 2 + 0xac) + 5)) {
-        iVar5 = Channel_Finish(param_1,5,param_4);
-        return iVar5;
-      }
-      *(ushort *)(param_1 + 0xa8) = uVar1 + 1;
-    }
-  }
-  cVar2 = *(char *)(param_1 + 0x41);
-  sVar3 = (short)param_3;
-  if (cVar2 < '=') {
-    if (cVar2 < '8') {
-      if ((cVar2 < '2') && (*(ushort *)(param_1 + 0x80) < 0x5dc)) {
-        *(undefined1 *)(param_1 + 0x76) = 0;
-        sVar3 = sVar3 + *(short *)(param_1 + 0x88);
-        *(short *)(param_1 + 0x88) = sVar3;
-        if (1000 < sVar3) {
-          *(undefined2 *)(param_1 + 0x88) = 0;
-          *(short *)(param_1 + 0x80) = *(short *)(param_1 + 0x80) + 1;
-        }
-      }
-    }
-    else {
-      sVar3 = sVar3 + *(short *)(param_1 + 0x88);
-      *(short *)(param_1 + 0x88) = sVar3;
-      if (1000 < sVar3) {
-        *(undefined2 *)(param_1 + 0x88) = 0;
-        if (*(char *)(param_1 + 0x76) <= *(char *)(param_1 + 0x41)) {
-          *(char *)(param_1 + 0x76) = *(char *)(param_1 + 0x41);
-          iVar5 = (int)(short)*(ushort *)(param_1 + 0x86);
-          if (*(int *)(param_1 + 0x20) < (int)(uint)*(ushort *)(param_1 + 0x86)) {
-            iVar5 = *(int *)(param_1 + 0x20);
-          }
-          uVar1 = (short)iVar5 - 10;
-          *(ushort *)(param_1 + 0x80) = uVar1;
-          if (uVar1 < 100) {
-            *(undefined2 *)(param_1 + 0x80) = 100;
-          }
-        }
-      }
-    }
-  }
-  else {
-    *(short *)(param_1 + 0x88) = sVar3 + *(short *)(param_1 + 0x88);
-    *(undefined2 *)(param_1 + 0x80) = 100;
-    if (4000 < *(short *)(param_1 + 0x88)) {
-      *(uint *)(param_1 + 8) = *(uint *)(param_1 + 8) | 4;
-      iVar5 = Channel_Finish(param_1,3,param_4);
-      return iVar5;
-    }
-  }
-  uVar6 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
-  iVar5 = Chem_GetCurrentStep((int)*(char *)(param_1 + 0x15),uVar6);
-  if ((iVar5 * 3) / 2 < *(int *)(param_1 + 0x34)) {
-    iVar5 = Channel_Finish(param_1,4,param_4);
-    return iVar5;
-  }
-  if (*(uint *)(param_1 + 0x18) < (uint)*(ushort *)(param_1 + 0x7c)) {
-    *(undefined4 *)(param_1 + 0x6c) = 0;
-  }
-  else {
-    uVar4 = param_3 + *(int *)(param_1 + 0x6c);
-    *(uint *)(param_1 + 0x6c) = uVar4;
-    if (5000 < uVar4) {
-      iVar5 = Channel_Finish(param_1,1,param_4);
-      return iVar5;
-    }
-  }
-  uVar6 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
-  uVar4 = Chem_GetCurrentStep((int)*(char *)(param_1 + 0x15),uVar6);
-  if (((int)(uVar4 >> 2) < *(int *)(param_1 + 0x34)) &&
-     (uVar4 = Chem_GetCutoffVoltage((int)*(char *)(param_1 + 0x15)),
-     *(uint *)(param_1 + 0x18) < uVar4)) {
-    iVar5 = Channel_Finish(param_1,8,param_4);
-    return iVar5;
-  }
-  if (*(char *)(param_1 + 0x74) == '\0') {
-    Channel_UpdateSafetyTimer(param_1,param_3);
-    if (*(uint *)(param_1 + 0x18) < (uint)*(ushort *)(param_1 + 0x7a)) {
-      Channel_SetChargeCurrent(param_1,100);
-      *(undefined4 *)(param_1 + 0xa0) = 0;
-      *(undefined4 *)(param_1 + 0xa4) = 0;
-    }
-    else {
-      Channel_SetChargeCurrent(param_1,*(int *)(param_1 + 0x20) + 10);
-    }
-    Channel_SetChargeCurrent(param_1,*(undefined4 *)(param_1 + 0x20));
-  }
-  uVar4 = *(uint *)(param_1 + 4);
-  if (*(uint *)(param_1 + 0x18) < (uint)*(ushort *)(param_1 + 0x7a)) {
-    uVar4 = *(uint *)(param_1 + 0x20);
-  }
-  if ((int)(uint)*(ushort *)(param_1 + 0x80) < (int)uVar4) {
-    uVar4 = (uint)*(ushort *)(param_1 + 0x80);
-  }
-  uVar7 = *(uint *)(param_1 + 0x70);
-  if ((int)uVar4 < (int)*(uint *)(param_1 + 0x70)) {
-    uVar7 = uVar4;
-  }
-  *(uint *)(param_1 + 0x28) = uVar7;
-  return param_4;
+  return unaff_r7;
 }
 
-// ===== 080032c0 Channel_UpdateSafetyTimer
+// ===== 000045b4 Channel_UpdateSafetyTimer
 
-/* charge timeout bookkeeping */
+/* fuzzy 0.85 from 0x080032c0 */
 
 void Channel_UpdateSafetyTimer(int param_1,int param_2)
 
 {
-  if (*(uint *)(param_1 + 0x8c) < DAT_08003e60) {
-    *(uint *)(param_1 + 0x8c) = param_2 + *(uint *)(param_1 + 0x8c);
+  int extraout_r1;
+  int iVar1;
+  
+  if (*(uint *)(param_1 + 0x8c) < DAT_00004670) {
+    *(uint *)(param_1 + 0x8c) = *(uint *)(param_1 + 0x8c) + param_2;
   }
-  if (*(char *)(*(int *)(param_1 + 0x44) + 0xe) != '\0') {
+  iVar1 = *(int *)(param_1 + 0x44);
+  if (*(char *)(iVar1 + 0xe) != '\0') {
     if (*(int *)(param_1 + 0x30) == 0) {
-      if (*(uint *)(param_1 + 0x3c) < 0x1389) {
+      if (*(uint *)(param_1 + 0x3c) < DAT_00004674) {
         return;
       }
     }
@@ -1018,330 +951,327 @@ void Channel_UpdateSafetyTimer(int param_1,int param_2)
       if (*(char *)(param_1 + 0xc0) != '\0') {
         return;
       }
-      if (*(uint *)(param_1 + 0x3c) % 60000 != 0) {
+      __aeabi_uidivmod(*(undefined4 *)(param_1 + 0x3c),DAT_00004678);
+      if (extraout_r1 != 0) {
         return;
       }
     }
-    *(int *)(param_1 + 0x30) = (uint)*(ushort *)(*(int *)(param_1 + 0x44) + 10) * 1000;
+    *(int *)(param_1 + 0x30) = (uint)*(ushort *)(iVar1 + 10) * 1000;
   }
   return;
 }
 
-// ===== 0800331a Charge_LimitByPower
+// ===== 000045fe Charge_LimitByPower
 
-/* clamp charge current by power budget and current limits */
+/* fuzzy 0.82 from 0x0800331a */
 
-uint Charge_LimitByPower(int param_1)
+undefined8 Charge_LimitByPower(int param_1)
 
 {
-  uint uVar1;
-  uint uVar2;
-  uint uVar3;
+  int iVar1;
+  int iVar2;
+  undefined4 uVar3;
+  uint uVar4;
+  uint uVar5;
+  uint uVar6;
   
-  uVar1 = *(uint *)(param_1 + 4);
-  uVar2 = 0x5dc;
-  if (*(ushort *)(param_1 + 0x80) < 0x5dc) {
-    uVar2 = (uint)(short)*(ushort *)(param_1 + 0x80);
+  uVar6 = *(uint *)(param_1 + 4);
+  uVar5 = DAT_0000467c;
+  if ((int)(uint)*(ushort *)(param_1 + 0x80) < (int)DAT_0000467c) {
+    uVar5 = (uint)(short)*(ushort *)(param_1 + 0x80);
   }
-  if ((int)(uint)*(ushort *)(param_1 + 0x84) < (int)uVar2) {
-    uVar2 = (uint)(short)*(ushort *)(param_1 + 0x84);
+  if ((int)(uint)*(ushort *)(param_1 + 0x84) < (int)uVar5) {
+    uVar5 = (uint)(short)*(ushort *)(param_1 + 0x84);
   }
-  uVar3 = (*(uint *)(param_1 + 0x1c) * uVar1) / 1000;
-  *(uint *)(param_1 + 0x98) = uVar3;
-  *(uint *)(param_1 + 0x98) = (uVar3 * 0x6e) / 100;
-  uVar3 = (uint)(*(int *)(param_1 + 0x90) * 1000) / *(uint *)(param_1 + 0x1c);
-  if (uVar3 < uVar2) {
-    uVar2 = (uint)(short)uVar3;
+  iVar1 = *(int *)(param_1 + 0x1c);
+  iVar2 = __aeabi_uidivmod(uVar6 * iVar1,1000);
+  uVar3 = __aeabi_uidivmod(iVar2 * 0x6e,100);
+  *(undefined4 *)(param_1 + 0x98) = uVar3;
+  uVar4 = __aeabi_uidivmod(*(int *)(param_1 + 0x90) * 1000,iVar1);
+  if (uVar4 < uVar5) {
+    uVar5 = (uint)(short)uVar4;
   }
-  if ((int)uVar2 < 100) {
-    uVar2 = 100;
+  if ((int)uVar5 < 100) {
+    uVar5 = 100;
   }
-  if (uVar2 < uVar1) {
-    uVar1 = uVar2;
+  if (uVar5 < uVar6) {
+    uVar6 = uVar5;
   }
-  *(short *)(param_1 + 0x86) = (short)uVar2;
-  return uVar1;
+  *(short *)(param_1 + 0x86) = (short)uVar5;
+  return CONCAT44(iVar1,uVar6);
 }
 
-// ===== 0800337e Channel_ConverterEfficiency
+// ===== 00004658 Channel_ConverterEfficiency
 
-/* 78 % below 2.0 V, 85 % above */
+/* fuzzy 0.90 from 0x0800337e */
 
 undefined4 Channel_ConverterEfficiency(int param_1)
 
 {
-  if (*(uint *)(param_1 + 0x1c) < 0x7d1) {
+  if (*(uint *)(param_1 + 0x1c) < DAT_00004680) {
     return 0x4e;
   }
   return 0x55;
 }
 
-// ===== 0800338e Channel_InputPowerFromOutput
+// ===== 00004684 Channel_InputPowerFromOutput
 
-/* output power / efficiency */
+/* fuzzy 0.90 from 0x0800338e */
 
-uint Channel_InputPowerFromOutput(int param_1)
+int Channel_InputPowerFromOutput(int param_1)
 
 {
-  uint uVar1;
-  uint uVar2;
+  undefined4 uVar1;
+  int iVar2;
   
-  uVar2 = *(uint *)(param_1 + 0x2c);
-  if (0 < (int)uVar2) {
+  iVar2 = *(int *)(param_1 + 0x2c);
+  if (0 < iVar2) {
     uVar1 = Channel_ConverterEfficiency();
-    uVar2 = (uVar2 * 100) / uVar1;
+    iVar2 = __aeabi_uidivmod(iVar2 * 100,uVar1);
   }
-  return uVar2;
+  return iVar2;
 }
 
-// ===== 080033a6 Channel_InputPowerEstimate
+// ===== 000046a2 Channel_InputPowerEstimate
 
-/* this->power*100 / efficiency */
+/* fuzzy 0.86 from 0x080033a6 */
 
-uint Channel_InputPowerEstimate(int param_1)
+void Channel_InputPowerEstimate(int param_1)
 
 {
-  uint uVar1;
+  undefined4 uVar1;
   
   uVar1 = Channel_ConverterEfficiency();
-  return (uint)(*(int *)(param_1 + 0x98) * 100) / uVar1;
-}
-
-// ===== 080033bc Channel_SetPowerBudget
-
-/* derive max current from power budget (95 %) */
-
-void Channel_SetPowerBudget(int param_1,int param_2)
-
-{
-  int iVar1;
-  uint uVar2;
-  
-  iVar1 = Channel_ConverterEfficiency();
-  *(uint *)(param_1 + 0x90) = (uint)(param_2 * iVar1) / 100;
-  uVar2 = Chem_GetMaxVoltage((int)*(char *)(param_1 + 0x15));
-  uVar2 = (uint)(*(int *)(param_1 + 0x90) * 1000) / uVar2;
-  *(uint *)(param_1 + 0x70) = uVar2;
-  *(int *)(param_1 + 0x70) = (int)(uVar2 * 0x5f) / 100;
-  if (param_2 == 0) {
-    *(undefined4 *)(param_1 + 0x20) = 100;
-  }
+  __aeabi_uidivmod(*(int *)(param_1 + 0x98) * 100,uVar1);
   return;
 }
 
-// ===== 08003400 Channel_SetTargetPower
+// ===== 000046ba Channel_SetPowerBudget
 
-/* recompute max current for a target power */
+/* fuzzy 0.80 from 0x080033bc */
+
+undefined4 Channel_SetPowerBudget(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
+
+{
+  int iVar1;
+  undefined4 uVar2;
+  
+  iVar1 = Channel_ConverterEfficiency();
+  uVar2 = __aeabi_uidivmod(param_2 * iVar1,100);
+  *(undefined4 *)(param_1 + 0x90) = uVar2;
+  uVar2 = Chem_GetMaxVoltage((int)*(char *)(param_1 + 0x15));
+  iVar1 = __aeabi_uidivmod(*(int *)(param_1 + 0x90) * 1000,uVar2);
+  uVar2 = __aeabi_idivmod(iVar1 * 0x5f,100);
+  *(undefined4 *)(param_1 + 0x70) = uVar2;
+  if (param_2 == 0) {
+    *(undefined4 *)(param_1 + 0x20) = 100;
+  }
+  return param_4;
+}
+
+// ===== 000046fe Channel_SetTargetPower
+
+/* fuzzy 0.79 from 0x08003400 */
 
 void Channel_SetTargetPower(int param_1,undefined4 param_2)
 
 {
+  undefined4 uVar1;
+  
   *(undefined4 *)(param_1 + 0x94) = param_2;
-  *(uint *)(param_1 + 0x70) = (uint)(*(int *)(param_1 + 0x90) * 1000) / *(uint *)(param_1 + 0x18);
+  uVar1 = __aeabi_uidivmod(*(int *)(param_1 + 0x90) * 1000,*(undefined4 *)(param_1 + 0x18));
+  *(undefined4 *)(param_1 + 0x70) = uVar1;
   return;
 }
 
-// ===== 08003416 Charge_CCCV
+// ===== 00004718 Charge_CCCV
 
-/* lithium CC/CV with thermal derating (50/56/61 C) */
+/* fuzzy 0.81 from 0x08003416 */
 
-undefined4 Charge_CCCV(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
+void Charge_CCCV(int param_1,int param_2)
 
 {
-  ushort uVar1;
+  short sVar1;
   char cVar2;
-  short sVar3;
-  undefined4 uVar4;
-  uint uVar5;
+  uint uVar3;
+  uint uVar4;
+  undefined4 uVar5;
   int iVar6;
-  uint uVar7;
+  ushort uVar7;
   uint *puVar8;
   
   puVar8 = (uint *)(param_1 + 4);
   if (*(char *)(param_1 + 0x74) != '\0') {
-    uVar4 = PowerStage_Off(*(undefined4 *)(param_1 + 0x44),param_4);
-    return uVar4;
+    PowerStage_Off(*(undefined4 *)(param_1 + 0x44));
+    return;
   }
   if (*(char *)(param_1 + 0x4c) == '\0') {
     cVar2 = ChemDetect_Update(*(undefined4 *)(param_1 + 0x48),*(undefined4 *)(param_1 + 0x18));
     *(char *)(param_1 + 0x4c) = cVar2;
   }
+  iVar6 = DAT_0000499c;
   cVar2 = *(char *)(param_1 + 0x41);
   if (cVar2 < '=') {
     if (cVar2 < '8') {
-      if ((cVar2 < '2') && (*(ushort *)(param_1 + 0x80) < 0x5dc)) {
+      if ((cVar2 < '2') && ((int)(uint)*(ushort *)(param_1 + 0x80) < DAT_000049a0)) {
         *(undefined1 *)(param_1 + 0x76) = 0;
-        sVar3 = (short)param_2 + *(short *)(param_1 + 0x88);
-        *(short *)(param_1 + 0x88) = sVar3;
-        if (1000 < sVar3) {
+        sVar1 = *(short *)(param_1 + 0x88) + (short)param_2;
+        *(short *)(param_1 + 0x88) = sVar1;
+        if (iVar6 <= sVar1) {
           *(undefined2 *)(param_1 + 0x88) = 0;
-          *(short *)(param_1 + 0x80) = *(short *)(param_1 + 0x80) + 1;
+          *(ushort *)(param_1 + 0x80) = *(ushort *)(param_1 + 0x80) + 1;
         }
       }
     }
-    else if (1000 < *(short *)(param_1 + 0x88)) {
-      *(undefined2 *)(param_1 + 0x88) = 0;
-      if (*(char *)(param_1 + 0x76) <= *(char *)(param_1 + 0x41)) {
-        *(char *)(param_1 + 0x76) = *(char *)(param_1 + 0x41);
-        iVar6 = (int)(short)*(ushort *)(param_1 + 0x86);
-        if (*(int *)(param_1 + 0x20) < (int)(uint)*(ushort *)(param_1 + 0x86)) {
-          iVar6 = *(int *)(param_1 + 0x20);
-        }
-        uVar1 = (short)iVar6 - 10;
-        *(ushort *)(param_1 + 0x80) = uVar1;
-        if (uVar1 < 100) {
-          *(undefined2 *)(param_1 + 0x80) = 100;
-        }
+    else if ((DAT_0000499c <= *(short *)(param_1 + 0x88)) &&
+            (*(undefined2 *)(param_1 + 0x88) = 0, *(char *)(param_1 + 0x76) <= cVar2)) {
+      *(char *)(param_1 + 0x76) = cVar2;
+      uVar7 = *(ushort *)(param_1 + 0x86);
+      if (*(int *)(param_1 + 0x20) < (int)(uint)uVar7) {
+        uVar7 = (ushort)*(undefined4 *)(param_1 + 0x20);
+      }
+      *(ushort *)(param_1 + 0x80) = uVar7 - 10;
+      if ((ushort)(uVar7 - 10) < 100) {
+        *(undefined2 *)(param_1 + 0x80) = 100;
       }
     }
   }
   else {
-    *(short *)(param_1 + 0x88) = (short)param_2 + *(short *)(param_1 + 0x88);
+    sVar1 = *(short *)(param_1 + 0x88) + (short)param_2;
+    *(short *)(param_1 + 0x88) = sVar1;
     *(undefined2 *)(param_1 + 0x80) = 100;
-    if (5000 < *(short *)(param_1 + 0x88)) {
+    if ((int)DAT_00004998 <= (int)sVar1) {
       *(uint *)(param_1 + 8) = *(uint *)(param_1 + 8) | 4;
-      uVar4 = Channel_Finish(param_1,3,param_4);
-      return uVar4;
+      Channel_Finish(param_1,3);
+      return;
     }
   }
-  if (*(uint *)(param_1 + 0x18) < (uint)*(ushort *)(param_1 + 0x7a)) {
+  uVar3 = *(uint *)(param_1 + 0x18);
+  if (uVar3 < *(ushort *)(param_1 + 0x7a)) {
     Channel_SetChargeCurrent(param_1,100);
-    goto LAB_0800361a;
   }
-  if (*(char *)(param_1 + 0xc0) == '\0') {
-    if (*(uint *)(param_1 + 0x18) < (uint)*(ushort *)(param_1 + 0x7c)) {
+  else if (*(char *)(param_1 + 0xc0) == '\0') {
+    if (uVar3 < *(ushort *)(param_1 + 0x7c)) {
       Channel_SetChargeCurrent(param_1,*(int *)(param_1 + 0x20) + 10);
       *(undefined4 *)(param_1 + 0xc4) = 0;
     }
     else {
-      uVar5 = param_2 + *(int *)(param_1 + 0xc4);
-      *(uint *)(param_1 + 0xc4) = uVar5;
-      if (5000 < uVar5) {
+      uVar3 = *(int *)(param_1 + 0xc4) + param_2;
+      *(uint *)(param_1 + 0xc4) = uVar3;
+      if (DAT_00004998 <= uVar3) {
         *(char *)(param_1 + 0xc0) = '\x01';
         *(undefined4 *)(param_1 + 0xc4) = 0;
         *(short *)(param_1 + 0x84) = (short)*(undefined4 *)(param_1 + 0x20);
       }
     }
-    goto LAB_0800361a;
   }
-  uVar5 = param_2 + *(int *)(param_1 + 0xc4);
-  *(uint *)(param_1 + 0xc4) = uVar5;
-  if (*(char *)(*(int *)(param_1 + 0x44) + 0xe) != '\0') {
-    if (*(ushort *)(param_1 + 0x7c) + 10 < *(uint *)(param_1 + 0x18)) {
-      uVar1 = *(ushort *)(param_1 + 0x84);
-      if (uVar1 < 0x65) {
-        if (3000 < uVar5) {
-          Channel_Finish(param_1,1);
+  else {
+    *(int *)(param_1 + 0xc4) = *(int *)(param_1 + 0xc4) + param_2;
+    if (*(char *)(*(int *)(param_1 + 0x44) + 0xe) != '\0') {
+      if (*(ushort *)(param_1 + 0x7c) + 10 < uVar3) {
+        if (100 < *(ushort *)(param_1 + 0x84)) {
+          iVar6 = __aeabi_idivmod((uint)*(ushort *)(param_1 + 0x84) * 0xf,100);
+          if (iVar6 < 100) {
+            iVar6 = 100;
+          }
+LAB_00004848:
+          uVar7 = *(short *)(param_1 + 0x84) - (short)iVar6;
+          *(ushort *)(param_1 + 0x84) = uVar7;
+          if (uVar7 < 100) {
+            *(undefined2 *)(param_1 + 0x84) = 100;
+          }
+          Channel_SetChargeCurrent(param_1,*puVar8);
+          *(undefined4 *)(param_1 + 0xc4) = 0;
+          goto LAB_0000488e;
         }
+        uVar4 = *(uint *)(param_1 + 0xc4);
+        uVar3 = DAT_000049a4;
+      }
+      else if (*(ushort *)(param_1 + 0x7c) < uVar3) {
+        if (100 < *(ushort *)(param_1 + 0x84)) {
+          iVar6 = __aeabi_idivmod((uint)*(ushort *)(param_1 + 0x84) * 5,100);
+          if (iVar6 < 0x19) {
+            iVar6 = 0x19;
+          }
+          goto LAB_00004848;
+        }
+        uVar4 = *(uint *)(param_1 + 0xc4);
+        uVar3 = DAT_00004b74;
       }
       else {
-        uVar5 = ((uint)uVar1 * 0xf) / 100;
-        sVar3 = (short)uVar5;
-        if (uVar5 < 100) {
-          sVar3 = 100;
-        }
-        *(ushort *)(param_1 + 0x84) = uVar1 - sVar3;
-        if ((ushort)(uVar1 - sVar3) < 100) {
-          *(undefined2 *)(param_1 + 0x84) = 100;
-        }
-LAB_08003588:
-        Channel_SetChargeCurrent(param_1,*puVar8);
-        *(undefined4 *)(param_1 + 0xc4) = 0;
+        if ((200 < *(int *)(param_1 + 0x20)) &&
+           (uVar3 = __aeabi_uidivmod(*puVar8,5), uVar3 <= *(uint *)(param_1 + 0x20)))
+        goto LAB_0000488e;
+        uVar4 = *(uint *)(param_1 + 0xc4);
+        uVar3 = DAT_00004b78;
       }
-    }
-    else if ((uint)*(ushort *)(param_1 + 0x7c) < *(uint *)(param_1 + 0x18)) {
-      uVar1 = *(ushort *)(param_1 + 0x84);
-      if (100 < uVar1) {
-        uVar5 = ((uint)uVar1 * 5) / 100;
-        sVar3 = (short)uVar5;
-        if (uVar5 < 0x19) {
-          sVar3 = 0x19;
-        }
-        *(ushort *)(param_1 + 0x84) = uVar1 - sVar3;
-        if ((ushort)(uVar1 - sVar3) < 100) {
-          *(undefined2 *)(param_1 + 0x84) = 100;
-        }
-        goto LAB_08003588;
-      }
-      if (30000 < uVar5) {
+      if (uVar3 <= uVar4) {
         Channel_Finish(param_1,1);
       }
     }
-    else {
-      if (200 < (int)*(uint *)(param_1 + 0x20)) {
-        if (*puVar8 / 5 <= *(uint *)(param_1 + 0x20)) goto LAB_080035cc;
-      }
-      if (DAT_08003e64 <= uVar5) {
-        Channel_Finish(param_1,1);
-      }
+LAB_0000488e:
+    if (*(char *)(param_1 + 0x15) == '\x03') {
+      Channel_Finish(param_1,1);
     }
   }
-LAB_080035cc:
-  if (*(char *)(param_1 + 0x15) == '\x03') {
-    Channel_Finish(param_1,1);
-  }
-LAB_0800361a:
-  uVar5 = *puVar8;
+  uVar3 = *puVar8;
   if (*(uint *)(param_1 + 0x18) < (uint)*(ushort *)(param_1 + 0x7a)) {
-    uVar5 = *(uint *)(param_1 + 0x20);
+    uVar3 = *(uint *)(param_1 + 0x20);
   }
-  if ((int)(uint)*(ushort *)(param_1 + 0x80) < (int)uVar5) {
-    uVar5 = (uint)*(ushort *)(param_1 + 0x80);
+  if ((int)(uint)*(ushort *)(param_1 + 0x80) < (int)uVar3) {
+    uVar3 = (uint)*(ushort *)(param_1 + 0x80);
   }
-  if ((int)(uint)*(ushort *)(param_1 + 0x84) < (int)uVar5) {
-    uVar5 = (uint)*(ushort *)(param_1 + 0x84);
+  if ((int)(uint)*(ushort *)(param_1 + 0x84) < (int)uVar3) {
+    uVar3 = (uint)*(ushort *)(param_1 + 0x84);
   }
-  uVar7 = *(uint *)(param_1 + 0x70);
-  if ((int)uVar5 < (int)*(uint *)(param_1 + 0x70)) {
-    uVar7 = uVar5;
+  uVar4 = *(uint *)(param_1 + 0x70);
+  if ((int)uVar3 < (int)*(uint *)(param_1 + 0x70)) {
+    uVar4 = uVar3;
   }
-  *(uint *)(param_1 + 0x28) = uVar7;
-  uVar4 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
-  iVar6 = Chem_GetCurrentStep((int)*(char *)(param_1 + 1),uVar4);
+  *(uint *)(param_1 + 0x28) = uVar4;
+  uVar5 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
+  iVar6 = Chem_GetCurrentStep((int)*(char *)(param_1 + 1),uVar5);
   if ((iVar6 * 3) / 2 < *(int *)(param_1 + 0x34)) {
     *(uint *)(param_1 + 8) = *(uint *)(param_1 + 8) | 8;
     Channel_Finish(param_1,4);
   }
   iVar6 = Chem_GetMaxVoltage(9);
-  uVar5 = *(uint *)(param_1 + 0x18);
-  if ((uVar5 < iVar6 + 100U) && (0x546 < uVar5)) {
-    if (*(ushort *)(param_1 + 0x78) < uVar5) {
-      *(short *)(param_1 + 0x78) = (short)uVar5;
-      *(undefined4 *)(param_1 + 0x9c) = 0;
-    }
-    else {
-      iVar6 = *(int *)(param_1 + 0x9c);
-      if ((uint)*(ushort *)(param_1 + 0x78) < uVar5 + 0x14) {
-        if (0 < iVar6) {
-          *(int *)(param_1 + 0x9c) = iVar6 - param_2;
-        }
-      }
-      else {
-        *(int *)(param_1 + 0x9c) = param_2 + iVar6;
-        if (60000 < param_2 + iVar6) {
-          *(uint *)(param_1 + 8) = *(uint *)(param_1 + 8) | 0x10;
-          Channel_Finish(param_1,8);
-        }
-      }
-    }
+  uVar3 = *(uint *)(param_1 + 0x18);
+  if ((iVar6 + 100U <= uVar3) || (uVar3 < DAT_00004b7c)) goto LAB_0000497c;
+  if (*(ushort *)(param_1 + 0x78) < uVar3) {
+    *(short *)(param_1 + 0x78) = (short)uVar3;
+    iVar6 = 0;
   }
+  else {
+    iVar6 = *(int *)(param_1 + 0x9c);
+    if (uVar3 + 0x14 <= (uint)*(ushort *)(param_1 + 0x78)) {
+      *(int *)(param_1 + 0x9c) = iVar6 + param_2;
+      if (DAT_00004b80 <= iVar6 + param_2) {
+        *(uint *)(param_1 + 8) = *(uint *)(param_1 + 8) | 0x10;
+        Channel_Finish(param_1,8);
+      }
+      goto LAB_0000497c;
+    }
+    if (iVar6 < 1) goto LAB_0000497c;
+    iVar6 = iVar6 - param_2;
+  }
+  *(int *)(param_1 + 0x9c) = iVar6;
+LAB_0000497c:
   if (*(char *)(param_1 + 0x74) == '\0') {
     Channel_UpdateSafetyTimer(param_1,param_2);
-    uVar4 = Channel_SetChargeCurrent(param_1,*(undefined4 *)(param_1 + 0x20),param_4);
-    return uVar4;
+    Channel_SetChargeCurrent(param_1,*(undefined4 *)(param_1 + 0x20));
   }
-  return param_4;
+  return;
 }
 
-// ===== 080036f0 Channel_SetChargeCurrent
+// ===== 000049a8 Channel_SetChargeCurrent
 
-/* clamp (>=100 mA) and send to power stage */
+/* fuzzy 0.87 from 0x080036f0 */
 
-void Channel_SetChargeCurrent(int param_1,uint param_2)
+undefined4 Channel_SetChargeCurrent(int param_1,uint param_2,undefined4 param_3,undefined4 param_4)
 
 {
   uint uVar1;
-  int iVar2;
   
   uVar1 = Charge_LimitByPower();
   if (uVar1 < param_2) {
@@ -1351,17 +1281,28 @@ void Channel_SetChargeCurrent(int param_1,uint param_2)
     param_2 = 100;
   }
   *(uint *)(param_1 + 0x20) = param_2;
-  iVar2 = *(int *)(param_1 + 0x44);
-  PowerStage_SetCommand(iVar2,1,param_2);
-  *(undefined1 *)(iVar2 + 2) = 1;
-  return;
+  Channel_SetChargeCurrent_frag_0000524c(*(undefined4 *)(param_1 + 0x44),param_2);
+  return param_4;
 }
 
-// ===== 0800371c Channel_BeginCharge
+// ===== 000049ca Channel_BeginCharge_frag_000049ca
 
-/* setup for chemistry then start power stage in charge mode */
+/* compiler fragment; callers: Channel_BeginCharge */
 
-void Channel_BeginCharge(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+undefined4 Channel_BeginCharge_frag_000049ca(int param_1,undefined4 param_2)
+
+{
+  undefined4 unaff_r7;
+  
+  *(undefined4 *)(param_1 + 0x20) = param_2;
+  PowerStage_StartCharge(*(undefined4 *)(param_1 + 0x44));
+  return unaff_r7;
+}
+
+// ===== 000049d6 Channel_BeginCharge
+
+undefined4
+Channel_BeginCharge(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
 
 {
   undefined4 uVar1;
@@ -1370,125 +1311,323 @@ void Channel_BeginCharge(int param_1,undefined4 param_2,undefined4 param_3,undef
   uVar1 = Chem_GetMaxVoltage(param_2);
   uVar2 = Chem_GetCutoffVoltage(param_2);
   Charge_Setup(param_1,param_2,uVar2,uVar1);
-  *(undefined4 *)(param_1 + 0x20) = param_3;
-  PowerStage_StartCharge(*(undefined4 *)(param_1 + 0x44),param_3,param_4);
-  return;
+  Channel_BeginCharge_frag_000049ca(param_1,param_3);
+  return param_4;
 }
 
-// ===== 08003748 Charge_AutoChemistry
+// ===== 00004a02 Charge_AutoChemistry
 
-/* automatic chemistry selection from open-circuit voltage */
-
-undefined4
-Charge_AutoChemistry(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+undefined4 Charge_AutoChemistry(int param_1,undefined4 param_2)
 
 {
   undefined1 uVar1;
   undefined2 uVar2;
   int iVar3;
-  undefined4 uVar4;
-  char *pcVar5;
+  uint uVar4;
+  undefined4 uVar5;
+  undefined1 *puVar6;
   
-  if (*(char *)(param_1 + 0x74) == '\0') {
-    pcVar5 = (char *)(param_1 + 200);
-    if (*pcVar5 == '\0') {
-      if (*(uint *)(param_1 + 0x18) < 0x76c) {
-        iVar3 = Chem_GetMaxVoltage(9);
-        if (iVar3 + 0x14U <= *(uint *)(param_1 + 0x18)) {
-          *pcVar5 = '\x06';
-          *(undefined1 *)(param_1 + 0x15) = 6;
-          uVar4 = Channel_Finish(param_1,1,param_4);
-          return uVar4;
-        }
-        *pcVar5 = '\t';
+  if (*(char *)(param_1 + 0x74) != '\0') {
+    return param_2;
+  }
+  if (*(char *)(param_1 + 200) == '\0') {
+    if (*(uint *)(param_1 + 0x18) < DAT_00004b84) {
+      iVar3 = Chem_GetMaxVoltage(9);
+      if (iVar3 + 0x14U <= *(uint *)(param_1 + 0x18)) {
+        *(undefined1 *)(param_1 + 200) = 6;
+        *(undefined1 *)(param_1 + 0x15) = 6;
+        Channel_Finish(param_1,1);
+        return param_2;
       }
-      else {
-        *pcVar5 = '\x04';
-      }
-      *(undefined2 *)(param_1 + 0xd0) = 0;
+      uVar1 = 9;
     }
-    switch(*pcVar5) {
-    case '\x02':
-      *(undefined1 *)(param_1 + 1) = 2;
-      uVar2 = Chem_GetMaxVoltage();
-      *(undefined2 *)(param_1 + 0x7c) = uVar2;
-      uVar2 = Chem_GetCutoffVoltage(2);
-      *(undefined2 *)(param_1 + 0x7a) = uVar2;
-      uVar1 = Chem_VoltageToPercent(2,*(uint *)(param_1 + 0x18) & 0xffff);
-      *(undefined1 *)(param_1 + 0x40) = uVar1;
-      Charge_Algorithm(param_1,0,param_2);
-      break;
-    case '\x03':
+    else {
+      uVar1 = 4;
+    }
+    *(undefined1 *)(param_1 + 200) = uVar1;
+    *(undefined2 *)(param_1 + 0xd0) = 0;
+  }
+  puVar6 = (undefined1 *)(param_1 + 0x40);
+  iVar3 = (int)*(char *)(param_1 + 200);
+  if (iVar3 == 2) {
+    *(undefined1 *)(param_1 + 1) = 2;
+    uVar2 = Chem_GetMaxVoltage();
+    *(undefined2 *)(param_1 + 0x7c) = uVar2;
+    uVar2 = Chem_GetCutoffVoltage(2);
+    *(undefined2 *)(param_1 + 0x7a) = uVar2;
+    uVar1 = Channel_frag_000052b2(*(undefined4 *)(param_1 + 0x44));
+    uVar4 = *(uint *)(param_1 + 0x18);
+    uVar5 = 2;
+LAB_00004ab8:
+    uVar1 = Chem_VoltageToPercent(uVar5,uVar4 & 0xffff,uVar1);
+    *puVar6 = uVar1;
+    uVar5 = 0;
+  }
+  else {
+    if (iVar3 == 3) {
       *(undefined1 *)(param_1 + 1) = 3;
-      uVar2 = Chem_GetMaxVoltage();
+      uVar2 = Chem_GetMaxVoltage(3);
       *(undefined2 *)(param_1 + 0x7c) = uVar2;
       uVar2 = Chem_GetCutoffVoltage(3);
       *(undefined2 *)(param_1 + 0x7a) = uVar2;
-      uVar1 = Chem_VoltageToPercent(3,*(uint *)(param_1 + 0x18) & 0xffff);
-      *(undefined1 *)(param_1 + 0x40) = uVar1;
-      Charge_Algorithm(param_1,0,param_2);
-      break;
-    case '\x04':
+      uVar1 = Channel_frag_000052b2(*(undefined4 *)(param_1 + 0x44));
+      uVar4 = *(uint *)(param_1 + 0x18);
+      uVar5 = 3;
+      goto LAB_00004ab8;
+    }
+    if (iVar3 == 4) {
       uVar2 = Chem_GetMaxVoltage(2);
       *(undefined2 *)(param_1 + 0x7c) = uVar2;
       uVar2 = Chem_GetCutoffVoltage(3);
       *(undefined2 *)(param_1 + 0x7a) = uVar2;
-      uVar1 = Chem_VoltageToPercent(2,*(uint *)(param_1 + 0x18) & 0xffff);
-      *(undefined1 *)(param_1 + 0x40) = uVar1;
-      Charge_Algorithm(param_1,0,param_2);
+      uVar1 = Channel_frag_000052b2(*(undefined4 *)(param_1 + 0x44));
+      uVar1 = Chem_VoltageToPercent(2,*(uint *)(param_1 + 0x18) & 0xffff,uVar1);
+      *puVar6 = uVar1;
+      Charge_Run(param_1,0,param_2);
       if (*(char *)(param_1 + 0x4c) == '\x01') {
-        *pcVar5 = '\x02';
+        *(undefined1 *)(param_1 + 200) = 2;
       }
       else if (*(char *)(param_1 + 0x4c) == '\x02') {
-        *pcVar5 = '\x03';
+        *(undefined1 *)(param_1 + 200) = 3;
       }
-      break;
-    case '\x06':
-      uVar2 = Chem_GetMaxVoltage(9);
-      *(undefined2 *)(param_1 + 0x7c) = uVar2;
-      uVar2 = Chem_GetCutoffVoltage(9);
-      *(undefined2 *)(param_1 + 0x7a) = uVar2;
-      uVar1 = Chem_VoltageToPercent(6,*(uint *)(param_1 + 0x18) & 0xffff);
-      *(undefined1 *)(param_1 + 0x40) = uVar1;
-      Charge_Algorithm(param_1,1,param_2);
-      break;
-    case '\a':
-    case '\b':
-    case '\t':
-      uVar2 = Chem_GetMaxVoltage(9);
-      *(undefined2 *)(param_1 + 0x7c) = uVar2;
-      uVar2 = Chem_GetCutoffVoltage(9);
-      *(undefined2 *)(param_1 + 0x7a) = uVar2;
-      uVar1 = Chem_VoltageToPercent(9,*(uint *)(param_1 + 0x18) & 0xffff);
-      *(undefined1 *)(param_1 + 0x40) = uVar1;
-      *(char *)(param_1 + 0x15) = *pcVar5;
-      Charge_Algorithm(param_1,1,param_2);
+      goto LAB_00004b68;
     }
-    *(char *)(param_1 + 0x15) = *pcVar5;
+    if (iVar3 == 6) {
+      uVar2 = Chem_GetMaxVoltage(9);
+      *(undefined2 *)(param_1 + 0x7c) = uVar2;
+      uVar2 = Chem_GetCutoffVoltage(9);
+      *(undefined2 *)(param_1 + 0x7a) = uVar2;
+      uVar1 = Channel_frag_000052b2(*(undefined4 *)(param_1 + 0x44));
+      uVar1 = Chem_VoltageToPercent(6,*(uint *)(param_1 + 0x18) & 0xffff,uVar1);
+      *puVar6 = uVar1;
+    }
+    else {
+      if (2 < iVar3 - 7U) goto LAB_00004b68;
+      uVar2 = Chem_GetMaxVoltage(9);
+      *(undefined2 *)(param_1 + 0x7c) = uVar2;
+      uVar2 = Chem_GetCutoffVoltage(9);
+      *(undefined2 *)(param_1 + 0x7a) = uVar2;
+      uVar1 = Channel_frag_000052b2(*(undefined4 *)(param_1 + 0x44));
+      uVar1 = Chem_VoltageToPercent(9,*(uint *)(param_1 + 0x18) & 0xffff,uVar1);
+      *puVar6 = uVar1;
+      *(undefined1 *)(param_1 + 0x15) = *(undefined1 *)(param_1 + 200);
+    }
+    uVar5 = 1;
   }
-  return param_4;
+  Charge_Run(param_1,uVar5,param_2);
+LAB_00004b68:
+  *(undefined1 *)(param_1 + 0x15) = *(undefined1 *)(param_1 + 200);
+  return param_2;
 }
 
-// ===== 080038b0 Channel_Finish
+// ===== 00004b88 Channel_Finish
 
-/* done flag, reason code, output off */
+/* fuzzy 0.97 from 0x080038b0 */
 
-void Channel_Finish(int param_1,undefined1 param_2)
+undefined4 Channel_Finish(int param_1,undefined1 param_2)
 
 {
+  undefined4 unaff_r7;
+  
   *(undefined1 *)(param_1 + 0x74) = 1;
   *(undefined1 *)(param_1 + 0x60) = param_2;
   PowerStage_Off(*(undefined4 *)(param_1 + 0x44));
-  return;
+  return unaff_r7;
 }
 
-// ===== 08003b2a Charge_Setup
+// ===== 00004b98 Charge_Algorithm
 
-/* reset charge state, set V limits for chemistry */
+/* fuzzy 0.83 from 0x080032ae */
+
+undefined8 Charge_Algorithm(int param_1,int param_2)
+
+{
+  char cVar1;
+  short sVar2;
+  ushort uVar3;
+  short sVar4;
+  uint uVar5;
+  int iVar6;
+  undefined2 extraout_r1;
+  int extraout_r1_00;
+  undefined4 uVar7;
+  uint uVar8;
+  uint local_20;
+  undefined4 uStack_1c;
+  
+  if (*(char *)(param_1 + 0x74) != '\0') goto LAB_00004dbe;
+  uVar5 = *(int *)(param_1 + 0xa0) + param_2;
+  *(uint *)(param_1 + 0xa0) = uVar5;
+  if (DAT_00004e28 <= uVar5) {
+    uVar5 = (uint)*(ushort *)(param_1 + 0x78);
+    uVar8 = *(uint *)(param_1 + 0x18);
+    if (uVar5 < uVar8) {
+      *(short *)(param_1 + 0x78) = (short)uVar8;
+LAB_00004c08:
+      *(undefined4 *)(param_1 + 0x9c) = 0;
+    }
+    else {
+      iVar6 = *(int *)(param_1 + 0x9c);
+      if (uVar8 < DAT_00004e2c) {
+        if (uVar5 < uVar8 + 0x14) {
+          if (0 < iVar6) goto LAB_00004c08;
+        }
+        else {
+          *(int *)(param_1 + 0x9c) = iVar6 + param_2;
+          if ((int)DAT_00004e28 <= iVar6 + param_2) goto LAB_00004c00;
+        }
+      }
+      else if (uVar5 < uVar8 + 10) {
+        if (0 < iVar6) {
+          *(int *)(param_1 + 0x9c) = iVar6 - param_2;
+        }
+      }
+      else {
+        *(int *)(param_1 + 0x9c) = iVar6 + param_2;
+        if (DAT_00004eb8 <= iVar6 + param_2) {
+LAB_00004c00:
+          uVar7 = 2;
+          goto LAB_00004d62;
+        }
+      }
+    }
+  }
+  if (*(uint *)(param_1 + 0x18) < DAT_00004ebc) {
+    *(undefined4 *)(param_1 + 0xa4) = 0;
+    *(undefined2 *)(param_1 + 0xa8) = 0;
+    *(undefined2 *)(param_1 + 0xaa) = 0;
+  }
+  else {
+    uVar5 = *(int *)(param_1 + 0xa4) + param_2;
+    *(uint *)(param_1 + 0xa4) = uVar5;
+    if (DAT_00004ec0 <= uVar5) {
+      *(undefined4 *)(param_1 + 0xa4) = 0;
+      *(short *)(param_1 + 0xaa) = *(short *)(param_1 + 0xaa) + 1;
+      __aeabi_uidivmod(*(undefined2 *)(param_1 + 0xa8),10);
+      *(undefined2 *)(param_1 + 0xa8) = extraout_r1;
+      *(short *)(param_1 + (uint)*(ushort *)(param_1 + 0xa8) * 2 + 0xac) =
+           (short)*(undefined4 *)(param_1 + 0x18);
+      if (10 < *(ushort *)(param_1 + 0xaa)) {
+        local_20 = (uint)*(ushort *)(param_1 + (uint)*(ushort *)(param_1 + 0xa8) * 2 + 0xac);
+        __aeabi_uidivmod(*(ushort *)(param_1 + 0xa8) + 1,10);
+        if (local_20 < *(ushort *)(param_1 + extraout_r1_00 * 2 + 0xac) + 5) {
+          uVar7 = 5;
+          goto LAB_00004d62;
+        }
+      }
+      *(short *)(param_1 + 0xa8) = *(short *)(param_1 + 0xa8) + 1;
+    }
+  }
+  iVar6 = DAT_00004ec8;
+  cVar1 = *(char *)(param_1 + 0x41);
+  sVar4 = 100;
+  sVar2 = (short)param_2;
+  if (cVar1 < '=') {
+    if (cVar1 < '8') {
+      if ((cVar1 < '2') && ((int)(uint)*(ushort *)(param_1 + 0x80) < DAT_00004ecc)) {
+        *(undefined1 *)(param_1 + 0x76) = 0;
+        sVar2 = *(short *)(param_1 + 0x88) + sVar2;
+        *(short *)(param_1 + 0x88) = sVar2;
+        if (iVar6 <= sVar2) {
+          *(undefined2 *)(param_1 + 0x88) = 0;
+          sVar4 = *(short *)(param_1 + 0x80) + 1;
+LAB_00004d02:
+          *(short *)(param_1 + 0x80) = sVar4;
+        }
+      }
+    }
+    else {
+      sVar2 = *(short *)(param_1 + 0x88) + sVar2;
+      *(short *)(param_1 + 0x88) = sVar2;
+      if (iVar6 <= sVar2) {
+        *(undefined2 *)(param_1 + 0x88) = 0;
+        if (*(char *)(param_1 + 0x76) <= *(char *)(param_1 + 0x41)) {
+          *(char *)(param_1 + 0x76) = *(char *)(param_1 + 0x41);
+          iVar6 = (int)(short)*(ushort *)(param_1 + 0x86);
+          if (*(int *)(param_1 + 0x20) < (int)(uint)*(ushort *)(param_1 + 0x86)) {
+            iVar6 = *(int *)(param_1 + 0x20);
+          }
+          uVar3 = (short)iVar6 - 10;
+          *(ushort *)(param_1 + 0x80) = uVar3;
+          if (uVar3 < 100) goto LAB_00004d02;
+        }
+      }
+    }
+  }
+  else {
+    *(short *)(param_1 + 0x88) = *(short *)(param_1 + 0x88) + sVar2;
+    *(undefined2 *)(param_1 + 0x80) = 100;
+    if (DAT_00004ec4 <= *(short *)(param_1 + 0x88)) {
+      *(uint *)(param_1 + 8) = *(uint *)(param_1 + 8) | 4;
+      uVar7 = 3;
+      goto LAB_00004d62;
+    }
+  }
+  uVar7 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
+  iVar6 = Chem_GetCurrentStep((int)*(char *)(param_1 + 0x15),uVar7);
+  if (iVar6 < *(int *)(param_1 + 0x34)) {
+    uVar7 = 4;
+  }
+  else {
+    if (*(uint *)(param_1 + 0x18) < (uint)*(ushort *)(param_1 + 0x7c)) {
+      *(undefined4 *)(param_1 + 0x6c) = 0;
+    }
+    else {
+      uVar5 = *(int *)(param_1 + 0x6c) + param_2;
+      *(uint *)(param_1 + 0x6c) = uVar5;
+      if (DAT_00004ed0 <= uVar5) {
+        uVar7 = 1;
+        goto LAB_00004d62;
+      }
+    }
+    uVar7 = PowerStage_BatteryState(*(undefined4 *)(param_1 + 0x44));
+    uVar5 = Chem_GetCurrentStep((int)*(char *)(param_1 + 0x15),uVar7);
+    if ((*(int *)(param_1 + 0x34) <= (int)(uVar5 >> 2)) ||
+       (uVar5 = Chem_GetCutoffVoltage((int)*(char *)(param_1 + 0x15)),
+       uVar5 <= *(uint *)(param_1 + 0x18))) {
+      if (*(char *)(param_1 + 0x74) == '\0') {
+        Channel_UpdateSafetyTimer(param_1,param_2);
+        if (*(uint *)(param_1 + 0x18) < (uint)*(ushort *)(param_1 + 0x7a)) {
+          Channel_SetChargeCurrent(param_1,100);
+          *(undefined4 *)(param_1 + 0xa0) = 0;
+          *(undefined4 *)(param_1 + 0xa4) = 0;
+        }
+        else {
+          Channel_SetChargeCurrent(param_1,*(int *)(param_1 + 0x20) + 10);
+        }
+        Channel_SetChargeCurrent(param_1,*(undefined4 *)(param_1 + 0x20));
+      }
+      uVar5 = *(uint *)(param_1 + 4);
+      if (*(uint *)(param_1 + 0x18) < (uint)*(ushort *)(param_1 + 0x7a)) {
+        uVar5 = *(uint *)(param_1 + 0x20);
+      }
+      if ((int)(uint)*(ushort *)(param_1 + 0x80) < (int)uVar5) {
+        uVar5 = (uint)*(ushort *)(param_1 + 0x80);
+      }
+      uVar8 = *(uint *)(param_1 + 0x70);
+      if ((int)uVar5 < (int)*(uint *)(param_1 + 0x70)) {
+        uVar8 = uVar5;
+      }
+      *(uint *)(param_1 + 0x28) = uVar8;
+LAB_00004dbe:
+      return CONCAT44(uStack_1c,local_20);
+    }
+    uVar7 = 8;
+  }
+LAB_00004d62:
+  Channel_Finish(param_1,uVar7);
+  return CONCAT44(uStack_1c,local_20);
+}
+
+// ===== 00004dc0 Charge_Setup
+
+/* fuzzy 0.95 from 0x08003b2a */
 
 void Charge_Setup(int param_1,undefined1 param_2,undefined2 param_3,undefined2 param_4)
 
 {
+  undefined2 uVar1;
+  
   Meter_ResetTotals(param_1 + 0xc);
   ChemDetect_Init(*(undefined4 *)(param_1 + 0x48));
   *(undefined1 *)(param_1 + 0x4c) = 0;
@@ -1498,11 +1637,12 @@ void Charge_Setup(int param_1,undefined1 param_2,undefined2 param_3,undefined2 p
   *(undefined1 *)(param_1 + 0x60) = 0;
   *(undefined2 *)(param_1 + 0x7c) = param_4;
   *(undefined2 *)(param_1 + 0x7a) = param_3;
-  Filter_Reset(param_1 + 0x50);
+  Charge_frag_000054f6(param_1 + 0x50);
   *(undefined4 *)(param_1 + 0x8c) = 0;
-  *(undefined2 *)(param_1 + 0x7e) = 0x5dc;
-  *(undefined2 *)(param_1 + 0x80) = 0x5dc;
-  *(undefined2 *)(param_1 + 0x84) = 0x5dc;
+  uVar1 = (undefined2)DAT_00004ecc;
+  *(undefined2 *)(param_1 + 0x7e) = uVar1;
+  *(undefined2 *)(param_1 + 0x80) = uVar1;
+  *(undefined2 *)(param_1 + 0x84) = uVar1;
   *(undefined4 *)(param_1 + 0xa4) = 0;
   *(undefined4 *)(param_1 + 0x9c) = 0;
   *(undefined4 *)(param_1 + 0xa0) = 0;
@@ -1518,9 +1658,9 @@ void Charge_Setup(int param_1,undefined1 param_2,undefined2 param_3,undefined2 p
   return;
 }
 
-// ===== 08003bba ChannelDerived_ctor
+// ===== 00004e30 ChannelDerived_ctor
 
-/* C++ constructor */
+/* callgraph 1.00 from 0x08003bba */
 
 int ChannelDerived_ctor(int param_1)
 
@@ -1530,202 +1670,626 @@ int ChannelDerived_ctor(int param_1)
   return param_1;
 }
 
-// ===== 08003c34 Discharge_Regulate
+// ===== 00004e42 Discharge_ComputeLimits
 
-/* discharge current regulation with thermal derating */
+undefined4 Discharge_ComputeLimits(int param_1,uint param_2,undefined4 param_3,undefined4 param_4)
 
-void Discharge_Regulate(int param_1,int param_2)
+{
+  uint uVar1;
+  uint uVar2;
+  
+  uVar1 = __aeabi_uidivmod(*(int *)(param_1 + 0x94) * 1000,*(undefined4 *)(param_1 + 0x18));
+  uVar2 = __aeabi_uidivmod(DAT_000050b0 * *(int *)(param_1 + 0x18),DAT_000050b0 + 0x32);
+  if (DAT_00004ec8 <= param_2) {
+    param_2 = DAT_00004ec8 - 1;
+  }
+  if (*(ushort *)(param_1 + 0x80) < param_2) {
+    param_2 = (uint)*(ushort *)(param_1 + 0x80);
+  }
+  if (param_2 < uVar2) {
+    uVar2 = param_2;
+  }
+  if (uVar2 < uVar1) {
+    uVar1 = uVar2;
+  }
+  if (*(ushort *)(param_1 + 0x82) < uVar1) {
+    uVar1 = (uint)*(ushort *)(param_1 + 0x82);
+  }
+  if (uVar1 < 100) {
+    uVar1 = 100;
+  }
+  if (*(uint *)(*(int *)(param_1 + 0x44) + 0x1c) != uVar1) {
+    PowerStage_StartDischarge(*(int *)(param_1 + 0x44),uVar1);
+  }
+  *(short *)(param_1 + 0x86) = (short)uVar1;
+  *(int *)(param_1 + 0x28) = -*(int *)(*(int *)(param_1 + 0x44) + 0x1c);
+  return param_4;
+}
+
+// ===== 00004ed4 Discharge_Regulate
+
+/* fuzzy 0.72 from 0x08003c34 */
+
+undefined8 Discharge_Regulate(int param_1,int param_2)
 
 {
   char cVar1;
-  short sVar2;
-  int iVar3;
-  char *pcVar4;
+  undefined2 uVar2;
+  uint uVar3;
+  int iVar4;
   char cVar5;
   ushort uVar6;
-  uint uVar7;
-  uint uVar8;
-  uint uVar9;
+  short sVar7;
+  undefined4 uVar8;
+  char cVar9;
+  char *pcVar10;
+  int iVar11;
+  undefined4 local_20;
   
-  pcVar4 = (char *)(param_1 + 0x74);
-  if (*pcVar4 != '\0') {
-    return;
+  pcVar10 = (char *)(param_1 + 0x74);
+  if (*pcVar10 != '\0') {
+LAB_00004f1a:
+    return CONCAT44(param_1,local_20);
   }
   cVar5 = *(char *)(param_1 + 0x41);
-  sVar2 = (short)param_2;
+  sVar7 = (short)param_2;
   if ((cVar5 < 'B') && (cVar1 = *(char *)(param_1 + 0x42), cVar1 < 'B')) {
     if ((cVar5 < '8') && (cVar1 < '8')) {
       if (((cVar5 < '5') && (cVar1 < '5')) && (*(ushort *)(param_1 + 0x80) < 1000)) {
-        *(short *)(param_1 + 0x88) = sVar2 + *(short *)(param_1 + 0x88);
+        sVar7 = *(short *)(param_1 + 0x88) + sVar7;
+        *(short *)(param_1 + 0x88) = sVar7;
         *(undefined1 *)(param_1 + 0x76) = 0;
-        if (1000 < *(short *)(param_1 + 0x88)) {
+        if (DAT_00005100 <= sVar7) {
           *(undefined2 *)(param_1 + 0x88) = 0;
-          *(short *)(param_1 + 0x80) = *(short *)(param_1 + 0x80) + 10;
+          sVar7 = *(ushort *)(param_1 + 0x80) + 10;
+LAB_00004f9c:
+          *(short *)(param_1 + 0x80) = sVar7;
         }
       }
     }
     else {
-      sVar2 = sVar2 + *(short *)(param_1 + 0x88);
-      *(short *)(param_1 + 0x88) = sVar2;
-      if (4000 < sVar2) {
+      sVar7 = *(short *)(param_1 + 0x88) + sVar7;
+      *(short *)(param_1 + 0x88) = sVar7;
+      if (DAT_000050fc <= sVar7) {
         *(undefined2 *)(param_1 + 0x88) = 0;
+        cVar9 = *(char *)(param_1 + 0x76);
+        if (cVar5 < cVar9) {
+          if (cVar1 < cVar9) goto LAB_00004f9e;
+        }
+        else {
+          if (cVar9 < cVar5) {
+            cVar9 = cVar5;
+          }
+          *(char *)(param_1 + 0x76) = cVar9;
+        }
         cVar5 = *(char *)(param_1 + 0x76);
-        cVar1 = *(char *)(param_1 + 0x41);
-        if ((cVar5 <= cVar1) || (cVar5 <= *(char *)(param_1 + 0x42))) {
-          if (cVar5 < cVar1) {
-            cVar5 = cVar1;
-          }
-          *(char *)(param_1 + 0x76) = cVar5;
-          cVar5 = *(char *)(param_1 + 0x76);
-          if (*(char *)(param_1 + 0x76) < *(char *)(param_1 + 0x42)) {
-            cVar5 = *(char *)(param_1 + 0x42);
-          }
-          *(char *)(param_1 + 0x76) = cVar5;
-          uVar6 = -(short)*(undefined4 *)(param_1 + 0x20);
-          if ((int)(uint)*(ushort *)(param_1 + 0x86) < (int)(short)uVar6) {
-            uVar6 = *(ushort *)(param_1 + 0x86);
-          }
-          *(ushort *)(param_1 + 0x80) = uVar6 - 0x14;
-          if ((ushort)(uVar6 - 0x14) < 100) {
-            *(undefined2 *)(param_1 + 0x80) = 100;
-          }
+        if (*(char *)(param_1 + 0x76) < cVar1) {
+          cVar5 = cVar1;
+        }
+        *(char *)(param_1 + 0x76) = cVar5;
+        uVar6 = -(short)*(undefined4 *)(param_1 + 0x20);
+        if ((int)(uint)*(ushort *)(param_1 + 0x86) < (int)(short)uVar6) {
+          uVar6 = *(ushort *)(param_1 + 0x86);
+        }
+        *(ushort *)(param_1 + 0x80) = uVar6 - 0x14;
+        if ((ushort)(uVar6 - 0x14) < 100) {
+          sVar7 = 100;
+          goto LAB_00004f9c;
         }
       }
     }
   }
   else {
-    *(short *)(param_1 + 0x88) = sVar2 + *(short *)(param_1 + 0x88);
+    sVar7 = *(short *)(param_1 + 0x88) + sVar7;
+    *(short *)(param_1 + 0x88) = sVar7;
     *(undefined2 *)(param_1 + 0x80) = 100;
-    if (16000 < *(short *)(param_1 + 0x88)) {
+    if (DAT_000050f8 <= sVar7) {
       *(uint *)(param_1 + 8) = *(uint *)(param_1 + 8) | 4;
-      PowerStage_Off(*(undefined4 *)(param_1 + 0x44));
-      *(undefined1 *)(param_1 + 0x74) = 1;
-      return;
+      Discharge_Regulate_frag_000050b4(param_1);
+      goto LAB_00004f1a;
     }
   }
+LAB_00004f9e:
   if (*(char *)(param_1 + 0x75) == '\0') {
     if ((uint)*(ushort *)(param_1 + 0x7a) < *(uint *)(param_1 + 0x18)) {
       *(undefined4 *)(param_1 + 0x68) = 0;
     }
     else {
-      uVar7 = param_2 + *(int *)(param_1 + 0x68);
-      *(uint *)(param_1 + 0x68) = uVar7;
-      if (3000 < uVar7) {
+      uVar3 = *(int *)(param_1 + 0x68) + param_2;
+      *(uint *)(param_1 + 0x68) = uVar3;
+      if (DAT_00005108 <= uVar3) {
         *(undefined4 *)(param_1 + 0x68) = 0;
         *(undefined1 *)(param_1 + 0x75) = 1;
         *(short *)(param_1 + 0x82) = (short)*(undefined4 *)(*(int *)(param_1 + 0x44) + 0x1c);
       }
     }
+    goto LAB_00005042;
+  }
+  iVar11 = *(int *)(param_1 + 0x44);
+  if (*(char *)(iVar11 + 0xe) != '\0') {
+    local_20 = *(undefined4 *)(param_1 + 4);
+    if (*(uint *)(param_1 + 0x18) < (uint)*(ushort *)(param_1 + 0x7a)) {
+      if ((*(uint *)(iVar11 + 0x1c) < 0x65) ||
+         (uVar3 = __aeabi_uidivmod(local_20,5), *(uint *)(iVar11 + 0x1c) < uVar3)) {
+        *pcVar10 = '\x01';
+      }
+      else if (100 < *(ushort *)(param_1 + 0x82)) {
+        iVar4 = (uint)*(ushort *)(param_1 + 0x82) * 9;
+        uVar8 = 10;
+        goto LAB_00004fee;
+      }
+    }
+    else if (*(ushort *)(param_1 + 0x7a) + 5 < *(uint *)(param_1 + 0x18)) {
+      iVar4 = (uint)*(ushort *)(param_1 + 0x82) * 0x66;
+      uVar8 = 100;
+LAB_00004fee:
+      uVar2 = __aeabi_idivmod(iVar4,uVar8);
+      *(undefined2 *)(param_1 + 0x82) = uVar2;
+    }
+    uVar3 = __aeabi_uidivmod(local_20,5);
+    if ((*(uint *)(iVar11 + 0x1c) < uVar3) && (*(int *)(param_1 + 0x68) == 0)) {
+      *(int *)(param_1 + 0x68) = param_2;
+    }
+  }
+  if ((*(int *)(param_1 + 0x68) == 0) ||
+     (uVar3 = *(int *)(param_1 + 0x68) + param_2, *(uint *)(param_1 + 0x68) = uVar3,
+     uVar3 < DAT_00005104)) {
+    if (*pcVar10 == '\0') {
+LAB_00005042:
+      if (*(char *)(*(int *)(param_1 + 0x44) + 0xe) != '\0') {
+        *(uint *)(param_1 + 0x30) = (uint)*(ushort *)(*(int *)(param_1 + 0x44) + 10) * 1000;
+      }
+      Discharge_ComputeLimits(param_1,*(undefined4 *)(param_1 + 4));
+      return CONCAT44(param_1,local_20);
+    }
   }
   else {
-    if (*(char *)(*(int *)(param_1 + 0x44) + 0xe) != '\0') {
-      uVar7 = *(uint *)(param_1 + 4);
-      if (*(uint *)(param_1 + 0x18) < (uint)*(ushort *)(param_1 + 0x7a)) {
-        uVar8 = *(uint *)(*(int *)(param_1 + 0x44) + 0x1c);
-        if ((uVar8 < 0x65) || (uVar8 < uVar7 / 5)) {
-          *pcVar4 = '\x01';
-        }
-        else if (100 < *(ushort *)(param_1 + 0x82)) {
-          *(short *)(param_1 + 0x82) = (short)(((uint)*(ushort *)(param_1 + 0x82) * 9) / 10);
-        }
-      }
-      else if (*(ushort *)(param_1 + 0x7a) + 5 < *(uint *)(param_1 + 0x18)) {
-        *(short *)(param_1 + 0x82) = (short)(((uint)*(ushort *)(param_1 + 0x82) * 0x66) / 100);
-      }
-      if ((*(uint *)(*(int *)(param_1 + 0x44) + 0x1c) < uVar7 / 5) &&
-         (*(int *)(param_1 + 0x68) == 0)) {
-        *(int *)(param_1 + 0x68) = param_2;
-      }
-    }
-    if ((*(int *)(param_1 + 0x68) != 0) &&
-       (uVar7 = param_2 + *(int *)(param_1 + 0x68), *(uint *)(param_1 + 0x68) = uVar7,
-       DAT_08003e68 <= uVar7)) {
-      *pcVar4 = '\x01';
-    }
+    *pcVar10 = '\x01';
   }
-  iVar3 = *(int *)(param_1 + 0x44);
-  if (*pcVar4 != '\0') {
-    PowerStage_Off(iVar3);
-    return;
-  }
-  if (*(char *)(iVar3 + 0xe) != '\0') {
-    *(uint *)(param_1 + 0x30) = (uint)*(ushort *)(iVar3 + 10) * 1000;
-  }
-  uVar7 = *(uint *)(param_1 + 4);
-  uVar9 = (uint)(*(int *)(param_1 + 0x94) * 1000) / *(uint *)(param_1 + 0x18);
-  uVar8 = (*(uint *)(param_1 + 0x18) * 0x3b6) / 1000;
-  if (1000 < uVar7) {
-    uVar7 = 1000;
-  }
-  if (*(ushort *)(param_1 + 0x80) < uVar7) {
-    uVar7 = (uint)*(ushort *)(param_1 + 0x80);
-  }
-  if (uVar7 < uVar8) {
-    uVar8 = uVar7;
-  }
-  if (uVar8 < uVar9) {
-    uVar9 = uVar8;
-  }
-  if (*(ushort *)(param_1 + 0x82) < uVar9) {
-    uVar9 = (uint)*(ushort *)(param_1 + 0x82);
-  }
-  if (uVar9 < 100) {
-    uVar9 = 100;
-  }
-  if (*(uint *)(*(int *)(param_1 + 0x44) + 0x1c) != uVar9) {
-    PowerStage_StartDischarge(*(int *)(param_1 + 0x44),uVar9);
-  }
-  *(short *)(param_1 + 0x86) = (short)uVar9;
-  *(int *)(param_1 + 0x28) = -*(int *)(*(int *)(param_1 + 0x44) + 0x1c);
-  return;
+  PowerStage_Off(iVar11);
+  return CONCAT44(param_1,local_20);
 }
 
-// ===== 08003de4 Discharge_Setup
+// ===== 00005070 Discharge_Setup
 
-/* reset discharge state (3000 mW default limit) */
+/* fuzzy 0.95 from 0x08003de4 */
 
-void Discharge_Setup(int param_1,undefined2 param_2,undefined4 param_3,undefined4 param_4)
+undefined4 Discharge_Setup(int param_1,undefined2 param_2,undefined4 param_3,undefined4 param_4)
 
 {
+  undefined4 uVar1;
+  
   Meter_ResetTotals(param_1 + 0xc);
   *(undefined2 *)(param_1 + 0x7a) = param_2;
   *(undefined1 *)(param_1 + 0x74) = 0;
   *(undefined1 *)(param_1 + 0x75) = 0;
-  *(undefined4 *)(param_1 + 0x94) = 3000;
+  uVar1 = DAT_0000510c;
+  *(undefined4 *)(param_1 + 0x94) = DAT_0000510c;
   *(undefined2 *)(param_1 + 0x7e) = 1000;
   *(undefined2 *)(param_1 + 0x80) = 1000;
   *(undefined2 *)(param_1 + 0x82) = 1000;
-  *(undefined4 *)(param_1 + 0x90) = 3000;
+  *(undefined4 *)(param_1 + 0x90) = uVar1;
   *(undefined4 *)(param_1 + 0x98) = 0;
   *(undefined4 *)(param_1 + 0x8c) = 0;
   *(undefined2 *)(param_1 + 0x88) = 0;
   *(undefined2 *)(param_1 + 100) = 0;
   *(undefined1 *)(param_1 + 0x76) = 0;
   *(undefined4 *)(param_1 + 0x68) = 0;
-  Filter_Reset(param_1 + 0x50,param_4);
+  Charge_frag_000054f6(param_1 + 0x50);
+  return param_4;
+}
+
+// ===== 000050b4 Discharge_Regulate_frag_000050b4
+
+/* compiler fragment; callers: Discharge_Regulate */
+
+void Discharge_Regulate_frag_000050b4(int param_1)
+
+{
+  PowerStage_Off(*(undefined4 *)(param_1 + 0x44));
+  *(undefined1 *)(param_1 + 0x74) = 1;
   return;
 }
 
-// ===== 08003e42 Channel_BeginDischarge
+// ===== 000050c6 Channel_BeginDischarge_frag_000050c6
 
-/* setup and start power stage in discharge mode */
+/* compiler fragment; callers: Channel_BeginDischarge */
 
-longlong Channel_BeginDischarge(int param_1,undefined4 param_2,undefined4 param_3)
+undefined4 Channel_BeginDischarge_frag_000050c6(int param_1)
+
+{
+  undefined4 unaff_r7;
+  
+  PowerStage_TryStartDischarge(*(undefined4 *)(param_1 + 0x44));
+  return unaff_r7;
+}
+
+// ===== 000050d8 Channel_BeginDischarge
+
+undefined4
+Channel_BeginDischarge(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+
+{
+  undefined4 uVar1;
+  
+  uVar1 = Chem_GetCutoffVoltage(param_2);
+  Discharge_Setup(param_1,uVar1);
+  Channel_BeginDischarge_frag_000050c6(param_1,param_3);
+  return param_4;
+}
+
+// ===== 0000524c Channel_SetChargeCurrent_frag_0000524c
+
+/* compiler fragment; callers: Channel_SetChargeCurrent */
+
+void Channel_SetChargeCurrent_frag_0000524c(int param_1,undefined4 param_2)
+
+{
+  PowerStage_SetCommand(param_1,1,param_2);
+  *(undefined1 *)(param_1 + 2) = 1;
+  return;
+}
+
+// ===== 000052b2 Channel_frag_000052b2
+
+/* compiler fragment; callers: Channel_ChargeStep,Channel_DischargeStep,Charge_AutoChemistry */
+
+int Channel_frag_000052b2(int param_1)
+
+{
+  return (int)*(char *)(param_1 + 2);
+}
+
+// ===== 000054b0 Channel_ctor_frag_000054b0
+
+/* compiler fragment; callers: Channel_ctor */
+
+undefined4 Channel_ctor_frag_000054b0(void)
+
+{
+  undefined4 unaff_r7;
+  
+  Charge_frag_000054f6();
+  return unaff_r7;
+}
+
+// ===== 000054f6 Charge_frag_000054f6
+
+/* compiler fragment; callers:
+   Adc_ResetFilters,Charge_Setup,Discharge_Setup,PowerHw_ChannelStateMachine */
+
+void Charge_frag_000054f6(undefined4 *param_1)
+
+{
+  *param_1 = param_1[2];
+  return;
+}
+
+// ===== 00007452 Channel_FillStatus
+
+/* fuzzy 0.95 from 0x080067b4 */
+
+longlong Channel_FillStatus(undefined1 *param_1,uint param_2,undefined4 param_3,uint param_4)
+
+{
+  undefined1 uVar1;
+  undefined2 uVar2;
+  int iVar3;
+  int iVar4;
+  undefined4 uVar5;
+  char cVar6;
+  
+  if (7 < param_2) {
+    return (ulonglong)param_4 << 0x20;
+  }
+  iVar3 = ChannelGroup_Get(DAT_000076ac,param_2 & 0xff);
+  iVar4 = ChannelGroup_frag_0000454a();
+  cVar6 = *(char *)(iVar4 + 9);
+  if (cVar6 == '\0') {
+    cVar6 = *(char *)(iVar3 + 200);
+  }
+  *param_1 = (char)param_2;
+  param_1[1] = *(char *)(iVar4 + 8);
+  param_1[2] = cVar6;
+  param_1[3] = *(undefined1 *)(iVar4 + 10);
+  param_1[4] = *(undefined1 *)(iVar4 + 0x35);
+  param_1[5] = *(undefined1 *)(iVar4 + 0x36);
+  if (*(char *)(iVar4 + 8) == '\x04') {
+    uVar1 = *(undefined1 *)(iVar3 + 0x60);
+  }
+  else {
+    uVar1 = *(undefined1 *)(iVar4 + 0x34);
+  }
+  param_1[6] = uVar1;
+  param_1[7] = (char)*(undefined4 *)(iVar4 + 0xc);
+  param_1[8] = (char)((uint)*(undefined4 *)(iVar4 + 0xc) >> 8);
+  param_1[9] = (char)*(undefined4 *)(iVar4 + 0x18);
+  param_1[10] = (char)((uint)*(undefined4 *)(iVar4 + 0x18) >> 8);
+  param_1[0xb] = (char)*(undefined4 *)(iVar4 + 0x18);
+  param_1[0xc] = (char)((uint)*(undefined4 *)(iVar4 + 0x18) >> 8);
+  uVar2 = __aeabi_uidivmod(*(undefined4 *)(iVar4 + 0x24),1000);
+  param_1[0xd] = (char)uVar2;
+  param_1[0xe] = (char)((ushort)uVar2 >> 8);
+  param_1[0xf] = (char)*(undefined4 *)(iVar4 + 0x20);
+  param_1[0x10] = (char)((uint)*(undefined4 *)(iVar4 + 0x20) >> 8);
+  param_1[0x11] = (char)*(undefined4 *)(iVar3 + 0x90);
+  param_1[0x12] = (char)((uint)*(undefined4 *)(iVar3 + 0x90) >> 8);
+  param_1[0x13] = (char)*(undefined4 *)(iVar3 + 0x98);
+  param_1[0x14] = (char)((uint)*(undefined4 *)(iVar3 + 0x98) >> 8);
+  param_1[0x15] = (char)*(undefined4 *)(iVar4 + 0x2c);
+  param_1[0x16] = (char)((uint)*(undefined4 *)(iVar4 + 0x2c) >> 8);
+  param_1[0x17] = (char)*(undefined4 *)(iVar4 + 0x28);
+  param_1[0x18] = (char)((uint)*(undefined4 *)(iVar4 + 0x28) >> 8);
+  param_1[0x19] = (char)((uint)*(undefined4 *)(iVar4 + 0x28) >> 0x10);
+  param_1[0x1a] = (char)((uint)*(undefined4 *)(iVar4 + 0x28) >> 0x18);
+  uVar5 = __aeabi_uidivmod(*(undefined4 *)(iVar4 + 0x30),1000);
+  param_1[0x1b] = (char)uVar5;
+  param_1[0x1c] = (char)((uint)uVar5 >> 8);
+  param_1[0x1d] = (char)((uint)uVar5 >> 0x10);
+  param_1[0x1e] = (char)((uint)uVar5 >> 0x18);
+  param_1[0x1f] = *(undefined1 *)(DAT_000076b0 + 1);
+  return CONCAT44(param_4,0x20);
+}
+
+// ===== 00007536 ChannelGroup_Init
+
+/* fuzzy 0.97 from 0x0800689e */
+
+void ChannelGroup_Init(int param_1)
+
+{
+  undefined1 *puVar1;
+  uint uVar2;
+  
+  *(byte *)(param_1 + 0x48) = 0;
+  *(undefined2 *)(param_1 + 0x4a) = 0;
+  *(short *)(param_1 + 0x4e) = (short)DAT_000076b4;
+  *(undefined1 *)(param_1 + 0x4c) = 0;
+  *(undefined2 *)(param_1 + 0x50) = 0;
+  for (uVar2 = 0; puVar1 = DAT_000076b8, (uVar2 & 0xff) < (uint)*(byte *)(param_1 + 0x48);
+      uVar2 = (uVar2 & 0xff) + 1) {
+    *(undefined1 *)(param_1 + (uVar2 & 0xff) + 0x40) = 7;
+  }
+  *(undefined1 *)(param_1 + 0x58) = *DAT_000076b8;
+  *(undefined1 *)(param_1 + 0x59) = puVar1[1];
+  *(undefined2 *)(param_1 + 0x5c) = *(undefined2 *)(puVar1 + 4);
+  *(undefined2 *)(param_1 + 0x5a) = *(undefined2 *)(puVar1 + 2);
+  return;
+}
+
+// ===== 0000757c ChannelGroup_Add
+
+/* exact 1.00 from 0x080068e4 */
+
+undefined4 ChannelGroup_Add(int param_1,undefined4 param_2)
+
+{
+  if (*(byte *)(param_1 + 0x48) < 8) {
+    *(undefined4 *)(param_1 + (uint)*(byte *)(param_1 + 0x48) * 4) = param_2;
+    *(char *)(param_1 + 0x48) = *(char *)(param_1 + 0x48) + '\x01';
+    return 1;
+  }
+  return 0;
+}
+
+// ===== 0000759a ChannelGroup_Get
+
+/* exact 1.00 from 0x08006902 */
+
+undefined4 ChannelGroup_Get(int param_1,uint param_2)
+
+{
+  if (param_2 < *(byte *)(param_1 + 0x48)) {
+    return *(undefined4 *)(param_1 + param_2 * 4);
+  }
+  return 0;
+}
+
+// ===== 000075ac ChannelGroup_UpdateIndicators
+
+void ChannelGroup_UpdateIndicators(int param_1)
+
+{
+  bool bVar1;
+  byte *pbVar2;
+  undefined4 *puVar3;
+  int iVar4;
+  char cVar5;
+  uint uVar6;
+  uint uVar7;
+  char local_20 [8];
+  int local_18;
+  
+  local_18 = param_1;
+  uVar6 = 0;
+  uVar7 = 0;
+  pbVar2 = (byte *)(param_1 + 0x48);
+  do {
+    if (*pbVar2 <= uVar7) {
+      bVar1 = false;
+      for (uVar7 = 0; uVar7 < *pbVar2; uVar7 = uVar7 + 1 & 0xff) {
+        if (local_20[uVar7] != *(char *)(local_18 + uVar7 + 0x40)) {
+          bVar1 = true;
+        }
+        *(char *)(local_18 + uVar7 + 0x40) = local_20[uVar7];
+      }
+      if (uVar6 == *pbVar2) {
+        if (*(char *)(param_1 + 0x4c) == '\0') {
+          *(undefined1 *)(param_1 + 0x4c) = 1;
+          Led_ShowSystemState(7);
+        }
+      }
+      else if (bVar1) {
+        *(undefined1 *)(param_1 + 0x4c) = 0;
+        for (uVar6 = 0; (uVar6 & 0xff) < (uint)*pbVar2; uVar6 = uVar6 + 1) {
+          uVar6 = uVar6 & 0xff;
+          Led_ShowChannelState(uVar6,(int)*(char *)(local_18 + uVar6 + 0x40));
+        }
+      }
+      return;
+    }
+    puVar3 = (undefined4 *)(local_18 + uVar7 * 4);
+    iVar4 = ChannelGroup_frag_0000454a(*puVar3);
+    cVar5 = *(char *)(iVar4 + 8);
+    ChannelGroup_frag_0000454a(*puVar3);
+    ChannelGroup_frag_0000454a(*puVar3);
+    Channel_GetFlags(*puVar3);
+    if (cVar5 < '\x03') {
+      if (((uint)*(byte *)(DAT_000076b0 + 1) & 1 << uVar7) != 0) {
+        cVar5 = '\x03';
+        goto LAB_00007620;
+      }
+      local_20[uVar7] = '\b';
+      uVar6 = uVar6 + 1 & 0xff;
+    }
+    else if ((((cVar5 == '\x04') || (cVar5 == '\x06')) || (cVar5 == '\b')) ||
+            (((cVar5 == '\n' || (cVar5 == '\f')) || ((cVar5 == '\x0e' || (cVar5 == '\x10')))))) {
+      cVar5 = '\n';
+LAB_00007620:
+      local_20[uVar7] = cVar5;
+    }
+    else {
+      local_20[uVar7] = '\t';
+    }
+    uVar7 = uVar7 + 1 & 0xff;
+  } while( true );
+}
+
+// ===== 000076bc ChannelGroup_Process100ms
+
+/* fuzzy 0.86 from 0x08006a08 */
+
+void ChannelGroup_Process100ms(int param_1,undefined4 param_2)
 
 {
   char *pcVar1;
-  undefined4 uVar2;
-  uint extraout_r3;
+  undefined2 uVar2;
+  undefined4 *puVar3;
+  int iVar4;
+  undefined4 uVar5;
+  char cVar6;
+  int iVar7;
+  uint uVar8;
+  uint uVar9;
+  uint uVar10;
+  char cVar11;
+  uint local_30;
+  int local_24;
+  uint local_20;
   
-  uVar2 = Chem_GetCutoffVoltage(param_2);
-  Discharge_Setup(param_1,uVar2);
-  pcVar1 = *(char **)(param_1 + 0x44);
-  if (*pcVar1 == '\x02') {
-    return (ulonglong)extraout_r3 << 0x20;
+  pcVar1 = DAT_000078c8;
+  cVar11 = '\0';
+  cVar6 = '\0';
+  local_20 = 0;
+  if ((*(char *)(param_1 + 0x58) == *DAT_000078c8) && (*(char *)(param_1 + 0x59) == DAT_000078c8[1])
+     ) {
+    if (*(short *)(param_1 + 0x5c) != *(short *)(DAT_000078c8 + 4)) {
+      for (uVar9 = 0; (uVar9 & 0xff) < (uint)*(byte *)(param_1 + 0x48); uVar9 = (uVar9 & 0xff) + 1)
+      {
+        Channel_SetCurrentLimit
+                  (*(undefined4 *)(param_1 + (uVar9 & 0xff) * 4),*(undefined2 *)(pcVar1 + 4));
+      }
+    }
   }
-  PowerStage_SetCommand(pcVar1,2,param_3);
-  pcVar1[2] = '\x02';
-  *(undefined4 *)(pcVar1 + 0x1c) = param_3;
-  return CONCAT44(extraout_r3,1);
+  else {
+    for (uVar9 = 0; (uVar9 & 0xff) < (uint)*(byte *)(param_1 + 0x48); uVar9 = (uVar9 & 0xff) + 1) {
+      Channel_Abort(*(undefined4 *)(param_1 + (uVar9 & 0xff) * 4));
+    }
+  }
+  *(char *)(param_1 + 0x58) = *pcVar1;
+  *(char *)(param_1 + 0x59) = pcVar1[1];
+  *(undefined2 *)(param_1 + 0x5c) = *(undefined2 *)(pcVar1 + 4);
+  uVar2 = *(undefined2 *)(pcVar1 + 2);
+  *(undefined2 *)(param_1 + 0x5a) = uVar2;
+  *(undefined2 *)(param_1 + 0x4e) = uVar2;
+  local_24 = 0;
+  local_30 = 0;
+  uVar10 = 0;
+  for (uVar9 = 0; (uVar9 & 0xff) < (uint)*(byte *)(param_1 + 0x48); uVar9 = (uVar9 & 0xff) + 1) {
+    Channel_ReadMeasurements(*(undefined4 *)(param_1 + (uVar9 & 0xff) * 4));
+  }
+  for (uVar9 = 0; uVar9 < *(byte *)(param_1 + 0x48); uVar9 = uVar9 + 1 & 0xff) {
+    puVar3 = (undefined4 *)(param_1 + uVar9 * 4);
+    Channel_Process(*puVar3,param_2);
+    iVar4 = param_1 + uVar9 * 2;
+    uVar2 = Channel_InputPowerFromOutput(*puVar3);
+    *(undefined2 *)(iVar4 + 0x20) = uVar2;
+    uVar2 = Channel_InputPowerEstimate(*puVar3);
+    *(undefined2 *)(iVar4 + 0x30) = uVar2;
+    uVar10 = uVar10 + *(ushort *)(iVar4 + 0x30);
+    iVar7 = (int)*(short *)(iVar4 + 0x20);
+    if (iVar7 < 1) {
+      if (iVar7 < 0) {
+        local_30 = local_30 - iVar7;
+        cVar6 = cVar6 + '\x01';
+      }
+    }
+    else {
+      local_24 = local_24 + iVar7;
+    }
+    if (*(ushort *)(iVar4 + 0x30) != 0) {
+      cVar11 = cVar11 + '\x01';
+    }
+    iVar4 = ChannelGroup_Get(param_1,uVar9);
+    iVar4 = PowerStage_BatteryState(*(undefined4 *)(iVar4 + 0x44));
+    if (iVar4 != 4) {
+      local_20 = 1 << uVar9 & 0xffU | local_20;
+    }
+  }
+  *(char *)(param_1 + 0x56) = (char)local_20;
+  *(short *)(param_1 + 0x52) = (short)local_24;
+  *(short *)(param_1 + 0x54) = (short)local_30;
+  uVar9 = (uint)*(ushort *)(param_1 + 0x4e);
+  uVar8 = (uint)*(ushort *)(param_1 + 0x50);
+  if ((uVar8 != 0) && (uVar8 < uVar9)) {
+    uVar9 = uVar8;
+  }
+  if (uVar10 < uVar9 + DAT_000078cc) {
+    for (uVar9 = 0; uVar9 < *(byte *)(param_1 + 0x48); uVar9 = uVar9 + 1 & 0xff) {
+      if (*(short *)(param_1 + uVar9 * 2 + 0x30) != 0) {
+        Channel_SetPowerBudget(*(undefined4 *)(param_1 + uVar9 * 4));
+      }
+    }
+  }
+  else {
+    if (cVar11 == '\0') {
+      cVar11 = '\x01';
+    }
+    uVar5 = __aeabi_uidivmod(uVar9 + DAT_000078cc,cVar11);
+    for (uVar9 = 0; uVar9 < *(byte *)(param_1 + 0x48); uVar9 = uVar9 + 1 & 0xff) {
+      if (*(short *)(param_1 + uVar9 * 2 + 0x30) != 0) {
+        Channel_SetPowerBudget(*(undefined4 *)(param_1 + uVar9 * 4),uVar5);
+      }
+    }
+  }
+  if (DAT_000078d0 <= local_30) {
+    uVar5 = __aeabi_uidivmod(local_30,cVar6);
+    for (uVar9 = 0; uVar9 < *(byte *)(param_1 + 0x48); uVar9 = uVar9 + 1 & 0xff) {
+      if (*(short *)(param_1 + uVar9 * 2 + 0x20) < 0) {
+        Channel_SetTargetPower(*(undefined4 *)(param_1 + uVar9 * 4),uVar5);
+      }
+    }
+  }
+  ChannelGroup_UpdateIndicators(param_1);
+  return;
+}
+
+// ===== 000078d4 ChannelGroup_ResetPower
+
+/* fuzzy 0.89 from 0x08006bf8 */
+
+void ChannelGroup_ResetPower(int param_1)
+
+{
+  undefined2 uVar1;
+  uint uVar2;
+  
+  uVar1 = __aeabi_idivmod((*(ushort *)(param_1 + 0x52) + 300) * 0x5f,100);
+  *(undefined2 *)(param_1 + 0x50) = uVar1;
+  for (uVar2 = 0; uVar2 < *(byte *)(param_1 + 0x48); uVar2 = uVar2 + 1 & 0xff) {
+    *(undefined1 *)(param_1 + uVar2 + 0x40) = 7;
+    Channel_SetPowerBudget(*(undefined4 *)(param_1 + uVar2 * 4),0);
+  }
+  return;
 }
 

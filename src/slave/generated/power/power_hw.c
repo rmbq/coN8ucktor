@@ -1,16 +1,14 @@
 /*
- * generated/power/power_hw.c
+ * power/power_hw.c
  *
- * Ghidra 12.2 decompiler output (not original source). Function names were
- * assigned during analysis; FUN_xxxxxxxx are still unidentified. DAT_xxxxxxxx
- * are literal-pool constants in flash; see analysis/slave/functions.tsv.
- * Address range: 0x08004290 .. 0x080058f8
+ * Ghidra 12.2 decompiler output (not original source), grouped by function
+ * name. Names were assigned during analysis (see analysis/slave/); DAT_xxxxxxxx
+ * are literal-pool constants in flash. Compiler-outlined fragments are named
+ * <owner>_frag_<addr> and placed with their owner.
  */
 #include "ghidra_types.h"
 
-// ===== 08004290 PowerHw_Init
-
-/* 8 channels, PWM full scale 4800 */
+// ===== 00005614 PowerHw_Init
 
 void PowerHw_Init(void)
 
@@ -18,991 +16,994 @@ void PowerHw_Init(void)
   int iVar1;
   int iVar2;
   int iVar3;
+  undefined1 *puVar4;
   
-  for (iVar2 = 0; iVar1 = DAT_08004c78, iVar2 < 8; iVar2 = iVar2 + 1) {
-    iVar3 = DAT_08004c78 + iVar2 * 0x34;
-    *(undefined1 *)(iVar3 + 1) = 0;
-    *(undefined2 *)(iVar3 + 0x10) = 0x12c0;
-    *(undefined2 *)(iVar3 + 0x1c) = 0x12c0;
-    *(undefined1 *)(iVar3 + 0x32) = 0;
-    *(undefined1 *)(iVar3 + 0x33) = 0;
-    *(undefined1 *)(iVar1 + iVar2 * 0x34) = 0;
-    *(undefined1 *)(DAT_08004c7c + iVar2 * 4) = 0;
-    *(undefined1 *)(DAT_08004c80 + iVar2 * 4) = 0;
-  }
+  iVar2 = DAT_000057d8;
+  iVar1 = DAT_000057d4;
+  iVar3 = 0;
+  do {
+    puVar4 = (undefined1 *)(DAT_000057dc + iVar3 * 0x34);
+    puVar4[1] = 0;
+    *(undefined2 *)(puVar4 + 0x10) = 0x12c0;
+    *(undefined2 *)(puVar4 + 0x1c) = 0x12c0;
+    puVar4[0x32] = 0;
+    puVar4[0x33] = 0;
+    *puVar4 = 0;
+    *(undefined1 *)(iVar2 + iVar3 * 4) = 0;
+    *(undefined1 *)(iVar1 + iVar3 * 4) = 0;
+    iVar3 = iVar3 + 1;
+  } while (iVar3 < 8);
   return;
 }
 
-// ===== 080042d8 PowerHw_StopAll
+// ===== 0000564c PowerHw_StopAll
 
-void PowerHw_StopAll(void)
+undefined4 PowerHw_StopAll(void)
 
 {
-  int iVar1;
-  uint uVar2;
+  undefined1 *puVar1;
+  undefined4 in_r3;
+  int iVar2;
   
-  for (uVar2 = 0; iVar1 = DAT_08004c78, uVar2 = uVar2 & 0xff, uVar2 < 8; uVar2 = uVar2 + 1) {
-    *(undefined1 *)(DAT_08004c78 + uVar2 * 0x34 + 1) = 3;
-    *(undefined1 *)(iVar1 + uVar2 * 0x34) = 0;
-    PowerHw_SetChargePwm(uVar2,0x12c0);
-    PowerHw_SetDischargePwm(uVar2,0);
-  }
-  return;
+  iVar2 = 0;
+  do {
+    puVar1 = (undefined1 *)(DAT_000057dc + iVar2 * 0x34);
+    puVar1[1] = 3;
+    *puVar1 = 0;
+    PowerHw_SetChargePwm(iVar2,0x12c0);
+    PowerHw_SetDischargePwm(iVar2,0);
+    iVar2 = iVar2 + 1;
+  } while (iVar2 < 8);
+  return in_r3;
 }
 
-// ===== 08004328 PowerHw_StopChannel
+// ===== 00005690 PowerHw_StopChannel
+
+/* exact 1.00 from 0x08004328 */
 
 void PowerHw_StopChannel(int param_1)
 
 {
   PowerHw_SetChargePwm(param_1,0x12c0);
   PowerHw_SetDischargePwm(param_1,0);
-  *(undefined1 *)(DAT_08004c78 + param_1 * 0x34 + 1) = 0;
+  *(undefined1 *)(DAT_000057dc + param_1 * 0x34 + 1) = 0;
   return;
 }
 
-// ===== 080043dc PowerHw_TrackMinDuty
+// ===== 00005724 PowerHw_RegulateCharge
 
-/* learn minimum buck duty for regulation */
-
-void PowerHw_TrackMinDuty(int param_1,int param_2)
+undefined8 PowerHw_RegulateCharge(uint param_1,int param_2,int param_3)
 
 {
-  ushort uVar1;
-  uint uVar2;
+  undefined2 uVar1;
+  ushort uVar2;
+  uint uVar3;
+  int iVar4;
+  int iVar5;
+  int iVar6;
   
-  uVar2 = (uint)*(ushort *)(param_1 + 0x16);
-  if ((int)uVar2 < param_2) {
-    *(short *)(param_1 + 0x16) = (short)param_2;
-    *(undefined2 *)(param_1 + 0x14) = *(undefined2 *)(param_1 + 0x10);
-    *(undefined2 *)(param_1 + 0x18) = 0;
-  }
-  else if ((((param_2 < (int)((uVar2 * 5) / 10)) &&
-            (*(ushort *)(param_1 + 0x10) <= *(ushort *)(param_1 + 0x14))) && (400 < uVar2)) &&
-          (uVar1 = *(short *)(param_1 + 0x18) + 1, *(ushort *)(param_1 + 0x18) = uVar1, 1 < uVar1))
-  {
-    uVar1 = *(short *)(param_1 + 0x14) + 10;
-    *(ushort *)(param_1 + 0x12) = uVar1;
-    if (2000 < uVar1) {
-      *(undefined2 *)(param_1 + 0x12) = 2000;
-    }
-    *(undefined2 *)(param_1 + 0x16) = 0;
-    *(undefined2 *)(param_1 + 0x18) = 0;
-    *(undefined2 *)(param_1 + 0x14) = 3000;
-    *(undefined2 *)(param_1 + 0x10) = 3000;
-  }
-  return;
-}
-
-// ===== 0800443e PowerHw_RegulateCharge
-
-/* step charge PWM toward the target current */
-
-int PowerHw_RegulateCharge(int param_1,int param_2,int param_3)
-
-{
-  uint uVar1;
-  int iVar2;
-  int iVar3;
-  
-  iVar2 = (param_3 - param_2) / 2;
-  if (iVar2 < 0x12d) {
-    if (iVar2 < -0x14) {
-      iVar2 = -0x14;
+  iVar5 = (param_3 - param_2) / 2;
+  if (iVar5 < 0x12d) {
+    if (iVar5 < -0x14) {
+      iVar5 = -0x14;
     }
   }
   else {
-    iVar2 = 300;
+    iVar5 = 300;
   }
-  if (10 < iVar2 + 5U) {
-    iVar3 = DAT_08004c78 + param_1 * 0x34;
-    uVar1 = iVar2 + (uint)*(ushort *)(iVar3 + 0x10);
-    if ((int)uVar1 < (int)(uint)*(ushort *)(iVar3 + 0x12)) {
-      uVar1 = (uint)*(ushort *)(iVar3 + 0x12);
+  if (10 < iVar5 + 5U) {
+    iVar6 = DAT_000057dc + (param_1 & 0xff) * 0x34;
+    uVar3 = (uint)*(ushort *)(iVar6 + 0x10) + iVar5;
+    if ((int)uVar3 < (int)(uint)*(ushort *)(iVar6 + 0x12)) {
+      uVar3 = (uint)*(ushort *)(iVar6 + 0x12);
     }
-    *(short *)(iVar3 + 0x10) = (short)uVar1;
-    PowerHw_TrackMinDuty(iVar3);
-    PowerHw_SetChargePwm(param_1,*(undefined2 *)(iVar3 + 0x10));
-  }
-  if (iVar2 < 0) {
-    iVar2 = -iVar2;
-  }
-  return iVar2;
-}
-
-// ===== 08004498 PowerHw_RegulateDischarge
-
-/* step discharge PWM toward the target current */
-
-int PowerHw_RegulateDischarge(int param_1,int param_2,int param_3)
-
-{
-  int iVar1;
-  uint uVar2;
-  int iVar3;
-  
-  iVar1 = Adc_ChannelCurrent();
-  param_3 = param_3 + param_2;
-  iVar3 = DAT_08004c78 + param_1 * 0x34;
-  uVar2 = (uint)*(ushort *)(iVar3 + 0x10) + ((param_3 * 0x12c0) / ((iVar1 * 1000) / 1000)) / 10;
-  if ((int)uVar2 < 0) {
-    uVar2 = 0;
-  }
-  else if (0x12c0 < uVar2) {
-    uVar2 = 0x12c0;
-  }
-  *(short *)(iVar3 + 0x10) = (short)uVar2;
-  PowerHw_SetDischargePwm(param_1,*(undefined2 *)(iVar3 + 0x10));
-  if (param_3 < 0) {
-    param_3 = -param_3;
-  }
-  return param_3;
-}
-
-// ===== 080044f4 PowerHw_ChannelStateMachine
-
-/* soft start, regulate, fault states per channel */
-
-undefined4
-PowerHw_ChannelStateMachine(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
-
-{
-  char cVar1;
-  ushort uVar2;
-  undefined2 uVar3;
-  short sVar4;
-  int iVar5;
-  undefined4 uVar6;
-  int *piVar7;
-  undefined1 *puVar8;
-  uint uVar9;
-  int iVar10;
-  int iVar11;
-  
-  iVar10 = DAT_08004c78 + param_1 * 0x34;
-  piVar7 = (int *)(iVar10 + 4);
-  *(int *)(iVar10 + 8) = *(int *)(iVar10 + 8) + param_2;
-  puVar8 = (undefined1 *)(iVar10 + 1);
-  iVar5 = Settings_ChannelDisabled(param_1);
-  if (iVar5 != 0) {
-    *puVar8 = 0;
-  }
-  switch(*puVar8) {
-  case 0:
-    *puVar8 = 1;
-    *(undefined1 *)(iVar10 + 0x32) = 0;
-    *(undefined1 *)(iVar10 + 0x33) = 0;
-    *(undefined4 *)(iVar10 + 8) = 0;
-    *piVar7 = 0;
-    *(undefined2 *)(iVar10 + 0x26) = 0;
-    *(undefined2 *)(iVar10 + 0x1c) = 0x12c0;
-    PowerHw_SetChargePwm(param_1,0x12c0);
-    uVar6 = PowerHw_SetDischargePwm(param_1,0,param_4);
-    return uVar6;
-  case 1:
-    if (0x32 < *(int *)(iVar10 + 8)) {
-      *puVar8 = 2;
-      *piVar7 = 0;
-      *(undefined4 *)(iVar10 + 8) = 0;
-      *(undefined2 *)(iVar10 + 0x1e) = 0;
-      *(undefined2 *)(iVar10 + 0x10) = 3000;
-      PowerHw_SetChargePwm(param_1);
-      uVar6 = PowerHw_SetDischargePwm(param_1,0,param_4);
-      return uVar6;
-    }
-    *(undefined2 *)(DAT_08004c8c + param_1 * 2) = *(undefined2 *)(DAT_08004c88 + param_1 * 2);
-    break;
-  case 2:
-    Filter_Update(DAT_08004c94 + param_1 * 0x10,*(undefined2 *)(DAT_08004c90 + param_1 * 2));
-    uVar3 = Adc_ChannelVoltage(param_1);
-    *(undefined2 *)(iVar10 + 0x28) = uVar3;
-    uVar3 = Adc_ChannelDischargeCurrent(param_1);
-    *(undefined2 *)(iVar10 + 0x2a) = uVar3;
-    if (*(ushort *)(iVar10 + 0x28) < 0x1195) {
-      if ((0x112f < *(ushort *)(iVar10 + 0x28)) || (*(short *)(iVar10 + 0x2a) < 0x33)) {
-        uVar2 = *(short *)(iVar10 + 0x10) - 10;
-        *(ushort *)(iVar10 + 0x10) = uVar2;
-        if (uVar2 < 0x9c4) {
-          *(undefined2 *)(iVar10 + 0x10) = 0x9c4;
-        }
-        uVar6 = PowerHw_SetChargePwm(param_1,*(undefined2 *)(iVar10 + 0x10),param_4);
-        return uVar6;
-      }
-      iVar5 = *piVar7;
-      *piVar7 = iVar5 + param_2;
-      if (0x32 < iVar5 + param_2) {
-        *(undefined1 *)(iVar10 + 0x32) = 1;
-        *puVar8 = 3;
-        *(undefined2 *)(iVar10 + 0x24) = *(undefined2 *)(iVar10 + 0x28);
-      }
+    *(short *)(iVar6 + 0x10) = (short)uVar3;
+    if ((int)(uint)*(ushort *)(iVar6 + 0x16) < param_3) {
+      *(short *)(iVar6 + 0x16) = (short)param_3;
+      *(undefined2 *)(iVar6 + 0x14) = *(undefined2 *)(iVar6 + 0x10);
+      *(undefined2 *)(iVar6 + 0x18) = 0;
     }
     else {
-      sVar4 = *(short *)(iVar10 + 0x10) + -10;
-      *(short *)(iVar10 + 0x10) = sVar4;
-      *(short *)(iVar10 + 0x1c) = sVar4;
-      *puVar8 = 3;
+      iVar4 = __aeabi_idivmod((uint)*(ushort *)(iVar6 + 0x16) * 5,10);
+      if ((((param_3 < iVar4) && (*(ushort *)(iVar6 + 0x10) <= *(ushort *)(iVar6 + 0x14))) &&
+          (400 < *(ushort *)(iVar6 + 0x16))) &&
+         (uVar2 = *(short *)(iVar6 + 0x18) + 1, *(ushort *)(iVar6 + 0x18) = uVar2, 1 < uVar2)) {
+        uVar2 = *(short *)(iVar6 + 0x14) + 10;
+        *(ushort *)(iVar6 + 0x12) = uVar2;
+        if (DAT_000057e4 <= (int)(uint)uVar2) {
+          *(short *)(iVar6 + 0x12) = (short)DAT_000057e4 + -1;
+        }
+        *(undefined2 *)(iVar6 + 0x16) = 0;
+        *(undefined2 *)(iVar6 + 0x18) = 0;
+        uVar1 = (undefined2)DAT_000057e8;
+        *(undefined2 *)(iVar6 + 0x14) = uVar1;
+        *(undefined2 *)(iVar6 + 0x10) = uVar1;
+      }
     }
-    break;
+    PowerHw_SetChargePwm(param_1 & 0xff,*(undefined2 *)(iVar6 + 0x10));
+  }
+  if (iVar5 < 0) {
+    iVar5 = -iVar5;
+  }
+  return CONCAT44(param_1,iVar5);
+}
+
+// ===== 000057ec PowerHw_ChannelStateMachine
+
+/* fuzzy 0.76 from 0x080044f4 */
+
+void PowerHw_ChannelStateMachine(int param_1,int param_2)
+
+{
+  short sVar1;
+  undefined1 uVar2;
+  undefined2 uVar3;
+  short sVar4;
+  ushort uVar5;
+  int iVar6;
+  int iVar7;
+  undefined2 *puVar8;
+  undefined4 uVar9;
+  uint uVar10;
+  undefined2 *puVar11;
+  undefined2 *puVar12;
+  char *pcVar13;
+  int iVar14;
+  int iVar15;
+  int *piVar16;
+  int iVar17;
+  
+  iVar17 = DAT_00005a3c + param_1 * 0x34;
+  piVar16 = (int *)(iVar17 + 4);
+  *(int *)(iVar17 + 8) = *(int *)(iVar17 + 8) + param_2;
+  iVar6 = PowerHw_ChannelStateMachine_frag_000066aa(param_1);
+  if (iVar6 != 0) {
+    *(undefined1 *)(iVar17 + 1) = 0;
+  }
+  iVar7 = param_1 * 2;
+  puVar11 = (undefined2 *)(DAT_00005a40 + iVar7);
+  puVar12 = (undefined2 *)(DAT_00005a44 + iVar7);
+  pcVar13 = (char *)(DAT_00005a48 + param_1 * 4);
+  iVar14 = param_1 * 0x10;
+  iVar15 = DAT_00005a4c + iVar14;
+  iVar6 = DAT_00005a50 + iVar14;
+  iVar14 = DAT_00005a54 + iVar14;
+  puVar8 = (undefined2 *)(DAT_00005a58 + iVar7);
+  uVar3 = (undefined2)DAT_00005a5c;
+  switch(*(undefined1 *)(iVar17 + 1)) {
+  case 0:
+    *(undefined1 *)(iVar17 + 1) = 1;
+    *(undefined1 *)(iVar17 + 0x32) = 0;
+    *(undefined1 *)(iVar17 + 0x33) = 0;
+    *(undefined4 *)(iVar17 + 8) = 0;
+    *piVar16 = 0;
+    *(undefined2 *)(iVar17 + 0x26) = 0;
+    *(undefined2 *)(iVar17 + 0x1c) = 0x12c0;
+    PowerHw_SetChargePwm(param_1,0x12c0);
+    goto LAB_00005988;
+  case 1:
+    if (*(int *)(iVar17 + 8) < 0x33) {
+      *puVar12 = *puVar11;
+      return;
+    }
+    *(undefined1 *)(iVar17 + 1) = 2;
+    *piVar16 = 0;
+    *(undefined4 *)(iVar17 + 8) = 0;
+    *(undefined2 *)(iVar17 + 0x1e) = 0;
+    *(undefined2 *)(iVar17 + 0x10) = uVar3;
+    PowerHw_SetChargePwm(param_1);
+    goto LAB_00005988;
+  case 2:
+    Filter_Update(iVar15,*puVar8);
+    uVar3 = Adc_ChannelVoltage(param_1);
+    *(undefined2 *)(iVar17 + 0x28) = uVar3;
+    uVar3 = Adc_ChannelDischargeCurrent(param_1);
+    *(undefined2 *)(iVar17 + 0x2a) = uVar3;
+    uVar2 = 3;
+    if ((int)(uint)*(ushort *)(iVar17 + 0x28) < DAT_00005a64) {
+      if ((DAT_00005a64 + -0x65 <= (int)(uint)*(ushort *)(iVar17 + 0x28)) ||
+         (*(short *)(iVar17 + 0x2a) < 0x33)) {
+        uVar5 = *(short *)(iVar17 + 0x10) + (short)DAT_00005a60;
+        *(ushort *)(iVar17 + 0x10) = uVar5;
+        if ((int)(uint)uVar5 < DAT_00005a68) {
+          *(short *)(iVar17 + 0x10) = (short)DAT_00005a68;
+        }
+        PowerHw_SetChargePwm(param_1,*(undefined2 *)(iVar17 + 0x10));
+        return;
+      }
+      iVar6 = *piVar16;
+      *piVar16 = iVar6 + param_2;
+      if (iVar6 + param_2 < 0x33) {
+        return;
+      }
+      *(undefined1 *)(iVar17 + 0x32) = 1;
+      *(undefined1 *)(iVar17 + 1) = 3;
+      sVar4 = *(short *)(iVar17 + 0x28);
+LAB_00005a36:
+      *(short *)(iVar17 + 0x24) = sVar4;
+      return;
+    }
+    sVar4 = *(short *)(iVar17 + 0x10) + (short)DAT_00005a60;
+    *(short *)(iVar17 + 0x10) = sVar4;
+    *(short *)(iVar17 + 0x1c) = sVar4;
+    goto LAB_00005bcc;
   case 3:
-    if (*(int *)(iVar10 + 8) < 0x65) {
+    if (*(int *)(iVar17 + 8) < 0x65) {
       PowerHw_SetChargePwm(param_1,0x12c0);
     }
     else {
-      PowerHw_SetChargePwm(param_1,*(undefined2 *)(iVar10 + 0x10));
-      Filter_Update(DAT_08004c94 + param_1 * 0x10,*(undefined2 *)(DAT_08004c90 + param_1 * 2));
+      PowerHw_SetChargePwm(param_1,*(undefined2 *)(iVar17 + 0x10));
+      Filter_Update(iVar15,*puVar8);
       uVar3 = Adc_ChannelVoltage(param_1);
-      *(undefined2 *)(iVar10 + 0x28) = uVar3;
-      if ((*(ushort *)(iVar10 + 0x28) < 0x1195) || (*(char *)(iVar10 + 0x32) == '\0')) {
-        if ((*(ushort *)(iVar10 + 0x28) < 0x1130) && (*(char *)(iVar10 + 0x32) == '\0')) {
-          *puVar8 = 1;
+      *(undefined2 *)(iVar17 + 0x28) = uVar3;
+      if (((int)(uint)*(ushort *)(iVar17 + 0x28) < DAT_00005a64) ||
+         (*(char *)(iVar17 + 0x32) == '\0')) {
+        if (((int)(uint)*(ushort *)(iVar17 + 0x28) < DAT_00005a64 + -0x65) &&
+           (*(char *)(iVar17 + 0x32) == '\0')) {
+          *(undefined1 *)(iVar17 + 1) = 1;
         }
       }
       else {
-        iVar5 = *piVar7;
-        *piVar7 = iVar5 - param_2;
-        if (iVar5 - param_2 < 1) {
-          *(char *)(iVar10 + 0x32) = '\0';
+        iVar6 = *piVar16;
+        *piVar16 = iVar6 - param_2;
+        if (iVar6 - param_2 < 1) {
+          *(undefined1 *)(iVar17 + 0x32) = 0;
         }
       }
     }
-    uVar6 = PowerHw_SetDischargePwm(param_1,0,param_4);
-    return uVar6;
+LAB_00005988:
+    uVar3 = 0;
+LAB_00005d26:
+    PowerHw_SetDischargePwm(param_1,uVar3);
+    break;
   case 4:
-    if (*(short *)(iVar10 + 0x30) == 0) {
-      *(undefined2 *)(iVar10 + 0x2e) = 0;
-      *(undefined2 *)(iVar10 + 0x20) = 0;
-      *(undefined4 *)(iVar10 + 0xc) = 0;
-      *(undefined2 *)(iVar10 + 0x12) = 800;
-      *(undefined2 *)(iVar10 + 0x14) = 3000;
-      *(undefined2 *)(iVar10 + 0x16) = 0;
-      *(undefined2 *)(iVar10 + 0x18) = 0;
+    if (*(short *)(iVar17 + 0x30) == 0) {
+      *(undefined2 *)(iVar17 + 0x2e) = 0;
+      *(undefined2 *)(iVar17 + 0x20) = 0;
+      *(undefined4 *)(iVar17 + 0xc) = 0;
+      *(undefined2 *)(iVar17 + 0x12) = 800;
+      *(undefined2 *)(iVar17 + 0x14) = uVar3;
+      *(undefined2 *)(iVar17 + 0x16) = 0;
+      *(undefined2 *)(iVar17 + 0x18) = 0;
     }
     else {
-      Filter_Update(DAT_08004c94 + param_1 * 0x10,*(undefined2 *)(DAT_08004c90 + param_1 * 2));
+      Filter_Update(iVar15,*puVar8);
       uVar3 = Adc_ChannelVoltage(param_1);
-      *(undefined2 *)(iVar10 + 0x22) = uVar3;
-      uVar6 = Adc_ChannelDischargeCurrent(param_1);
-      *(undefined4 *)(iVar10 + 0xc) = uVar6;
+      *(undefined2 *)(iVar17 + 0x22) = uVar3;
+      uVar9 = Adc_ChannelDischargeCurrent(param_1);
+      *(undefined4 *)(iVar17 + 0xc) = uVar9;
     }
     PowerHw_SetChargePwm(param_1,0x12c0);
     PowerHw_SetDischargePwm(param_1,0);
-    *piVar7 = 0;
-    *(undefined4 *)(iVar10 + 8) = 0;
-    *puVar8 = 5;
-    cVar1 = *(char *)(DAT_08004c80 + param_1 * 4);
-    if (((cVar1 != '\x01') && (cVar1 == '\x02')) && (0x1c2 < *(ushort *)(iVar10 + 0x10))) {
-      *(undefined2 *)(iVar10 + 0x10) = 0x1c2;
+    *piVar16 = 0;
+    *(undefined4 *)(iVar17 + 8) = 0;
+    *(undefined1 *)(iVar17 + 1) = 5;
+    if (((*pcVar13 != '\x01') && (*pcVar13 == '\x02')) && (0x1c2 < *(ushort *)(iVar17 + 0x10))) {
+      *(undefined2 *)(iVar17 + 0x10) = 0x1c2;
     }
     break;
   case 5:
-    if (*(int *)(iVar10 + 8) == 0x32) {
-      Filter_Reset(DAT_08004ca0 + param_1 * 0x10);
+    if (*(int *)(iVar17 + 8) == 0x32) {
+      Charge_frag_000054f6(iVar6);
     }
-    if (0x31 < *(int *)(iVar10 + 8)) {
-      Filter_Update(DAT_08004c98 + param_1 * 0x10,*(undefined2 *)(DAT_08004c90 + param_1 * 2));
+    if (0x31 < *(int *)(iVar17 + 8)) {
+      Filter_Update(iVar14,*puVar8);
       uVar3 = Adc_ChannelCurrent(param_1);
-      *(undefined2 *)(iVar10 + 0x28) = uVar3;
+      *(undefined2 *)(iVar17 + 0x28) = uVar3;
     }
-    if (*(int *)(iVar10 + 8) < 100) {
-      return param_4;
+    if (*(int *)(iVar17 + 8) < 100) {
+      return;
     }
-    uVar3 = Filter_Get(DAT_08004ca0 + param_1 * 0x10);
-    *(undefined2 *)(DAT_08004c8c + param_1 * 2) = uVar3;
-    if (*(ushort *)(iVar10 + 0x30) < 5) {
-      *(ushort *)(iVar10 + 0x30) = *(ushort *)(iVar10 + 0x30) + 1;
-      Filter_Reset(DAT_08004c98 + param_1 * 0x10);
+    uVar3 = Adc_frag_000054bc(iVar6);
+    *puVar12 = uVar3;
+    if (*(ushort *)(iVar17 + 0x30) < 5) {
+      *(ushort *)(iVar17 + 0x30) = *(ushort *)(iVar17 + 0x30) + 1;
+      Charge_frag_000054f6(iVar14);
       uVar3 = Adc_ChannelCurrent(param_1);
-      *(undefined2 *)(iVar10 + 0x28) = uVar3;
+      *(undefined2 *)(iVar17 + 0x28) = uVar3;
     }
-    iVar5 = DAT_08004c80;
-    if (*(char *)(DAT_08004c80 + param_1 * 4) == '\x01') {
-      if (0 < *(int *)(iVar10 + 0xc)) {
-        if ((uint)*(ushort *)(iVar10 + 0x28) < (uint)*(ushort *)(iVar10 + 0x22)) {
-          *(short *)(iVar10 + 0x2e) =
-               (short)((((uint)*(ushort *)(iVar10 + 0x22) - (uint)*(ushort *)(iVar10 + 0x28)) * 1000
-                       ) / *(uint *)(iVar10 + 0xc));
-          goto LAB_080048e6;
+    if (*pcVar13 == '\x01') {
+      if (0 < *(int *)(iVar17 + 0xc)) {
+        if ((uint)*(ushort *)(iVar17 + 0x28) < (uint)*(ushort *)(iVar17 + 0x22)) {
+          uVar3 = __aeabi_uidivmod(((uint)*(ushort *)(iVar17 + 0x22) -
+                                   (uint)*(ushort *)(iVar17 + 0x28)) * 1000,
+                                   *(undefined4 *)(iVar17 + 0xc));
+          *(undefined2 *)(iVar17 + 0x2e) = uVar3;
+          goto LAB_00005b72;
         }
       }
-      Filter_Reset(DAT_08004c98 + param_1 * 0x10);
+      Charge_frag_000054f6(iVar14);
       uVar3 = Adc_ChannelCurrent(param_1);
-      *(undefined2 *)(iVar10 + 0x28) = uVar3;
+      *(undefined2 *)(iVar17 + 0x28) = uVar3;
     }
     else {
-      *(undefined2 *)(iVar10 + 0x2e) = 0;
+      *(undefined2 *)(iVar17 + 0x2e) = 0;
     }
-LAB_080048e6:
-    *(undefined2 *)(iVar10 + 0x24) = *(undefined2 *)(iVar10 + 0x28);
-    *(undefined1 *)(iVar10 + 0x33) = 1;
-    *(undefined4 *)(iVar10 + 8) = 0;
-    cVar1 = *(char *)(iVar5 + param_1 * 4);
-    if (cVar1 == '\x01') {
-      PowerHw_SetChargePwm(param_1,*(undefined2 *)(iVar10 + 0x10));
-      *puVar8 = 7;
-    }
-    else if (cVar1 == '\x02') {
-      PowerHw_SetDischargePwm(param_1,*(undefined2 *)(iVar10 + 0x10));
-      *puVar8 = 7;
+LAB_00005b72:
+    *(undefined2 *)(iVar17 + 0x24) = *(undefined2 *)(iVar17 + 0x28);
+    *(undefined1 *)(iVar17 + 0x33) = 1;
+    *(undefined4 *)(iVar17 + 8) = 0;
+    if (*pcVar13 == '\x01') {
+      PowerHw_SetChargePwm(param_1,*(undefined2 *)(iVar17 + 0x10));
     }
     else {
-      *puVar8 = 0;
+      if (*pcVar13 != '\x02') {
+        *(undefined1 *)(iVar17 + 1) = 0;
+        return;
+      }
+      PowerHw_SetDischargePwm(param_1,*(undefined2 *)(iVar17 + 0x10));
     }
-    break;
+    goto LAB_00005bca;
   case 6:
-    uVar9 = (3000 - *(ushort *)(iVar10 + 0x10)) / 10;
-    sVar4 = *(short *)(iVar10 + 0x1a) - (short)uVar9;
-    *(short *)(iVar10 + 0x1a) = sVar4;
+    uVar5 = __aeabi_uidivmod(DAT_00005a5c - (uint)*(ushort *)(iVar17 + 0x10),10);
+    sVar4 = *(short *)(iVar17 + 0x1a) - uVar5;
+    *(short *)(iVar17 + 0x1a) = sVar4;
     PowerHw_SetChargePwm(param_1,sVar4);
-    if ((uint)*(ushort *)(iVar10 + 0x1a) <= (uVar9 & 0xffff) + (uint)*(ushort *)(iVar10 + 0x10)) {
-      *puVar8 = 7;
+    if ((uint)*(ushort *)(iVar17 + 0x10) + (uint)uVar5 < (uint)*(ushort *)(iVar17 + 0x1a)) {
+      return;
     }
-    break;
+LAB_00005bca:
+    uVar2 = 7;
+    goto LAB_00005bcc;
   case 7:
-    if (*(int *)(iVar10 + 8) < 100) {
-      uVar6 = Filter_Reset(DAT_08004ca0 + param_1 * 0x10,param_4);
-      return uVar6;
-    }
-    Filter_Update(DAT_08004c94 + param_1 * 0x10,*(undefined2 *)(DAT_08004c90 + param_1 * 2));
+    if (*(int *)(iVar17 + 8) < 100) goto LAB_00005bd8;
+    Filter_Update(iVar15,*puVar8);
     uVar3 = Adc_ChannelVoltage(param_1);
-    *(undefined2 *)(iVar10 + 0x22) = uVar3;
+    *(undefined2 *)(iVar17 + 0x22) = uVar3;
     uVar3 = Adc_ChannelDischargeCurrent(param_1);
-    *(undefined2 *)(iVar10 + 0x2a) = uVar3;
-    if (500 < *(int *)(iVar10 + 8)) {
-      *(int *)(iVar10 + 0xc) = (int)*(short *)(iVar10 + 0x2a);
+    *(undefined2 *)(iVar17 + 0x2a) = uVar3;
+    if (500 < *(int *)(iVar17 + 8)) {
+      *(int *)(iVar17 + 0xc) = (int)*(short *)(iVar17 + 0x2a);
     }
-    cVar1 = *(char *)(DAT_08004c80 + param_1 * 4);
-    if (cVar1 == '\x01') {
-      PowerHw_RegulateCharge
-                (param_1,(int)*(short *)(DAT_08004c80 + param_1 * 4 + 2),
-                 (int)*(short *)(iVar10 + 0x2a));
-      if ((*(short *)(iVar10 + 0x2a) < 0x1e) && (0x1130 < *(ushort *)(iVar10 + 0x22))) {
-LAB_080049fa:
-        iVar5 = *piVar7;
-        *piVar7 = iVar5 + param_2;
-        if (iVar5 + param_2 < 0x65) {
-          return param_4;
-        }
-        *(undefined1 *)(iVar10 + 0x32) = 0;
-        return param_4;
-      }
+    if (*pcVar13 == '\x01') {
+      PowerHw_RegulateCharge(param_1,(int)*(short *)(pcVar13 + 2),(int)*(short *)(iVar17 + 0x2a));
+      if ((0x1d < *(short *)(iVar17 + 0x2a)) ||
+         ((int)(uint)*(ushort *)(iVar17 + 0x22) < DAT_00005d34)) goto LAB_00005c32;
     }
     else {
-      if (cVar1 != '\x02') {
-        return param_4;
+      if (*pcVar13 != '\x02') {
+        return;
       }
-      PowerHw_RegulateDischarge
-                (param_1,(int)*(short *)(DAT_08004c80 + param_1 * 4 + 2),
-                 (int)*(short *)(iVar10 + 0x2a));
-      if ((-0x1e < *(short *)(iVar10 + 0x2a)) && (*(ushort *)(iVar10 + 0x22) < 600))
-      goto LAB_080049fa;
+      sVar4 = *(short *)(iVar17 + 0x2a);
+      sVar1 = *(short *)(pcVar13 + 2);
+      iVar6 = Adc_ChannelCurrent(param_1);
+      uVar9 = __aeabi_idivmod(iVar6 * 1000);
+      uVar9 = __aeabi_idivmod(((int)sVar4 + (int)sVar1) * 0x12c0,uVar9);
+      iVar6 = __aeabi_idivmod(uVar9,10);
+      uVar10 = iVar6 + (uint)*(ushort *)(iVar17 + 0x10);
+      if ((int)uVar10 < 0) {
+        uVar10 = 0;
+      }
+      else if (DAT_00005f08 <= uVar10) {
+        uVar10 = DAT_00005f08 - 1;
+      }
+      *(short *)(iVar17 + 0x10) = (short)uVar10;
+      PowerHw_SetDischargePwm(param_1,*(undefined2 *)(iVar17 + 0x10));
+      if ((*(short *)(iVar17 + 0x2a) < -0x1d) || (599 < *(ushort *)(iVar17 + 0x22))) {
+LAB_00005c32:
+        *piVar16 = 0;
+        *(undefined1 *)(iVar17 + 0x32) = 1;
+        return;
+      }
     }
-    *piVar7 = 0;
-    *(undefined1 *)(iVar10 + 0x32) = 1;
-    break;
+    iVar6 = *piVar16;
+    *piVar16 = iVar6 + param_2;
+    if (iVar6 + param_2 < 0x65) {
+      return;
+    }
+    goto LAB_00005cb4;
   case 8:
     PowerHw_SetChargePwm(param_1,0x12c0);
     PowerHw_SetDischargePwm(param_1,0);
-    *puVar8 = 9;
-    *piVar7 = 0;
-    *(undefined4 *)(iVar10 + 8) = 0;
-    *(ushort *)(iVar10 + 0x20) = *(ushort *)(iVar10 + 0x24);
-    if (399 < *(ushort *)(iVar10 + 0x24)) {
-      return param_4;
+    *(undefined1 *)(iVar17 + 1) = 9;
+    *piVar16 = 0;
+    *(undefined4 *)(iVar17 + 8) = 0;
+    *(ushort *)(iVar17 + 0x20) = *(ushort *)(iVar17 + 0x24);
+    if (399 < *(ushort *)(iVar17 + 0x24)) {
+      return;
     }
-    goto LAB_08004a70;
+LAB_00005d1e:
+    *(undefined1 *)(iVar17 + 1) = 1;
+LAB_00005cb4:
+    *(undefined1 *)(iVar17 + 0x32) = 0;
+    break;
   case 9:
     PowerHw_SetDischargePwm(param_1,0);
-    if (*(int *)(DAT_08004c80 + 0x20) != 0x50) {
-      return param_4;
+    if (*(int *)(DAT_00005f0c + 0x20) != 0x50) {
+      return;
     }
-    Filter_Update(DAT_08004c98 + param_1 * 0x10,*(undefined2 *)(DAT_08004c90 + param_1 * 2));
+    Filter_Update(iVar14,*puVar8);
     uVar3 = Adc_ChannelCurrent(param_1);
-    *(undefined2 *)(iVar10 + 0x28) = uVar3;
-    *(undefined2 *)(iVar10 + 0x24) = *(undefined2 *)(iVar10 + 0x28);
-    if (((int)(*(ushort *)(iVar10 + 0x20) - 300) <= (int)(uint)*(ushort *)(iVar10 + 0x28)) &&
-       (99 < *(ushort *)(iVar10 + 0x28))) {
-      uVar6 = PowerHw_SetDischargePwm(param_1,10,param_4);
-      return uVar6;
-    }
-LAB_08004a70:
-    *puVar8 = 1;
-    *(undefined1 *)(iVar10 + 0x32) = 0;
-    break;
+    *(undefined2 *)(iVar17 + 0x28) = uVar3;
+    *(undefined2 *)(iVar17 + 0x24) = *(undefined2 *)(iVar17 + 0x28);
+    if (((int)(uint)*(ushort *)(iVar17 + 0x28) <
+         (int)((uint)*(ushort *)(iVar17 + 0x20) + DAT_00005f10)) ||
+       (*(ushort *)(iVar17 + 0x28) < 100)) goto LAB_00005d1e;
+    uVar3 = 10;
+    goto LAB_00005d26;
   case 0xb:
     PowerHw_SetChargePwm(param_1,0x12c0);
-    iVar5 = DAT_08004c98 + param_1 * 0x10;
-    Filter_Update(iVar5,*(undefined2 *)(DAT_08004c90 + param_1 * 2));
-    uVar6 = Filter_Reset(iVar5,param_4);
-    return uVar6;
+    Filter_Update(iVar14,*puVar8);
+    iVar6 = iVar14;
+LAB_00005bd8:
+    Charge_frag_000054f6(iVar6);
+    break;
   case 0xc:
-    iVar11 = DAT_08004c98 + param_1 * 0x10;
-    Filter_Update(iVar11,*(undefined2 *)(DAT_08004c90 + param_1 * 2));
+    Filter_Update(iVar14,*puVar8);
     uVar3 = Adc_ChannelCurrent(param_1);
-    *(undefined2 *)(iVar10 + 0x28) = uVar3;
+    *(undefined2 *)(iVar17 + 0x28) = uVar3;
     uVar3 = Adc_ChannelDischargeCurrent(param_1);
-    *(undefined2 *)(iVar10 + 0x2a) = uVar3;
-    iVar5 = *piVar7;
-    if (iVar5 == 0) {
-      *(undefined2 *)(DAT_08004c8c + param_1 * 2) = *(undefined2 *)(DAT_08004c88 + param_1 * 2);
-      *piVar7 = param_2;
-      *(undefined2 *)(iVar10 + 0x26) = *(undefined2 *)(iVar10 + 0x28);
-      uVar6 = PowerHw_SetDischargePwm
-                        (param_1,DAT_08004c9c /
-                                 (int)(((uint)*(ushort *)(iVar10 + 0x28) * 1000) / 1000) & 0xffff,
-                         param_4);
-      return uVar6;
+    *(undefined2 *)(iVar17 + 0x2a) = uVar3;
+    iVar6 = *piVar16;
+    if (iVar6 == 0) {
+      *puVar12 = *puVar11;
+      *piVar16 = param_2;
+      *(undefined2 *)(iVar17 + 0x26) = *(undefined2 *)(iVar17 + 0x28);
+      uVar9 = __aeabi_idivmod((uint)*(ushort *)(iVar17 + 0x28) * 1000,1000);
+      uVar3 = __aeabi_idivmod(DAT_00005cbc,uVar9);
+      goto LAB_00005d26;
     }
-    if (iVar5 < 0x1f) {
-      *piVar7 = iVar5 + param_2;
+    if (iVar6 < 0x1f) {
+      *piVar16 = iVar6 + param_2;
+      return;
     }
-    else {
-      *piVar7 = 0;
-      PowerHw_SetDischargePwm(param_1,0);
-      if ((*(short *)(iVar10 + 0x2a) < -10) ||
-         (((uint)*(ushort *)(iVar10 + 0x26) < *(ushort *)(iVar10 + 0x28) + 0x32 &&
-          (800 < *(ushort *)(iVar10 + 0x28))))) {
-        *(undefined1 *)(iVar10 + 0x32) = 1;
-        *puVar8 = *(undefined1 *)(iVar10 + 2);
-        Filter_Reset(iVar11);
-        sVar4 = Adc_ChannelCurrent(param_1);
-        *(short *)(iVar10 + 0x24) = sVar4 + -0x32;
-      }
-      else {
-        *(undefined1 *)(iVar10 + 0x32) = 0;
-        *puVar8 = *(undefined1 *)(iVar10 + 3);
-      }
+    *piVar16 = 0;
+    PowerHw_SetDischargePwm(param_1,0);
+    if ((*(short *)(iVar17 + 0x2a) < -10) ||
+       (((uint)*(ushort *)(iVar17 + 0x26) < *(ushort *)(iVar17 + 0x28) + 0x32 &&
+        (DAT_00005d30 <= (int)(uint)*(ushort *)(iVar17 + 0x28))))) {
+      *(undefined1 *)(iVar17 + 0x32) = 1;
+      *(undefined1 *)(iVar17 + 1) = *(undefined1 *)(iVar17 + 2);
+      Charge_frag_000054f6(iVar14);
+      sVar4 = Adc_ChannelCurrent(param_1);
+      sVar4 = sVar4 + -0x32;
+      goto LAB_00005a36;
     }
+    *(undefined1 *)(iVar17 + 0x32) = 0;
+    uVar2 = *(undefined1 *)(iVar17 + 3);
+LAB_00005bcc:
+    *(undefined1 *)(iVar17 + 1) = uVar2;
   }
-  return param_4;
+  return;
 }
 
-// ===== 08004a8c PowerHw_AnyChannelRamping
-
-/* true when a channel is in state 4, 6 or 7 */
-
-undefined4 PowerHw_AnyChannelRamping(void)
-
-{
-  char cVar1;
-  uint uVar2;
-  
-  uVar2 = 0;
-  while( true ) {
-    if (7 < uVar2) {
-      return 0;
-    }
-    cVar1 = *(char *)(DAT_08004c78 + uVar2 * 0x34 + 1);
-    if (((cVar1 == '\x04') || (cVar1 == '\x06')) || (cVar1 == '\a')) break;
-    uVar2 = uVar2 + 1 & 0xff;
-  }
-  return 1;
-}
-
-// ===== 08004ab6 PowerHw_Task10ms
-
-/* input voltage check (>= 4.7 V), run all channel loops */
+// ===== 00005d38 PowerHw_Task10ms
 
 void PowerHw_Task10ms(int param_1)
 
 {
   ushort uVar1;
   char cVar2;
-  bool bVar3;
+  undefined4 uVar3;
   int iVar4;
-  int iVar5;
-  int iVar6;
-  uint uVar7;
-  undefined1 *puVar8;
+  uint uVar5;
+  char *pcVar6;
+  char *pcVar7;
+  int iVar8;
   char *pcVar9;
-  uint uVar10;
-  int iVar11;
+  int iVar10;
+  int local_28;
   
-  iVar4 = Out_PF1_Get();
+  uVar3 = DAT_00005f14;
+  iVar4 = PowerHw_Task10ms_frag_00006ef8();
   if (iVar4 != 0) {
     PowerHw_StopAll();
-    ChannelGroup_ResetPower(DAT_08004ca4);
-    Out_PF1_Set(1);
+    ChannelGroup_ResetPower(uVar3);
+    Out_PD1_Set(1);
   }
-  iVar4 = DAT_08004c80;
-  uVar1 = *DAT_08004ca8;
-  uVar10 = (uint)uVar1;
-  if ((uVar10 < 0x125c) || (uVar10 + 1000 < *(uint *)(DAT_08004c80 + 0x24))) {
-    uVar10 = *(int *)(DAT_08004c80 + 0x28) + 1;
-    *(uint *)(DAT_08004c80 + 0x28) = uVar10;
-    if (1 < uVar10) {
-      *(undefined4 *)(iVar4 + 0x28) = 0;
-      PowerHw_StopAll();
-      ChannelGroup_ResetPower(DAT_08004ca4);
+  iVar4 = DAT_00005f0c;
+  uVar1 = *DAT_00005f18;
+  iVar10 = 0;
+  if (((int)(uint)uVar1 < DAT_00005f1c) || (uVar1 + 1000 < *(uint *)(DAT_00005f0c + 0x24))) {
+    uVar5 = *(int *)(DAT_00005f0c + 0x28) + 1;
+    *(uint *)(DAT_00005f0c + 0x28) = uVar5;
+    if (uVar5 < 2) {
       return;
     }
+    *(undefined4 *)(iVar4 + 0x28) = 0;
+    PowerHw_StopAll();
+    ChannelGroup_ResetPower(uVar3);
+    return;
   }
-  else {
-    *(undefined4 *)(DAT_08004c80 + 0x28) = 0;
-    iVar6 = DAT_08004c7c;
-    for (iVar11 = 0; iVar11 < 8; iVar11 = iVar11 + 1) {
-      iVar5 = memcmp(iVar6 + iVar11 * 4,iVar4 + iVar11 * 4,4);
-      cVar2 = *(char *)(iVar6 + iVar11 * 4);
-      if (iVar5 == 0) {
-        pcVar9 = (char *)(DAT_08004c78 + iVar11 * 0x34);
-        if (cVar2 != *pcVar9) {
-          if ((cVar2 == '\x01') || (cVar2 == '\x02')) {
-            pcVar9[1] = '\v';
-            *pcVar9 = cVar2;
-            pcVar9[0x30] = '\0';
-            pcVar9[0x31] = '\0';
-            pcVar9[0x10] = -0x48;
-            pcVar9[0x11] = '\v';
-          }
-          else {
-            pcVar9[1] = '\b';
-            *pcVar9 = '\0';
-          }
+  *(undefined4 *)(DAT_00005f0c + 0x28) = 0;
+  local_28 = 0;
+  do {
+    pcVar9 = (char *)(DAT_00005f20 + local_28 * 0x34);
+    pcVar7 = (char *)(DAT_00005f24 + local_28 * 4);
+    pcVar6 = (char *)(DAT_00005f0c + local_28 * 4);
+    iVar4 = memcmp(pcVar7,pcVar6,4);
+    if (iVar4 == 0) {
+      cVar2 = *pcVar7;
+      if (cVar2 != *pcVar9) {
+        if ((cVar2 == '\x01') || (cVar2 == '\x02')) {
+          pcVar9[1] = '\v';
+          *pcVar9 = cVar2;
+          pcVar9[0x30] = '\0';
+          pcVar9[0x31] = '\0';
+          *(short *)(pcVar9 + 0x10) = (short)DAT_00005f28;
         }
-      }
-      else {
-        if (*(char *)(iVar4 + iVar11 * 4) != cVar2) {
-          if (cVar2 == '\0') {
-            puVar8 = (undefined1 *)(DAT_08004c78 + iVar11 * 0x34);
-            puVar8[1] = 8;
-            *puVar8 = 0;
-          }
-          else if ((cVar2 == '\x01') || (cVar2 == '\x02')) {
-            pcVar9 = (char *)(DAT_08004c78 + iVar11 * 0x34);
-            pcVar9[1] = '\v';
-            *pcVar9 = cVar2;
-            pcVar9[0x30] = '\0';
-            pcVar9[0x31] = '\0';
-            pcVar9[0x10] = -0x48;
-            pcVar9[0x11] = '\v';
-          }
-        }
-        *(undefined4 *)(iVar4 + iVar11 * 4) = *(undefined4 *)(iVar6 + iVar11 * 4);
-      }
-    }
-    iVar6 = PowerHw_AnyChannelRamping();
-    if (iVar6 == 0) {
-      *(undefined4 *)(iVar4 + 0x20) = 0x50;
-      for (iVar6 = 0; iVar6 < 8; iVar6 = iVar6 + 1) {
-        iVar11 = DAT_08004c78 + iVar6 * 0x34;
-        if (*(char *)(iVar11 + 1) == '\v') {
-          *(undefined1 *)(iVar11 + 1) = 4;
-          *(undefined4 *)(iVar4 + 0x20) = 0;
+        else {
+          pcVar9[1] = '\b';
+          *pcVar9 = '\0';
         }
       }
     }
     else {
-      uVar7 = param_1 + *(int *)(iVar4 + 0x20);
-      *(uint *)(iVar4 + 0x20) = uVar7;
-      if (0x5db < uVar7) {
-        *(undefined4 *)(iVar4 + 0x20) = 0;
-        for (iVar6 = 0; iVar6 < 8; iVar6 = iVar6 + 1) {
-          iVar11 = DAT_08004c78 + iVar6 * 0x34;
-          *(undefined4 *)(iVar11 + 8) = 0;
-          cVar2 = *(char *)(iVar11 + 1);
-          if (((cVar2 == '\x06') || (cVar2 == '\a')) || (cVar2 == '\v')) {
-            *(undefined1 *)(iVar11 + 1) = 4;
-          }
+      cVar2 = *pcVar7;
+      if (*pcVar6 != cVar2) {
+        if (cVar2 == '\0') {
+          pcVar9[1] = '\b';
+          *pcVar9 = '\0';
+        }
+        else if ((cVar2 == '\x01') || (cVar2 == '\x02')) {
+          pcVar9[1] = '\v';
+          *pcVar9 = cVar2;
+          pcVar9[0x30] = '\0';
+          pcVar9[0x31] = '\0';
+          *(short *)(pcVar9 + 0x10) = (short)DAT_00005f28;
         }
       }
+      *(undefined2 *)pcVar6 = *(undefined2 *)pcVar7;
+      *(undefined2 *)(pcVar6 + 2) = *(undefined2 *)(pcVar7 + 2);
     }
-    if (*(int *)(iVar4 + 0x20) == 0x50) {
-      *(uint *)(iVar4 + 0x24) = uVar10;
-    }
-    bVar3 = true;
-    for (uVar10 = 0; uVar10 = uVar10 & 0xff, uVar10 < 8; uVar10 = uVar10 + 1) {
-      if (*(char *)(DAT_08004c78 + uVar10 * 0x34) == '\x01') {
-        bVar3 = false;
-        break;
+    local_28 = local_28 + 1;
+  } while (local_28 < 8);
+  iVar4 = 0;
+LAB_00005e30:
+  cVar2 = *(char *)(DAT_00005f20 + iVar4 * 0x34 + 1);
+  if (((cVar2 != '\x04') && (cVar2 != '\x06')) && (cVar2 != '\a')) goto code_r0x00005e4a;
+  uVar5 = *(int *)(DAT_00005f0c + 0x20) + param_1;
+  *(uint *)(DAT_00005f0c + 0x20) = uVar5;
+  if (DAT_00005f34 <= uVar5) {
+    *(undefined4 *)(DAT_00005f0c + 0x20) = 0;
+    iVar4 = 0;
+    do {
+      iVar8 = DAT_00005f20 + iVar4 * 0x34;
+      *(undefined4 *)(iVar8 + 8) = 0;
+      cVar2 = *(char *)(iVar8 + 1);
+      if (((cVar2 == '\x06') || (cVar2 == '\a')) || (cVar2 == '\v')) {
+        *(undefined1 *)(iVar8 + 1) = 4;
       }
-    }
-    if ((bVar3) || (5999 < *(uint *)(iVar4 + 0x24))) {
-      *DAT_08004cac = 0;
-    }
-    else {
-      *DAT_08004cac = uVar1 - 400;
-    }
-    for (iVar4 = 0; iVar4 < 8; iVar4 = iVar4 + 1) {
-      PowerHw_ChannelStateMachine(iVar4,param_1);
-    }
+      iVar4 = iVar4 + 1;
+    } while (iVar4 < 8);
+    goto LAB_00005e84;
   }
+  goto LAB_00005e74;
+code_r0x00005e4a:
+  iVar4 = iVar4 + 1;
+  if (7 < iVar4) goto code_r0x00005e50;
+  goto LAB_00005e30;
+code_r0x00005e50:
+  *(undefined4 *)(DAT_00005f0c + 0x20) = 0x50;
+  iVar4 = 0;
+  do {
+    iVar8 = DAT_00005f20 + iVar4 * 0x34;
+    if (*(char *)(iVar8 + 1) == '\v') {
+      *(undefined1 *)(iVar8 + 1) = 4;
+      *(undefined4 *)(DAT_00005f0c + 0x20) = 0;
+    }
+    iVar4 = iVar4 + 1;
+  } while (iVar4 < 8);
+LAB_00005e74:
+  if (*(int *)(DAT_00005f0c + 0x20) == 0x50) {
+    *(uint *)(DAT_00005f0c + 0x24) = (uint)uVar1;
+  }
+LAB_00005e84:
+  uVar5 = 0;
+  do {
+    if (*(char *)(DAT_00005f20 + uVar5 * 0x34) == '\x01') {
+      if (*(uint *)(DAT_00005f0c + 0x24) < DAT_00005f2c) {
+        *DAT_00005f30 = uVar1 - 400;
+        goto LAB_00005ef4;
+      }
+      break;
+    }
+    uVar5 = uVar5 + 1 & 0xff;
+  } while (uVar5 < 8);
+  *DAT_00005f30 = 0;
+LAB_00005ef4:
+  do {
+    PowerHw_ChannelStateMachine(iVar10,param_1);
+    iVar10 = iVar10 + 1;
+  } while (iVar10 < 8);
   return;
 }
 
-// ===== 08004ce6 PwmPin_PA8_Release
+// ===== 00005f38 PowerHw_SetChargePwm
 
-/* pin back to alternate function after forced-off */
-
-undefined4 PwmPin_PA8_Release(void)
-
-{
-  undefined4 unaff_r7;
-  
-  gpio_mode_set(&DAT_48000000,2,0,0x100);
-  gpio_output_options_set(&DAT_48000000,0,3,0x100);
-  *DAT_08005598 = 0;
-  return unaff_r7;
-}
-
-// ===== 08004d42 PwmPin_PB6_Release
-
-void PwmPin_PB6_Release(void)
-
-{
-  undefined4 uVar1;
-  
-  uVar1 = DAT_0800559c;
-  gpio_mode_set(DAT_0800559c,2,0,0x40);
-  gpio_output_options_set(uVar1,0,3,0x40);
-  *(undefined1 *)(DAT_08005598 + 1) = 0;
-  return;
-}
-
-// ===== 08004da0 PwmPin_PB13_Release
-
-void PwmPin_PB13_Release(void)
-
-{
-  undefined4 uVar1;
-  
-  uVar1 = DAT_0800559c;
-  gpio_mode_set(DAT_0800559c,2,0,0x2000);
-  gpio_output_options_set(uVar1,0,3,0x2000);
-  *(undefined1 *)(DAT_08005598 + 2) = 0;
-  return;
-}
-
-// ===== 08004e02 PwmPin_PB8_Release
-
-void PwmPin_PB8_Release(void)
-
-{
-  undefined4 uVar1;
-  
-  uVar1 = DAT_0800559c;
-  gpio_mode_set(DAT_0800559c,2,0,0x100);
-  gpio_output_options_set(uVar1,0,3,0x100);
-  *(undefined1 *)(DAT_08005598 + 3) = 0;
-  return;
-}
-
-// ===== 08004e2e PowerHw_SetChargePwm
-
-/* charge PWM per channel (TIMER0/15/16 compares, forced-off pins) */
-
-uint PowerHw_SetChargePwm(uint param_1,uint param_2)
-
-{
-  undefined4 uVar1;
-  uint uVar2;
-  uint unaff_r7;
-  
-  uVar1 = DAT_0800559c;
-  if (0x12c0 < param_2) {
-    param_2 = 0x12c0;
-  }
-  if (param_1 == 0) {
-    param_1 = (uint)*DAT_08005598;
-    if (param_2 != 0x12c0) {
-      if (param_1 != 0) {
-        PwmPin_PA8_Release();
-      }
-      uVar2 = Pwm_SetPulse(DAT_080055a8,0,param_2);
-      return uVar2;
-    }
-    if (param_1 == 0) {
-      gpio_mode_set(&DAT_48000000,1,0,0x100);
-      gpio_output_options_set(&DAT_48000000,0,3,0x100);
-      *DAT_08005594 = 0x100;
-      *DAT_08005598 = 1;
-      return unaff_r7;
-    }
-  }
-  else {
-    if (param_1 == 1) {
-      uVar2 = Pwm_SetPulse(DAT_080055a8,1,0x12c0 - param_2 & 0xffff);
-      return uVar2;
-    }
-    if (param_1 == 2) {
-      param_1 = (uint)DAT_08005598[1];
-      if (param_2 != 0x12c0) {
-        if (param_1 != 0) {
-          PwmPin_PB6_Release();
-        }
-        uVar2 = Pwm_SetPulse(DAT_080055ac,0,0x12c0 - param_2 & 0xffff);
-        return uVar2;
-      }
-      if (param_1 == 0) {
-        gpio_mode_set(DAT_0800559c,1,0,0x40);
-        gpio_output_options_set(uVar1,0,3,0x40);
-        *DAT_080055a0 = 0x40;
-        DAT_08005598[1] = 1;
-        return 1;
-      }
-    }
-    else {
-      if (param_1 == 3) {
-        uVar2 = Pwm_SetPulse(DAT_080055a8,3,param_2);
-        return uVar2;
-      }
-      if (param_1 == 4) {
-        uVar2 = Pwm_SetPulse(0x40000000,0,param_2);
-        return uVar2;
-      }
-      if (param_1 == 5) {
-        uVar2 = Pwm_SetPulse(0x40000000,1,param_2);
-        return uVar2;
-      }
-      if (param_1 == 6) {
-        uVar2 = Pwm_SetPulse(0x40000000,2,param_2);
-        return uVar2;
-      }
-      if (param_1 == 7) {
-        uVar2 = Pwm_SetPulse(0x40000000,3,param_2);
-        return uVar2;
-      }
-    }
-  }
-  return param_1;
-}
-
-// ===== 08004f22 PowerHw_SetDischargePwm
-
-/* discharge PWM per channel */
-
-void PowerHw_SetDischargePwm(int param_1,uint param_2)
-
-{
-  undefined4 uVar1;
-  
-  uVar1 = DAT_0800559c;
-  if (0x12c0 < param_2) {
-    param_2 = 0x12c0;
-  }
-  if (param_1 == 0) {
-    if (param_2 != 0) {
-      if (*DAT_08005598 != '\0') {
-        PwmPin_PB13_Release();
-      }
-      Pwm_SetPulse(DAT_080055a8,0,0x12c0 - param_2 & 0xffff);
-      return;
-    }
-    if (DAT_08005598[2] == '\0') {
-      gpio_mode_set(DAT_0800559c,1,0,0x2000);
-      gpio_output_options_set(uVar1,0,3,0x2000);
-      *DAT_080055a4 = 0x2000;
-      DAT_08005598[2] = '\x01';
-      return;
-    }
-  }
-  else {
-    if (param_1 == 1) {
-      Pwm_SetPulse(DAT_080055b0,0,0x12c0 - param_2 & 0xffff);
-      return;
-    }
-    if (param_1 == 2) {
-      if (param_2 != 0) {
-        if (DAT_08005598[1] != '\0') {
-          PwmPin_PB8_Release();
-        }
-        Pwm_SetPulse(DAT_080055ac,0,param_2);
-        return;
-      }
-      if (DAT_08005598[3] == '\0') {
-        gpio_mode_set(DAT_0800559c,1,0,0x100);
-        gpio_output_options_set(uVar1,0,3,0x100);
-        *DAT_080055a4 = 0x100;
-        DAT_08005598[3] = '\x01';
-        return;
-      }
-    }
-    else {
-      if (param_1 == 3) {
-        Pwm_SetPulse(DAT_080055a8,2,0x12c0 - param_2 & 0xffff);
-        return;
-      }
-      if (param_1 == 4) {
-        Pwm_SetPulse(DAT_080055b4,0,param_2);
-        return;
-      }
-      if (param_1 == 5) {
-        Pwm_SetPulse(DAT_080055b4,1,param_2);
-        return;
-      }
-      if (param_1 == 6) {
-        Pwm_SetPulse(DAT_080055b4,2,param_2);
-        return;
-      }
-      if (param_1 == 7) {
-        Pwm_SetPulse(DAT_080055b4,3,param_2);
-        return;
-      }
-    }
-  }
-  return;
-}
-
-// ===== 0800501a PowerHw_PwmInit
-
-/* GPIO alternate functions and TIMER0/1/2/15/16 PWM setup */
-
-void PowerHw_PwmInit(void)
+undefined4 PowerHw_SetChargePwm(int param_1,uint param_2)
 
 {
   undefined4 uVar1;
   undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  uint uVar5;
-  undefined2 local_38;
-  undefined2 local_36;
-  undefined4 local_34;
-  undefined4 local_30;
-  undefined4 local_2c;
-  undefined2 local_28;
-  int local_24;
-  undefined2 local_20;
-  undefined1 local_1e;
+  undefined4 unaff_r7;
   
-  rcu_periph_clock_enable(0x511);
-  rcu_periph_clock_enable(0x512);
-  rcu_periph_clock_enable(0x60b);
-  rcu_periph_clock_enable(0x700);
-  rcu_periph_clock_enable(0x701);
-  rcu_periph_clock_enable(0x611);
-  rcu_periph_clock_enable(0x612);
-  gpio_mode_set(&DAT_48000000,2,0,1);
-  gpio_output_options_set(&DAT_48000000,0,3,1);
-  gpio_mode_set(&DAT_48000000,2,0,0x100);
-  gpio_output_options_set(&DAT_48000000,0,3,0x100);
-  gpio_mode_set(&DAT_48000000,2,0,0x800);
-  gpio_output_options_set(&DAT_48000000,0,3,0x800);
-  uVar1 = DAT_0800559c;
-  gpio_mode_set(DAT_0800559c,2,0,8);
-  gpio_output_options_set(uVar1,0,3,8);
-  gpio_mode_set(uVar1,2,0,0x40);
-  gpio_output_options_set(uVar1,0,3,0x40);
-  gpio_mode_set(uVar1,2,0,0x400);
-  gpio_output_options_set(uVar1,0,3,0x400);
-  gpio_mode_set(uVar1,2,0,0x800);
-  gpio_output_options_set(uVar1,0,3,0x800);
-  gpio_mode_set(uVar1,2,0,0x4000);
-  gpio_output_options_set(uVar1,0,3,0x4000);
-  gpio_mode_set(uVar1,2,0,1);
-  gpio_output_options_set(uVar1,0,3,1);
-  gpio_mode_set(uVar1,2,0);
-  gpio_output_options_set(uVar1,0,3,2);
-  gpio_mode_set(uVar1,2,0,0x10);
-  gpio_output_options_set(uVar1,0,3,0x10);
-  gpio_mode_set(uVar1,2,0,0x20);
-  gpio_output_options_set(uVar1,0,3,0x20);
-  gpio_mode_set(uVar1,2,0,0x80);
-  gpio_output_options_set(uVar1,0,3,0x80);
-  gpio_mode_set(uVar1,2,0,0x100);
-  gpio_output_options_set(uVar1,0,3,0x100);
-  gpio_mode_set(uVar1,2,0,0x2000);
-  gpio_output_options_set(uVar1,0,3,0x2000);
-  gpio_mode_set(uVar1,2,0,0x8000);
-  gpio_output_options_set(uVar1,0,3,0x8000);
-  gpio_af_set(&DAT_48000000,2,1);
-  gpio_af_set(&DAT_48000000,2,0x100);
-  gpio_af_set(&DAT_48000000,2,0x800);
-  gpio_af_set(uVar1,2,8);
-  gpio_af_set(uVar1,2,0x40);
-  gpio_af_set(uVar1,2,0x400);
-  gpio_af_set(uVar1,2,0x800);
-  gpio_af_set(uVar1,2,0x4000);
-  gpio_af_set(uVar1,1);
-  gpio_af_set(uVar1,1,2);
-  gpio_af_set(uVar1,1,0x10);
-  gpio_af_set(uVar1,1,0x20);
-  gpio_af_set(uVar1,2,0x80);
-  gpio_af_set(uVar1,2,0x100);
-  gpio_af_set(uVar1,2,0x2000);
-  gpio_af_set(uVar1,2,0x8000);
-  uVar1 = DAT_080055a8;
-  timer_deinit(DAT_080055a8);
-  timer_deinit(0x40000000);
-  uVar4 = DAT_080055b4;
-  timer_deinit(DAT_080055b4);
-  uVar2 = DAT_080055ac;
-  timer_deinit(DAT_080055ac);
-  uVar3 = DAT_080055b0;
-  timer_deinit(DAT_080055b0);
-  local_2c = 0;
-  local_28 = 0;
-  local_24 = *DAT_080055b8 / 10000 - 1;
-  local_20 = 0;
-  local_1e = 0;
-  timer_init(uVar1,&local_2c);
-  timer_init(0x40000000,&local_2c);
-  timer_init(uVar4,&local_2c);
-  timer_init(uVar2,&local_2c);
-  timer_init(uVar3,&local_2c);
-  local_34 = (uint)local_34._2_2_ << 0x10;
-  local_38 = 1;
-  timer_channel_output_config(uVar1,3,&local_38);
-  timer_channel_output_config(0x40000000,0,&local_38);
-  timer_channel_output_config(0x40000000,1,&local_38);
-  timer_channel_output_config(0x40000000,2,&local_38);
-  timer_channel_output_config(0x40000000,3,&local_38);
-  timer_channel_output_config(uVar4,0,&local_38);
-  timer_channel_output_config(uVar4,1,&local_38);
-  timer_channel_output_config(uVar4,2,&local_38);
-  timer_channel_output_config(uVar4,3,&local_38);
-  local_34 = 0;
-  local_38 = 1;
-  local_36 = 4;
-  local_30 = 0;
-  timer_channel_output_config(uVar1,0,&local_38);
-  timer_channel_output_config(uVar1,1,&local_38);
-  timer_channel_output_config(uVar1,2,&local_38);
-  timer_channel_output_config(uVar2,0,&local_38);
-  timer_channel_output_config(uVar3,0,&local_38);
-  timer_channel_output_mode_config(uVar1,0,0x60);
-  timer_channel_output_shadow_config(uVar1,0);
-  timer_channel_output_mode_config(uVar1,1,0x60);
-  timer_channel_output_shadow_config(uVar1,1,0);
-  timer_channel_output_mode_config(uVar2,0,0x60);
-  timer_channel_output_shadow_config(uVar2,0);
-  timer_channel_output_mode_config(uVar1,3,0x60);
-  timer_channel_output_shadow_config(uVar1,3,0);
-  timer_channel_output_mode_config(0x40000000,0,0x60);
-  timer_channel_output_shadow_config(0x40000000,0);
-  timer_channel_output_mode_config(0x40000000,1,0x60);
-  timer_channel_output_shadow_config(0x40000000,1,0);
-  timer_channel_output_mode_config(0x40000000,2,0x60);
-  timer_channel_output_shadow_config(0x40000000,2,0);
-  timer_channel_output_mode_config(0x40000000,3,0x60);
-  timer_channel_output_shadow_config(0x40000000,3,0);
-  timer_channel_output_mode_config(uVar3,0,0x60);
-  timer_channel_output_shadow_config(uVar3,0);
-  timer_channel_output_mode_config(uVar1,2,0x60);
-  timer_channel_output_shadow_config(uVar1,2,0);
-  timer_channel_output_mode_config(uVar4,0,0x60);
-  timer_channel_output_shadow_config(uVar4,0);
-  timer_channel_output_mode_config(uVar4,1,0x60);
-  timer_channel_output_shadow_config(uVar4,1,0);
-  timer_channel_output_mode_config(uVar4,2,0x60);
-  timer_channel_output_shadow_config(uVar4,2,0);
-  timer_channel_output_mode_config(uVar4,3,0x60);
-  timer_channel_output_shadow_config(uVar4,3,0);
-  for (uVar5 = 0; uVar5 < 8; uVar5 = uVar5 + 1) {
-    PowerHw_SetChargePwm(uVar5 & 0xff,0x12c0);
-    PowerHw_SetDischargePwm(uVar5 & 0xff,0);
+  if (DAT_0000600c <= param_2) {
+    param_2 = DAT_0000600c - 1;
   }
-  timer_primary_output_config(uVar1,1);
-  timer_primary_output_config(uVar2,1);
-  timer_primary_output_config(uVar3,1);
-  timer_auto_reload_shadow_enable(uVar1);
-  timer_auto_reload_shadow_enable(0x40000000);
-  timer_auto_reload_shadow_enable(uVar4);
-  timer_auto_reload_shadow_enable(uVar2);
-  timer_auto_reload_shadow_enable(uVar3);
-  timer_enable(uVar1);
-  timer_enable(0x40000000);
-  timer_enable(uVar4);
-  timer_enable(uVar2);
-  timer_enable(uVar3);
+  if (param_1 == 0) {
+    uVar2 = 0;
+  }
+  else {
+    if (param_1 == 1) {
+      uVar2 = 3;
+      goto LAB_00005f88;
+    }
+    if (param_1 == 2) {
+      uVar2 = 1;
+LAB_00005f72:
+      Bt_M23_CCR_Set(uVar2,uVar2,param_2);
+      return unaff_r7;
+    }
+    if (param_1 != 3) {
+      if (param_1 == 4) {
+        uVar2 = 0;
+        goto LAB_00005f72;
+      }
+      if (param_1 == 5) {
+        uVar2 = 0;
+LAB_00005f88:
+        Adc_SetSqrChannel(uVar2);
+        return unaff_r7;
+      }
+      if (param_1 == 6) {
+        uVar2 = 2;
+        goto LAB_00005f88;
+      }
+      if (param_1 != 7) {
+        return unaff_r7;
+      }
+      uVar2 = 0;
+      uVar1 = 2;
+      goto LAB_00005f98;
+    }
+    uVar2 = 1;
+  }
+  uVar1 = 0;
+LAB_00005f98:
+  Adt_SetCompareValue(uVar1,uVar2,param_2);
+  return unaff_r7;
+}
+
+// ===== 00005f9e PowerHw_SetDischargePwm
+
+undefined4 PowerHw_SetDischargePwm(int param_1,uint param_2)
+
+{
+  undefined4 uVar1;
+  undefined4 uVar2;
+  undefined4 unaff_r7;
+  
+  if (DAT_0000600c <= param_2) {
+    param_2 = DAT_0000600c - 1;
+  }
+  if (param_1 == 0) {
+    uVar2 = 0;
+    uVar1 = 1;
+LAB_00005fd4:
+    Bt_M23_CCR_Set(uVar1,uVar2,param_2);
+    return unaff_r7;
+  }
+  if (param_1 == 1) {
+    uVar2 = 1;
+    uVar1 = 2;
+    goto LAB_00005fd4;
+  }
+  if (param_1 == 2) {
+    uVar2 = 0;
+    uVar1 = 2;
+    goto LAB_00005fd4;
+  }
+  if (param_1 == 3) {
+    uVar2 = 1;
+    uVar1 = 0;
+    goto LAB_00005fd4;
+  }
+  if (param_1 == 4) {
+    Adc_SetSqrChannel(1);
+    return unaff_r7;
+  }
+  if (param_1 == 5) {
+    uVar1 = 0;
+  }
+  else {
+    if (param_1 != 6) {
+      if (param_1 != 7) {
+        return unaff_r7;
+      }
+      uVar1 = 1;
+      uVar2 = 2;
+      goto LAB_00006006;
+    }
+    uVar1 = 1;
+  }
+  uVar2 = 1;
+LAB_00006006:
+  Adt_SetCompareValue(uVar2,uVar1,param_2);
+  return unaff_r7;
+}
+
+// ===== 00006010 PowerHw_PwmInit
+
+void PowerHw_PwmInit(void)
+
+{
+  undefined2 uVar1;
+  uint uVar2;
+  undefined4 local_78;
+  undefined1 local_74 [8];
+  undefined1 local_6c [8];
+  undefined1 local_64 [8];
+  undefined1 local_5c;
+  undefined1 local_5b;
+  undefined1 local_5a;
+  undefined1 local_59;
+  undefined2 local_58;
+  undefined1 local_56;
+  undefined1 uStack_50;
+  undefined1 local_4f;
+  undefined1 local_4e;
+  undefined1 local_4d;
+  undefined1 local_4c;
+  undefined1 local_4a;
+  undefined1 local_49;
+  undefined1 local_48;
+  undefined1 local_47;
+  undefined1 uStack_44;
+  undefined1 local_43;
+  undefined1 local_42;
+  undefined1 local_41;
+  undefined1 local_40;
+  undefined1 local_3e;
+  undefined1 local_3d;
+  undefined1 local_3c;
+  undefined1 local_3b;
+  undefined1 local_38;
+  undefined1 local_37;
+  undefined2 local_36;
+  undefined1 local_34;
+  undefined1 local_33;
+  undefined2 local_32;
+  undefined4 local_30;
+  undefined1 local_2c;
+  undefined1 local_2b;
+  undefined2 local_2a;
+  undefined1 local_28;
+  undefined1 local_27;
+  undefined2 local_26;
+  
+  Wdt_frag_00008824(&local_38,0xc);
+  Wdt_frag_00008824(local_64,5);
+  Wdt_frag_00008824(&uStack_44,10);
+  Sysctrl_SetPeripheralGate(0x1c,1);
+  Sysctrl_SetPeripheralGate(0xb,1);
+  Sysctrl_SetPeripheralGate(8,1);
+  Sysctrl_SetPeripheralGate(10,1);
+  uVar2 = 0;
+  local_64[0] = 0;
+  Gpio_Init(0x40,3,local_64);
+  HostUart_frag_00008df8(0x40,3,4);
+  Gpio_Init(0x40,4,local_64);
+  HostUart_frag_00008df8(0x40,4,6);
+  Gpio_Init(0x40,10,local_64);
+  HostUart_frag_00008df8(0x40,10,5);
+  Gpio_Init(0x40,0xe,local_64);
+  HostUart_frag_00008df8(0x40,0xe,3);
+  local_38 = 2;
+  local_36 = 0;
+  local_37 = 0;
+  local_34 = 0;
+  local_33 = 1;
+  local_32 = 0;
+  local_30 = 0;
+  Adc_Init_Ddl();
+  uVar1 = __aeabi_uidivmod(*DAT_000063e4,DAT_000063e8);
+  Adc_ConfigDma(uVar1,1);
+  Adc_SetSqrChannel(0,2000);
+  Adc_SetSqrChannel(1,2000);
+  Adc_SetSqrChannel(2,2000);
+  Adc_SetSqrChannel(3,2000);
+  local_43 = 6;
+  local_42 = 0;
+  local_41 = 1;
+  local_40 = 0;
+  local_3e = 6;
+  local_3d = 0;
+  local_3c = 1;
+  local_3b = 0;
+  Adc_ConfigSequence(0,&uStack_44);
+  Adc_ConfigSequence(1,&uStack_44);
+  PowerHw_PwmInit_frag_000083bc(0);
+  PowerHw_PwmInit_frag_00008098(0);
+  Adc_Disable();
+  Adc_SetRef(1,0);
+  PowerHw_PwmInit_frag_00008078();
+  Wdt_frag_00008824(&uStack_50,10);
+  Wdt_frag_00008824(&local_2c,0x14);
+  Wdt_frag_00008824(local_6c,5);
+  local_6c[0] = 0;
+  Gpio_Init(0,0,local_6c);
+  HostUart_frag_00008df8(0,0,7);
+  Gpio_Init(0x40,0xf,local_6c);
+  HostUart_frag_00008df8(0x40,0xf,3);
+  Gpio_Init(0x40,0xd,local_6c);
+  HostUart_frag_00008df8(0x40,0xd,5);
+  Gpio_Init(0x40,6,local_6c);
+  HostUart_frag_00008df8(0x40,6,3);
+  Gpio_Init(0x40,7,local_6c);
+  HostUart_frag_00008df8(0x40,7,3);
+  Gpio_Init(0x40,8,local_6c);
+  HostUart_frag_00008df8(0x40,8,4);
+  local_2c = 2;
+  local_2a = 0;
+  local_2b = 0;
+  local_28 = 0;
+  local_27 = 1;
+  local_26 = 0;
+  Bt_Mode0_Init(0,&local_2c);
+  Bt_Mode0_Init(1,&local_2c);
+  Bt_Mode0_Init(2,&local_2c);
+  local_78 = 1;
+  uVar1 = __aeabi_uidivmod(*DAT_000063e4,DAT_000063e8);
+  Bt_fn_L1120(0,uVar1,1);
+  local_78 = 1;
+  uVar1 = __aeabi_uidivmod(*DAT_000063e4,DAT_000063e8);
+  Bt_fn_L1120(1,uVar1,1);
+  local_78 = 1;
+  uVar1 = __aeabi_uidivmod(*DAT_000063e4,DAT_000063e8);
+  Bt_fn_L1120(2,uVar1,1);
+  Bt_M23_CCR_Set(0,0,2000);
+  Bt_M23_CCR_Set(0,1,2000);
+  Bt_M23_CCR_Set(1,0,2000);
+  Bt_M23_CCR_Set(1,1,2000);
+  Bt_M23_CCR_Set(2,0,2000);
+  Bt_M23_CCR_Set(2,1,2000);
+  local_4f = 6;
+  local_4e = 0;
+  local_4d = 1;
+  local_4c = 0;
+  local_4a = 6;
+  local_49 = 0;
+  local_48 = 1;
+  local_47 = 0;
+  Bt_fn_7db4(0,&uStack_50);
+  Bt_fn_7db4(1,&uStack_50);
+  Bt_fn_7db4(2,&uStack_50);
+  Bt_fn_7e9c(0,0);
+  Bt_fn_7e9c(1,0);
+  Bt_fn_7e9c(2,0);
+  Bt_fn_7d08(0,0);
+  Bt_fn_7d08(1,0);
+  Bt_fn_7d08(2,0);
+  Bt_fn_L154(0);
+  Bt_fn_L154(1);
+  Bt_fn_L154(2);
+  Bt_fn_L1056(0,1,0);
+  Bt_fn_L1056(1,1,0);
+  Bt_fn_L1056(2,1,0);
+  Bt_fn_7c84(0);
+  Bt_fn_7c84(1);
+  Bt_fn_7c84(2);
+  Wdt_frag_00008824(local_74,5);
+  Wdt_frag_00008824(&local_78,3);
+  Wdt_frag_00008824(&local_5c,0xb);
+  local_74[0] = 0;
+  Gpio_Init(0,4,local_74);
+  HostUart_frag_00008df8(0,4,5);
+  Gpio_Init(0,8,local_74);
+  HostUart_frag_00008df8(0,8,6);
+  Gpio_Init(0,0xb,local_74);
+  HostUart_frag_00008df8(0,0xb,7);
+  Gpio_Init(0x40,0,local_74);
+  HostUart_frag_00008df8(0x40,0,4);
+  Gpio_Init(0x40,1,local_74);
+  HostUart_frag_00008df8(0x40,1,4);
+  Gpio_Init(0x40,0xb,local_74);
+  HostUart_frag_00008df8(0x40,0xb,5);
+  local_78 = CONCAT13((char)((uint)local_78 >> 0x18),0x100);
+  Adt_ConfigPwm(0,&local_78);
+  Adt_ConfigPwm(1,&local_78);
+  Adt_ConfigPwm(2,&local_78);
+  uVar1 = __aeabi_uidivmod(*DAT_000063e4,DAT_000063e8);
+  PowerHw_PwmInit_frag_000087c8(0,uVar1);
+  uVar1 = __aeabi_uidivmod(*DAT_000063e4,DAT_000063e8);
+  PowerHw_PwmInit_frag_000087c8(1,uVar1);
+  uVar1 = __aeabi_uidivmod(*DAT_000063e4,DAT_000064b4);
+  PowerHw_PwmInit_frag_000087c8(2,uVar1);
+  Adt_SetCompareValue(0,0,1000);
+  Adt_SetCompareValue(0,1,1000);
+  Adt_SetCompareValue(1,0,1000);
+  Adt_SetCompareValue(1,1,1000);
+  Adt_SetCompareValue(2,0,1000);
+  Adt_SetCompareValue(2,1,1000);
+  local_5c = 0;
+  local_5b = 1;
+  local_5a = 1;
+  local_59 = 0;
+  local_58 = 0;
+  local_56 = 0;
+  Adt_Init(0,0,&local_5c);
+  Adt_Init(0,1,&local_5c);
+  Adt_Init(1,0,&local_5c);
+  Adt_Init(1,1,&local_5c);
+  Adt_Init(2,0,&local_5c);
+  Adt_Init(2,1,&local_5c);
+  Adt_StartCount(0);
+  Adt_StartCount(1);
+  Adt_StartCount(2);
+  do {
+    PowerHw_SetChargePwm(uVar2 & 0xff,0x12c0);
+    PowerHw_SetDischargePwm(uVar2 & 0xff,0);
+    uVar2 = uVar2 + 1;
+  } while (uVar2 < 8);
   return;
+}
+
+// ===== 000066aa PowerHw_ChannelStateMachine_frag_000066aa
+
+/* compiler fragment; callers: PowerHw_ChannelStateMachine */
+
+bool PowerHw_ChannelStateMachine_frag_000066aa(uint param_1)
+
+{
+  return (1 << (param_1 & 0xff) & (uint)*(byte *)(DAT_000066d4 + 1)) != 0;
+}
+
+// ===== 00006ef8 PowerHw_Task10ms_frag_00006ef8
+
+/* compiler fragment; callers: PowerHw_Task10ms */
+
+void PowerHw_Task10ms_frag_00006ef8(void)
+
+{
+  Out_frag_00008dd6(0xc0,1);
+  return;
+}
+
+// ===== 00008078 PowerHw_PwmInit_frag_00008078
+
+/* compiler fragment; callers: PowerHw_PwmInit */
+
+undefined4 PowerHw_PwmInit_frag_00008078(void)
+
+{
+  *DAT_0000810c = *DAT_0000810c | 1;
+  return 0;
+}
+
+// ===== 00008098 PowerHw_PwmInit_frag_00008098
+
+/* compiler fragment; callers: PowerHw_PwmInit */
+
+undefined4 PowerHw_PwmInit_frag_00008098(uint param_1)
+
+{
+  *DAT_00008110 = *DAT_00008110 & 0xffff0000 | param_1;
+  return 0;
+}
+
+// ===== 000083bc PowerHw_PwmInit_frag_000083bc
+
+/* compiler fragment; callers: PowerHw_PwmInit */
+
+undefined4 PowerHw_PwmInit_frag_000083bc(uint param_1)
+
+{
+  *DAT_000083d0 = param_1 | *DAT_000083d0 & 0xffffff00;
+  return 0;
+}
+
+// ===== 000087c8 PowerHw_PwmInit_frag_000087c8
+
+/* compiler fragment; callers: PowerHw_PwmInit */
+
+undefined4 PowerHw_PwmInit_frag_000087c8(int param_1,undefined4 param_2)
+
+{
+  if (param_1 < 3) {
+    *(undefined4 *)(param_1 * 0x400 + DAT_00008820 + 4) = param_2;
+    return 0;
+  }
+  return 4;
 }
 

@@ -1,1091 +1,1466 @@
-# addr	name	comment  (host image, merged hand-assigned names)
-0800b8e8	Ui_DrawGradientText	text with 15-step colour gradient
-0800b930	Ui_LogoWin_Callback	emWin window callback of the start-up logo
-0800b9fa	Ui_ShowLogoScreen	create 240x320 window and 500 ms timer
-0800ba3a	Ui_DrawElapsedTime	h:mm:ss of a channel
-0800bbc4	Ui_DrawVoltage	animated voltage text of a channel
-0800bc90	Ui_DrawVoltageCurrent	"V / A" text of a channel
-0800c33c	Ui_AnyBoardFlagSet
-0800c35e	Ui_CountSelectedChannels
-0800c37e	Ui_CountActiveChannels
-0800c3a2	Ui_RefreshChannelMasks
-0800c3ee	Ui_ResetChannelFlags
-0800c44e	Ui_FirstSelectedChannel
-0800c470	Ui_FirstCursorChannel
-0800c492	Ui_FirstActiveChannel
-0800c4b4	Ui_LastActiveChannel
-0800c4e6	Ui_ActiveMaskFrom
-0800c4f6	Ui_SelectedMaskFrom
-0800c506	Ui_ChannelToRow
-0800c522	Ui_RowToChannel
-0800c53e	Ui_UpdateScroll
-0800c680	Ui_SyncChannelLayout	channel count = boards * 8
-0800ca06	Ui_PrevActiveChannel
-0800caee	Ui_NextActiveChannel
-0800cbe2	Ui_DrawPercentText
-0800cc2a	Ui_DrawBatteryGauge	gauge bars at 20/45/70/95 %
-0800ccca	Ui_DrawEmptyRow
-0800cd2a	Ui_DrawRowLabel
-0800cd88	Ui_DrawChannelRow
-0800ce3a	Ui_DrawRowNoBattery
-0800ce8a	Charger_NoneRunning	1 when no channel is charging/discharging
-0800cee0	Ui_CountFinishedChannels
-0800cf34	Ui_SelectChannel
-0800d0b8	Ui_SelectChannel2
-0800d232	Ui_DrawChannelList
-0800d540	Ui_DrawChannelListCompact
-0800d7c8	Ui_DrawCursor
-0800d8de	Ui_DrawCursorCompact
-0800d988	Ui_DrawHeader
-0800da24	Ui_DrawStatusBar
-0800dd44	Ui_ClearValueBox
-0800dd88	Ui_DrawChannelDetail	capacity, energy, power texts
-0800e218	Ui_DrawSummaryBars
-0800e5b2	Ui_RedrawSummary
-0800e5ca	Ui_DrawTitle
-0800e5fe	Ui_ClearTitle
-0800e666	Ui_ClearFooter
-0800e694	Ui_HasActiveAbove
-0800e6c4	Ui_HasActiveBelow
-0800e700	Ui_DrawScrollArrows
-0800e77c	Ui_DrawMainScreen
-0800e824	Ui_DrawMainScreenCompact
-0800e894	Ui_ClearGradient
-0800e8a0	Ui_BuildGradient	15-step palette between two colours
-0800e926	Text_GetHeight	lines * font height
-0800e956	Text_StrLen
-0800e96c	Text_DrawInRect
-0800eaa0	Text_DrawAligned
-0800ed8c	Text_DrawGradientAligned
-0800ef56	GUI_DrawWithColor	sets color, draws, restores
-0800ef78	Text_DrawWrapped
-0800f0d2	WM_RestartTimer	set period and restart an emWin timer
-0800f0d8	WM_RestartTimer2
-0800f108	Ui_DeleteAllWindows
-0800f134	Ui_RestorePrevScreen
-0800f13e	Ui_GoBack
-0800f152	Gui_ShowScreen	request screen change (id, arg)
-0800f168	Gui_Draw	perform pending screen change, create screen windows
-0800f276	Gui_KeyScan	key events -> beeps and window messages
-0800f318	Gui_UpdateProgress	slave update progress value
-0800f390	Ui_ProgressActive
-0800f3ae	GUI_Task	FreeRTOS task "GUI Task"
-0800f460	absdiff
-0800f46c	GuiRemote_Active
-0800f486	Vin_InRange
-0800f498	GuiRemote_GpioInit
-0800f49e	nop_0800f49e
-0800f4a0	GuiRemote_Query1
-0800f4d6	Gui_Query	state snapshot for PC cmd 0xFE
-0800f50c	Gui_RemoteInit
-0800f514	Gui_RemoteLatch
-0800f52c	Gui_Step	GUI mode state machine
-0800f6f0	WM_DeleteWindow	emWin
-0800f6f6	WM_DeleteWindow_body
-0800fa1e	Job_IsSingleMode
-0800fa32	Job_UpdateChannelState	beeps when a channel finishes (melody 4) or fails (melody 6)
-0800fb32	Job_ModeFromSelection
-0800fbd4	Job_ModeGroup
-0800fbf6	Job_CurrentGroup
-0800fc00	Job_AnyChannelPresent
-0800fc2c	Job_FirstBusyChannel
-0800fd70	Backlight_IdleTimeout	dim and switch off after inactivity
-0800fe9a	Job_StartAll
-0800feaa	Gui_GoHome	back to the main screen (screen 3)
-0800fefc	Key_OnEvent	reset idle timer, beep
-0801021e	Job_DispatchStarts
-080102c2	Job_UpdateRunFlags
-08010300	Job_ResetAllChannels	24 channel slots
-08010370	Boot_ShowBootMessage	Prints "This is N8 Boot!" / "This is N16/N24 Boot!"
-08010af4	Ui_ShowBootScreen
-08010b30	Ui_SampleBoardFlags
-08010b42	Ui_OnKeyWake
-08010ba4	Ui_MainWin_Callback
-08010e64	Ui_ShowMainWindow
-08010f7c	WM_GetClientRect	emWin
-08010fc4	Lcd_Init	SPI1 LCD controller init
-080110ba	Lcd_Delay
-080110cc	Lcd_WriteCommand
-080110e6	Lcd_WriteDataBuf
-08011148	Lcd_WriteData
-08011162	Lcd_SetWindow	column/row address set
-080111a8	Lcd_DisplayOn	command 0x29
-080111b0	Lcd_InitController	sleep-out 0x11, porch 0xB2, ... (ST7789-style command set)
-0801135c	Lcd_BeginWrite
-0801137a	Lcd_EndWrite
-080113ac	Lcd_WritePixel	RGB565
-080113c4	Lcd_FillRect
-080113e4	WM_DefaultProc	emWin
-0801142a	WM_CreateWindow	emWin (x, y, w, h, flags, callback, extra)
-08011444	WM_CreateTimer	emWin (window, id, period, mode)
-080114a4	WM_SetFocus	emWin (WM_SET_FOCUS=0x1E, WM_NOTIFY_CHILD_HAS_FOCUS=0x20)
-0801155c	memcpy	__aeabi_memcpy
-0801157c	__aeabi_memcpy4	word-aligned memcpy
-08011618	_printf_putc
-0801162e	_printf_pad
-080116ae	_printf_int
-08011756	_printf_core	vsprintf engine ("(null)" for NULL %s)
-08011884	sprintf	sprintf(buf, fmt, ...)
-08011894	vsprintf
-080118b0	abs
-080118c2	NVIC_SystemReset
-080118e0	SlaveUpdate_ProgressPercent
-080118f8	Read16
-0801190e	Read32
-0801192e	SlaveUpdate_GetSlaveCount
-08011936	Channels_StoreStatus	copy 0xD5 channel record into the channel table
-08011a06	SlaveInfo_Store	copies 0x1D bytes; index 9 written twice (firmware quirk)
-08011a8a	PcCmd_GetChannel	cmd 0xDE -> per-channel status block (0x28 bytes/channel), reply 0xDF
-08011b5e	SlaveLink_FeedByte
-08011b76	nop_08011b76
-08011b78	SlaveUpdate_Wait	wait timeout then go to state
-08011b86	SlaveLink_SendFrame	frame[0]=2 (src), frame[1]=dst; encode + DMA send; set reply timeout
-08011bbe	SlaveUpdate_Evaluate	compare slave versions, choose poll or update
-08011cee	SlaveLink_HandleReply
-08011ed2	SlaveLink_Timeout
-08011efa	SlaveUpdate_Process	Host->slave firmware update state machine (cmds 0xD0,0xD2,0xF0,0xF2,0xF4,0xF6,0xFC)
-08012194	Checksum32	sum of 32-bit words (used for slave image verify)
-080121ac	Buzzer_Off	TIM_SetCompare1(buzzer timer, 0)
-080121b6	Buzzer_TimInit	TIM1 PWM for buzzer
-08012236	Buzzer_Off_thunk
-080122dc	Buzzer_PlayMelody	select melody 0..13
-08012460	GUI_SetFont	emWin (returns previous font)
-08012480	GUI_SetColor	emWin
-08012496	GUI_SetBkColor	emWin
-080124ac	GUI_DispStringInRect	emWin
-08012534	Boot_InfoTable	bootloader info table via vector slot 7
-08012560	Board_IsSingle
-08012568	Board_ReadBootFlag
-0801257e	Bkp_Init	PWR/BKP clocks, backup access, tamper pin off
-0801259e	Boot_SetMagic	write boot request magic to backup registers
-080125c8	Boot_CheckMagic	at least 3 of 6 backup registers hold the value
-08012602	Boot_CheckRequest	magic 0x9ABC from the bootloader, then cleared
-08012652	PcCmd_TestLink	cmd 0x00 -> "NXHOST" id reply
-0801267a	PcCmd_QueryDevice	cmd 0xE0 -> device info ("NXHOST", versions, serial), reply 0xE1
-08012730	PcCmd_SetFactory	cmd 0xEE -> store factory word, reply 0xEF
-08012764	PcCmd_SetSerial	cmd 0xAC -> store 6 bytes + 0xAA55 to settings flash, reply 0xAD
-080127b0	PcCmd_Rename	cmd 0xC0 -> rename device (8 chars), reply 0xC1
-080127e2	PcCmd_SetOption	cmd 0xC2 'Z' -> option/beeper settings, reply 0xC3
-08012834	PcCmd_GetUID	cmd 0xC8 -> 96-bit unique ID, reply 0xC9
-08012882	PcCmd_AppUpdate	cmd 0xF0 0xAC -> reply 0xF1 then reboot into bootloader (BKP magic 0x1234)
-080128b6	PcCmd_RebootToApp	cmd 0xFC 0xCA -> reply 0xFD then reboot (BKP magic 0x5678)
-080128e2	Device_GetInfo
-0801291e	Device_GetSerial
-08012942	Device_UidHash	sum of UID halves mod 10000
-080129b4	GUI_ClearRect	emWin
-08012a10	Lang_GetString	language string table lookup (8 languages, 58 strings)
-08012a5e	Charger_SetHold
-08012a74	Charger_ModeToSlaveMode
-08012aa4	Charger_GetStatus	snapshot of charger status for UI
-08012aec	Charger_SetInputPowerLimit	2500 .. 18000 mW by board count
-08012b6c	Settings_NeedsConfirm
-08012b8c	Lang_String5
-08012b92	Settings_GetPtr
-08012b9c	Menu_FmtBacklight
-08012bc4	Menu_FmtBuzzer
-08012c1e	Menu_FmtLanguage	8 languages
-08012c4a	Menu_FmtMode
-08012cb0	Menu_FmtBatteryType
-08012d3e	Menu_FmtOnOff
-08012d68	Menu_FmtValueUnit
-08012d7c	Menu_FmtCurrent
-08012da2	Settings_IsCharge
-08012db4	Menu_GetItem
-08012f38	Menu_FormatValue
-08012fac	Menu_SetValue
-080130e0	Menu_OnSelect
-0801331e	Menu_IdleTimeout	60 s without keys -> home screen
-08013344	Menu_GetTable
-08013348	Settings_CommitIfChanged
-08013384	Settings_LoadToEdit
-0801339e	Menu_BuildItems
-080135b0	memset	__aeabi_memset
-080135ea	GUI_GetFontSizeY	emWin
-080135fe	GUI_GetStringDistX	emWin
-08013612	GUI_GetBkColor	emWin
-0801362a	GUI_SetClipRect	emWin
-08013688	GUI_GotoXY	emWin
-080136a8	GUI_GetActiveWindow	emWin
-080136b4	GUI_GetDispPosX	emWin
-080136d0	GUI_GetDispPosY	emWin
-080136ec	GUI_GetYDistOfFont	emWin
-08013708	WM_GetWindowOrgY	emWin
-08013728	WM_GetWindowOrgX	emWin
-08013748	GUI_DrawBitmapEx	emWin
-08013784	GUI_MEMDEV_Select	emWin
-080137d8	GUI_FillRect	emWin
-08013830	GUI_DispString	emWin
-08013836	GUI_DispString_body
-0801393c	GUI_MEMDEV_CopyToLCDAt	emWin
-08013942	GUI_MEMDEV_CopyToLCDAt_body
-08013a2c	GUI_MEMDEV_Delete	emWin
-08013a32	GUI_MEMDEV_Delete_body
-08013a7c	GUI_DispStringInRectWrap	emWin
-08013a82	GUI_DispStringInRectWrap_body
-08013bba	GUI_GetColor	emWin
-08013bd2	GUI_FillRectEx	emWin
-08013c14	GUI_DrawBitmap	emWin
-08013d08	GUI_Lock	emWin GUI_LOCK()
-08013db8	GUI_ALLOC_LockH	emWin handle lock
-08013de4	GUI_TIMER_SetPeriod	emWin
-08013dea	GUI_TIMER_SetPeriod_body
-08013e1c	GUI_TIMER_Restart	emWin
-08013e22	GUI_TIMER_Restart_body
-08013ea8	GUI_ALLOC_UnlockH	emWin handle unlock
-08013ed8	GUI_Unlock	emWin GUI_UNLOCK()
-08013eec	WM_GetDesktopWindow	emWin
-08013f04	WM_GetFirstChild	emWin
-08013f2c	Ui_FmtBatteryType
-08014004	Ui_FmtChannelState
-0801410c	Ui_FmtCapacity	mAh / Ah with sign
-0801426c	SplitHMS	ms -> h, m, s
-080142aa	Ui_FmtTimeHMS
-080142e0	Ui_FmtMinutes
-08014300	Ui_FmtMinutesPercent
-08014364	Ui_FmtVoltCurrent
-08014420	Ui_DrawDetailGrid
-0801497a	Detail_DrawState
-080149d2	Detail_DrawEnergyPower
-08014a1c	Detail_DrawEnergy
-08014a54	Detail_DrawChargeEnergy
-08014aa8	Detail_DrawDischargeEnergy
-08014b04	Detail_DrawTime
-08014b6c	Detail_DrawEnergyPair
-08014bbc	Detail_DrawCapacityPair
-08014c04	Detail_DrawVoltageRise	"NoRise" when no rise detected
-08014c98	Detail_DrawStateText
-08014d04	Detail_DrawVoltCurrent
-08014d7c	Detail_DrawCycleCount
-08014dc8	Ui_FmtChemistry
-08014e64	Detail_DrawChemistry
-08014ea0	Detail_DrawMode
-08014f08	Detail_DrawCapacity
-08014f54	Detail_DrawElapsed
-08014fb8	Detail_DrawTimeAndFlag
-08015064	Detail_DrawValuePair
-08015110	Detail_Paint	channel detail screen
-08015758	Detail_PaintCycle	cycle/analyze detail screen
-08015e36	Ui_ShowDetailScreen
-08015ec8	nop_08015ec8
-08015ed2	Detail_Callback
-08016034	nop_08016034
-080160c8	Ui_ShowMessageScreen
-08016178	Msg_OnClose
-08016196	Error_Screen	error code display
-08016322	Ui_ShowErrorScreen	error melody 6
-08016404	Menu_SetDisabled	item bit in mask +0x20
-08016420	Menu_IsDisabled
-08016444	Menu_ClrDisabled
-08016462	Menu_SetHidden	item bit in mask +0x24
-0801647e	Menu_IsHidden
-080164a2	Menu_ClrHidden
-080164c0	Menu_SetChecked	id bit in mask +0x14
-080164de	Menu_IsChecked
-08016504	Menu_ClrChecked
-0801654c	Menu_SetChanged	id bit in mask +0x18
-0801656a	Menu_ClrChanged
-0801658a	Menu_IsChanged
-080165b0	Menu_SetRedraw	id bit in mask +0x1C
-080165ce	Menu_ClrRedraw
-080165ee	Menu_IsRedraw
-08016614	Menu_GetItemColors
-080166a2	Menu_DrawItem
-080168ee	Menu_OnKey
-08016c28	Menu_DrawTitle
-08016c8c	Menu_Callback
-08017008	Ui_OpenMenu
-08017020	Menu_AddItem
-08017036	Menu_FindItem	returns index or 100
-0801705a	Ui_ShowSettingsMenu
-08017144	List_SetSelected
-0801715e	List_IsSelected
-08017184	List_ClrSelected
-080171a0	List_SetMarked
-080171ba	List_IsMarked
-080171e0	List_ClrMarked
-080171fc	List_DrawItem
-0801737a	List_OnKey
-080175a4	List_Callback
-08017730	Ui_ShowListScreen
-08017798	Value_DrawItem
-08017878	Value_OnKey
-08017b1e	Value_Callback
-08017cc2	Ui_ShowValueEditor
-08017d2c	About_Close
-08017d4a	About_Callback	device info and serial
-08017fea	Ui_ShowAboutScreen
-08018090	Crc16_Unlock	CRC-16 (init 0xFFFF, poly 0x1121) used for unlock codes
-080180d2	Unlock_DrawCode
-08018172	Unlock_CheckKey	serial-derived unlock key
-080182dc	Unlock_OnKey
-080183bc	Menu_FactorySettings	Factory/Calibration/Debug/Input Sn menu
-080185ee	Ui_ShowUnlockScreen
-080186e4	Ui_ShowFactoryScreen
-08018854	Ui_ShowSlaveUpdatingScreen
-08018890	SlaveUpdating_Screen	"Slave is Updating" UI
-08018a6c	SelfCheck_Close
-08018a7e	Ui_ShowSelfCheckScreen
-08018ac4	SelfCheck_Screen	"Self-Checking" UI
-08018e04	Key_GetEvent
-08018f26	Key_SetRepeatRate
-08018f3e	Key_Scan	debounce and long-press state machine
-08018f9c	xTaskCreateStatic	FreeRTOS
-08018fd2	prvInitialiseNewTask	FreeRTOS tasks.c
-08019050	prvAddNewTaskToReadyList	FreeRTOS tasks.c
-080190fc	tasks_frag_priorities	compiler-outlined fragment of tasks.c
-080190fe	traceTASK_nop
-08019106	vTaskDelay	FreeRTOS tasks.c
-08019124	vPortYield	portYIELD(): set PENDSVSET in ICSR
-08019138	vTaskStartScheduler	FreeRTOS
-0801918c	ulPortRaiseBASEPRI	BASEPRI = configMAX_SYSCALL_INTERRUPT_PRIORITY (0xB0)
-08019192	portMEMORY_BARRIER	DSB + ISB
-0801919c	vTaskSuspendAll	FreeRTOS tasks.c
-080191a8	xTaskResumeAll	FreeRTOS tasks.c
-08019234	xTaskGetTickCount	FreeRTOS tasks.c
-0801923c	xTaskIncrementTick	FreeRTOS tasks.c
-080192ea	prvAddTaskToReadyList_frag
-080192f8	vTaskSwitchContext	FreeRTOS tasks.c (port-optimised task selection, CLZ)
-0801933a	vTaskPlaceOnEventList	FreeRTOS tasks.c
-08019356	xTaskRemoveFromEventList	FreeRTOS tasks.c
-0801938e	tasks_frag_priorities2
-08019398	prvAddTaskToReadyList_frag2
-080193b4	uxListRemove_frag
-080193ba	vTaskInternalSetTimeOutState	FreeRTOS tasks.c
-080193c8	xTaskCheckForTimeOut	FreeRTOS tasks.c
-0801940e	vTaskMissedYield	FreeRTOS tasks.c
-08019418	prvIdleTask	FreeRTOS tasks.c
-08019468	portYIELD_WITHIN_API_frag
-0801947e	prvResetNextTaskUnblockTime	FreeRTOS tasks.c
-08019498	prvAddCurrentTaskToDelayedList	FreeRTOS tasks.c
-08019518	Board_GpioInit	keys, LEDs, backlight PWM pins
-08019674	Backlight_SetDuty	TIM3 compare
-0801967c	Backlight_Default
-08019680	Backlight_SetLevel	6 brightness levels
-080196a0	Led_Breathe	breathing LED via TIM4 compare (0..1600)
-0801976c	GUI_Init	emWin init (GUI_X_Config/LCD_X_Config)
-08019828	Gui_SetDefaultTheme
-08019844	GUI_Exec1	emWin: execute pending callbacks/redraws
-080198a8	Key_IsPressed	read key GPIO
-080198d2	Key_GpioInit	key inputs
-08019944	ChainOut_Enable	PB6 high after slave handshake (starts slave address chain)
-08019980	pxPortInitialiseStack	FreeRTOS port.c (ARM_CM3)
-080199b0	xPortStartScheduler	FreeRTOS port.c
-080199d6	vPortEnterCritical	FreeRTOS port.c
-080199ee	vPortExitCritical	FreeRTOS port.c
-08019a00	xPortSysTickHandler	SysTick vector -> FreeRTOS tick
-08019a26	vPortSetupTimerInterrupt	SysTick LOAD/CTRL=7
-08019a48	WM_H2P	emWin window handle to pointer
-08019a64	WM__SendMessage	emWin window message dispatch
-08019aa0	WM_DeleteWindowTimers	emWin
-08019b1a	WM_NotifyParent	emWin, message 0x26
-08019b2e	WM_DeleteChildren	emWin
-08019b40	WM__InvalidateRectEx	emWin
-08019b46	WM__InvalidateRectEx_body
-08019c1c	GUI_ALLOC_Free	emWin
-08019c22	GUI_ALLOC_Free_body
-08019c6c	WM_SelectWindow	emWin
-08019cf8	Filter_Get
-08019d04	Filter_Update
-08019d34	Filter_Reset
-08019d40	Channels_SnapshotForUi	copy channel table under vTaskSuspendAll
-08019da4	WM_TimerRestartLocked
-08019dbe	Rect_ToClient
-08019de2	rcc_frag_nop
-08019dea	RCC_ADCCLKConfig	stm32f10x_rcc.c line 770
-08019e14	rcc_assert	assert_failed(__FILE__ stm32f10x_rcc.c)
-08019e1c	RCC_RTCCLKCmd	stm32f10x_rcc.c line 865
-08019e34	RCC_GetClocksFreq	stm32f10x_rcc.c
-08019e9e	RCC_AHBPeriphClockCmd	stm32f10x_rcc.c line 1073
-08019ed4	RCC_APB2PeriphClockCmd	stm32f10x_rcc.c line 1104
-08019f06	RCC_APB1PeriphClockCmd	stm32f10x_rcc.c line 1135
-08019f3c	rcc_assert2
-08019f42	RCC_APB2PeriphResetCmd	stm32f10x_rcc.c line 1194
-08019f74	RCC_APB1PeriphResetCmd	stm32f10x_rcc.c line 1225
-08019faa	rcc_lit
-08019fae	rcc_frag_nop2
-08019fb8	RCC_GetFlagStatus	stm32f10x_rcc.c line 1338
-0801a0d4	SPI_I2S_DeInit	stm32f10x_spi.c
-0801a13e	SPI_Init	stm32f10x_spi.c
-0801a24a	SPI_StructInit	stm32f10x_spi.c
-0801a262	SPI_Cmd	stm32f10x_spi.c
-0801a2a6	spi_assert
-0801a2ac	spi_lit_SPI1
-0801a348	GPIO_Init	stm32f10x_gpio.c
-0801a482	gpio_assert
-0801a488	GPIO_StructInit	stm32f10x_gpio.c
-0801a498	GPIO_ReadInputDataBit	stm32f10x_gpio.c
-0801a538	gpio_lit_GPIOA
-0801a548	gpio_assert2
-0801a54e	GPIO_SetBits	stm32f10x_gpio.c
-0801a59a	gpio_lit_1
-0801a5a2	gpio_lit_2
-0801a5f6	gpio_lit_3
-0801a604	gpio_assert3
-0801a60a	GPIO_PinRemapConfig	stm32f10x_gpio.c
-0801a8ac	Lcd_SpiWrite	wait TXE, write SPI1 DR
-0801a8bc	WM_GetClientRectEx	emWin
-0801a8c4	WM_GetClientRectEx_body
-0801a8dc	WM_SendToParent	emWin
-0801a8e2	WM_SendToParent_body
-0801a904	WM_InvalidateRect	emWin
-0801a90a	WM_InvalidateRect_body
-0801a9e4	WM_CreateWindowAsChild	emWin
-0801ab3c	GUI_ALLOC_AllocZero	emWin
-0801ab74	GUI_TIMER_Create	emWin
-0801ac10	WM_GetParent	emWin
-0801ac2a	WM_IsWindowValid	emWin
-0801ac50	Usb_Init	USB FS device init (HID)
-0801ac66	PcLink_SendReply	USB EP1 IN 64-byte report
-0801ac8e	PcCmd_GuiQuery	cmd 0xFE -> GUI state query, reply 0xFF
-0801aca4	PcLink_HandleFrame	dispatch PC (ISD Go) commands received over USB HID
-0801ad94	PcLink_Poll	drain USB HID RX buffer into Link_ParseByte
-0801ad9e	PcLink_Poll_body
-0801ae26	Link_PutByte	byte-stuffing: 0xAA is sent twice
-0801ae38	Link_EncodeFrame	0xAA, (src<<4)|dst, len, payload, sum8
-0801aea4	Link_ParseByte	receive state machine (sync/addr/len/data/chk)
-0801af78	PcUart_Init	USART1 + DMA init
-0801b004	SlaveUart_Init	USART3 + DMA init
-0801b090	PcUart_GpioInit	USART1 pins
-0801b134	SlaveUart_GpioInit	USART3 pins
-0801b1d8	SlaveLink_DmaSend	start USART3 TX DMA
-0801b1fc	SlaveLink_RxReady	parse USART3 RX ring, returns 1 on a frame
-0801b24c	PcUart_DmaSend	start USART1 TX DMA
-0801b272	PcUart_PollRx	drain USART1 RX ring (PC serial link)
-0801b27c	PcUart_PollRx_body
-0801b2f4	Settings_StaticInit
-0801b30a	Settings_ctor
-0801b344	Settings_Defaults
-0801b37c	Settings_ResetPartial
-0801b3a2	Settings_ValidateChannelMask
-0801b440	Buzzer_SetVolume
-0801b468	Settings_Apply	backlight, buzzer, editor copy
-0801b48a	Settings_Save
-0801b490	Device_Rename	store 8-character name, save settings
-0801b4b6	Option_Set	channel enable mask (bit 7 mirrored)
-0801b4ec	Settings_CountEnabledChannels
-0801b524	TIM_DeInit	stm32f10x_tim.c
-0801b6de	TIM_TimeBaseInit	stm32f10x_tim.c
-0801b80a	TIM_OC1Init	stm32f10x_tim.c (writes CCR1)
-0801b98c	tim_assert
-0801b992	TIM_OC2Init	stm32f10x_tim.c (writes CCR2)
-0801bac6	tim_frag_1
-0801bace	tim_frag_2
-0801badc	tim_frag_3
-0801bae8	tim_assert2
-0801baee	tim_frag_nop
-0801bb00	tim_frag_4
-0801bb50	TIM_Cmd	stm32f10x_tim.c line 809
-0801bbfc	TIM_CtrlPWMOutputs	stm32f10x_tim.c line 834 (BDTR)
-0801bcea	tim_frag_mask
-0801bd14	tim_lit_1
-0801bd1c	tim_lit_2
-0801bd24	tim_assert3
-0801bd2a	tim_lit_3
-0801bd38	tim_assert4
-0801bd3e	tim_lit_4
-0801bd4a	tim_lit_5
-0801bd58	tim_lit_6
-0801bd60	tim_lit_7
-0801bd68	tim_lit_8
-0801bd78	tim_lit_9
-0801bd80	TIM_SelectOutputTrigger	stm32f10x_tim.c line 2205 (CR2 MMS)
-0801be0e	TIM_SetAutoreload	stm32f10x_tim.c (ARR)
-0801be90	TIM_SetCompare1	stm32f10x_tim.c (CCR1)
-0801bf04	TIM_SetCompare2	stm32f10x_tim.c (CCR2)
-0801bf4e	tim_assert5
-0801bf5c	tim_lit_10
-0801c030	LCD_SetColor	via display driver vtable
-0801c03c	LCD_SetBkColor	via display driver vtable
-0801c048	LCD_SetClipRectEx
-0801c068	GUI__IntersectRects
-0801c0c0	GUI__DispStringInRect
-0801c218	PWR_BackupAccessCmd	stm32f10x_pwr.c line 127
-0801c22e	pwr_assert
-0801c2c0	BKP_TamperPinCmd	stm32f10x_bkp.c line 150
-0801c2d6	bkp_assert
-0801c2de	BKP_WriteBackupRegister	stm32f10x_bkp.c
-0801c3a6	BKP_ReadBackupRegister	stm32f10x_bkp.c
-0801c50e	SettingsFlash_ReadWord
-0801c520	SettingsFlash_ProgramWord
-0801c558	SettingsFlash_ProgramVerify
-0801c5aa	Settings_ErasePage
-0801c5c4	Settings_WriteVerify	program 0x0C bytes and read back
-0801c5de	Settings_LoadRaw
-0801c5e8	Settings_Load
-0801c60e	Settings_Crc	byte sum over 10 bytes
-0801c638	WM__InitIVRSearch	emWin clip-rectangle iteration start
-0801c740	GUI__DrawLine	emWin
-0801c9b8	WM__GetNextIVR	emWin clip-rectangle iteration next
-0801ccfc	GUI__GetFontSizeY
-0801cd10	GUI__GetNumChars
-0801cd30	GUI__GetLineDistX
-0801cda4	LCD_GetBkColor
-0801cdb4	LCD_Index2Color	via display driver vtable
-0801cdd0	GUI_MEMDEV_CreateEx	emWin
-0801ced8	GUI_SelectLCD	emWin
-0801cef8	GUI_MEMDEV__Begin
-0801cf18	GUI_DEVICE_Link	emWin
-0801cfc0	LCD_UpdateColorIndices
-0801cfe4	GUI_DEVICE_Select
-0801d000	LCD_FillRect	clipped
-0801d06c	GUI__GetBaseline
-0801d0a8	GUI__GetLineNumChars
-0801d0ec	GUI__DispLine
-0801d288	GUI__AdvanceChars
-0801d2b4	GUI_GetLayerDevice
-0801d2cc	GUI_SelectLayer	emWin
-0801d304	GUI__SetMemdevDirty
-0801d314	GUI_MEMDEV_WriteAt	emWin
-0801d31a	GUI_MEMDEV_WriteAt_body
-0801db30	GUI_MEMDEV_Release	reference count, frees at zero
-0801db5e	GUI_DEVICE_LinkFree_thunk
-0801db64	GUI__DispStringAlign
-0801dbe8	GUI__DispCharsAlign
-0801dc10	LCD_GetColor
-0801dc20	LCD_DrawBitmap
-0801deb8	GUI_X_Unlock	emWin OS hook (empty)
-0801deba	GUI_X_Lock	emWin OS hook (empty)
-0801debe	GUI_X_GetTaskId	emWin OS hook (returns 0)
-0801dec2	GUI_X_InitOS	emWin OS hook (empty)
-0801dec4	GUI_DEVICE__ExecAll
-0801df24	GUI_DEVICE_Delete	emWin
-0801dfb8	GUI_TIMER__Insert	sorted timer list
-0801e060	GUI_DrawHLine	emWin
-0801e0b4	GUI_DrawVLine	emWin
-0801e10c	GUI_DrawRect	emWin
-0801e120	GUI_DispStringAtTrans	text mode transparent, display, restore
-0801e154	GUI_DispStringAt	emWin
-0801e1a8	MenuFactory_GetTitle	"Factory Setting"
-0801e1ae	MenuFactory_GetItems
-0801e1b2	MenuFactory_OnBack
-0801e1e4	MenuFactory_OnKey
-0801e206	MenuFactory_GetCount
-0801e20a	MenuFactory_Build
-0801e2a0	memcmp
-0801e302	WM_Invalidate
-0801e308	strlen	word-at-a-time
-0801e340	rand	ARM C library additive generator
-0801e420	vListInitialise	FreeRTOS list.c
-0801e43a	vListInitialiseItem	FreeRTOS list.c
-0801e440	vListInsertEnd	FreeRTOS list.c
-0801e458	vListInsert	FreeRTOS list.c
-0801e48a	uxListRemove	FreeRTOS list.c
-0801e4b0	StartTask	Initial FreeRTOS task: board init, creates application tasks
-0801e4f2	vApplicationGetIdleTaskMemory	static idle task TCB/stack
-0801e502	main	SystemInit, NVIC_PriorityGroupConfig(NVIC_PriorityGroup_3), create StartTask, start scheduler
-0801e548	assert_failed	StdPeriph USE_FULL_ASSERT hook (infinite loop)
-0801e558	Buzzer_Tick	10 ms beeper sequencer and key scan
-0801e57c	GUI_X_IncTick
-0801e59c	GUI_X_ExecIdleHook
-0801e5ac	GUI_X_Config	emWin memory pool (0x2000 bytes)
-0801e5d0	GUI_ALLOC_Init	emWin
-0801e650	Lcd_InitController_thunk
-0801e654	LCD_X_Config	emWin display driver, 240x320
-0801e688	LCD_X_DisplayDriver	init command calls Lcd_InitController
-0801e69c	GUI__InitLayers
-0801e748	LCD_SetOrg
-0801e788	WM_Init	emWin
-0801e792	WM_Init_body
-0801e860	GUI_ALLOC__InitBlocks
-0801e8e0	WM_Exec1	emWin: one redraw/timer step
-0801ec68	xPortPendSVHandler	PendSV vector -> context switch
-0801ecae	vPortSVCHandler	SVC vector -> start first task
-0801ecce	prvPortStartFirstTask	FreeRTOS port.c
-0801ecf0	GUI_TIMER__GetFirst
-0801ed18	GUI_TIMER__HasFlag
-0801ed48	GUI_TIMER__GetNext
-0801ed80	GUI_TIMER_Delete	emWin
-0801ed86	GUI_TIMER_Delete_body
-0801ee3c	WM__InvalidateRect
-0801eef0	WM_InvalidateArea	emWin
-0801eef6	WM_InvalidateArea_body
-0801ef60	GUI_ALLOC__FreeBlock
-0801f01c	WM__SendMessageToCallback
-0801f04c	WM_HideWindow	emWin
-0801f052	WM_HideWindow_body
-0801f0a4	GUI_MoveRect
-0801f0c4	GUI__IntersectRect
-0801f108	WM__ClipAtParentBorders
-0801f178	WM__InsertWindowIntoList
-0801f17e	WM__InsertWindowIntoList_body
-0801f22e	WM_ValidateWindow
-0801f2ba	GUI_ALLOC_AllocNoInit	emWin
-0801f2c0	GUI_ALLOC_AllocNoInit_body
-0801f2d8	GUI__memset
-0801f3a8	WM__AddCriticalHandle
-0801f3b8	WM__IsWindow
-0801f3dc	Usb_GpioInit	PA11/PA12, disconnect pin PA15 (JTAG remap)
-0801f448	Set_USBClock	RCC_APB1 USB clock
-0801f452	USB_Interrupts_Config
-0801f47c	USB_Cable_Config	PA15 pull-up control
-0801f490	USB_WakeupExti_Config	EXTI line 18
-0801f4bc	Get_SerialNum	UID -> USB string descriptor
-0801f4f4	IntToUnicode
-0801f544	USB_SIL_Init	ISTR = 0, CNTR = 0xBF00
-0801f560	USB_SIL_Write
-0801f58a	USB_SIL_Read
-0801f5b0	SetISTR
-0801f5b8	SetBTABLE
-0801f5c6	SetEPType
-0801f5e0	SetEPTxStatus
-0801f610	SetEPRxStatus
-0801f640	SetEPTxValid
-0801f660	SetEPRxValid
-0801f680	ClearEP_KIND
-0801f69c	ClearDTOG_RX
-0801f6c0	ClearDTOG_TX
-0801f6e4	SetEPTxAddr
-0801f702	SetEPRxAddr
-0801f71e	GetEPTxAddr
-0801f73a	GetEPRxAddr
-0801f754	SetEPTxCount
-0801f76c	SetEPRxCount
-0801f7a8	GetEPRxCount
-0801f7d8	ByteSwap
-0801f7e4	DMA_DeInit	stm32f10x_dma.c
-0801f8e8	DMA_Init	stm32f10x_dma.c
-0801fa28	DMA_Cmd	stm32f10x_dma.c
-0801faac	dma_assert
-0801fab2	dma_lit_1
-0801fac0	DMA_ITConfig	stm32f10x_dma.c
-0801fb60	dma_lit_2
-0801fb68	dma_lit_3
-0801fb70	dma_lit_4
-0801fb78	dma_lit_5
-0801fb80	dma_lit_6
-0801fb88	dma_assert2
-0801fb90	DMA_ClearFlag	stm32f10x_dma.c line 687
-0801fc78	USART_DeInit	stm32f10x_usart.c
-0801fd16	USART_Init	stm32f10x_usart.c
-0801fe68	USART_Cmd	stm32f10x_usart.c (inferred from file order)
-0801feba	USART_DMACmd	stm32f10x_usart.c (inferred from file order)
-0801ff24	usart_lit_1
-0801ff2c	usart_assert
-0801ff32	usart_assert2
-0801ff38	usart_lit_2
-0801ff44	usart_assert3
-0801ff4a	usart_frag_nop
-08020008	PcUartCmd_GuiQuery
-08020106	PcUart_HandleByte	PC commands over USART1 (same set as USB)
-08020128	FlashStore_InitOnce_thunk
-0802012a	FlashStore_BaseInit
-08020138	FlashStore_InitOnce
-08020150	FlashStore_Write
-0802015a	FlashStore_Read
-08020164	Crc32_Calc	hardware CRC unit
-080201ae	FlashStore_ctor
-080201f8	FlashStore_Match
-0802024e	FlashStore_Save
-080202b4	FlashStore_Load
-08020318	__aeabi_memcpy
-08020384	WM__SetClipFromWindow
-08020454	WM_GetClientRectIfValid
-0802045e	GUI__HandleEOLine
-0802047a	FLASH_Unlock	stm32f10x_flash.c (KEY1 0x45670123)
-0802048e	FLASH_Lock	stm32f10x_flash.c
-0802049c	FLASH_ErasePage	stm32f10x_flash.c
-080204d4	FLASH_EraseStart_frag
-080204dc	FLASH_WaitForLastOperation
-080204e2	FLASH_ProgramWord	stm32f10x_flash.c
-08020528	flash_frag_addr
-08020532	flash_set_PG
-0802053e	flash_assert
-08020546	FLASH_ProgramHalf_frag
-08020548	FLASH_WaitForProgram
-0802054e	FLASH_ClearFlag	stm32f10x_flash.c line 1462
-0802056a	FLASH_GetBank1Status	stm32f10x_flash.c
-08020650	GUI__DrawLineEx
-080209e8	GUI_FillPolygon	emWin
-08020c68	LCD_DrawPixel
-08020c8c	GUI_RectsIntersect
-08020cc4	WM__InvalidateArea
-08020cca	WM__InvalidateArea_body
-08020d78	WM__IsCovered
-08020e02	WM__InvalidateAreaChildren
-08020e08	WM__InvalidateAreaChildren_body
-08020e84	GUI_UC__GetCharCodeInc
-08020eb0	GUI_UC_CalcSize
-08020ed4	GUI_UC_Encode
-08020efc	GUI_DEVICE_Create	emWin
-08020f04	GUI_DEVICE_Create_body
-08020f54	GUI__GetBitsPerPixel
-08020fe4	LCD_GetBitsPerPixelMax
-08021060	GUI_MEMDEV_CreateMono
-080210bc	GUI__SelectLCD
-08021104	LCD__SetColorIndex
-08021120	LCD__SetColorIndexPtr
-08021150	LCD_InitLayers
-08021160	LCD__CallDriver
-0802116c	GUI_DEVICE__GetpDriver
-08021194	GUI_MEMDEV_GetBitsPerPixel	emWin
-080211c8	LCD_GetProp
-080211dc	LCD_GetpPalConvTable
-080211ec	LCD_GetpColorConv
-080211fc	GUI_MEMDEV_GetDataPtr	emWin
-08021222	GUI__CompactPixelIndices
-080213b0	LCD_DrawBitmapLL
-080215ac	GUI_DEVICE_LinkFree
-080215c8	LCD_DrawHLine	clipped
-080216bc	GUI_SetTextMode	emWin
-08021748	__rt_static_data
-0802174c	IWDG_Setup	independent watchdog init
-08021780	Board_Init	all board peripherals
-080217b6	User_Task	FreeRTOS task "User Task"
-080217ce	App_CreateTasks	Creates ADC Task (prio 11), User Task (prio 10), GUI Task (prio 4)
-08021878	Delay_Hook_nop
-0802187a	Dac_SetCh1	DAC_SetChannel1Data + software trigger
-08021890	Dac_SetCh2
-080218a6	Board_DacOff
-080218c8	Dac1_Init
-080218f8	Dac2_Init
-08021926	DelayMs_Chunked
-0802194c	ModelDetect_Process	DAC/ADC based board/model detection state machine
-08021d32	Board_DetectModel	read model from slave; set charge current limit
-08021db4	SystemInit	CMSIS SystemInit (RCC clock setup)
-08021df2	SetSysClock	PLL configuration
-08021f14	NVIC_PriorityGroupConfig	misc.c
-08021f48	NVIC_Init	misc.c
-0802205c	GUI_ALLOC_AssignMemory	emWin
-0802206c	GUI_ALLOC_SetAvBlockSize	emWin
-08022094	GUI_ALLOC__Alloc
-08022144	GUI_DEVICE_CreateAndLink	emWin
-080221b4	LCD_SetSizeEx	emWin
-0802220c	GUI_ALLOC__InitHandleTable
-08022244	GUI__ReinitLayers
-080222cc	GUI__LinkList
-080222dc	GUI_GetKeyEvent	key queue
-0802231c	GUI_SaveContext	emWin
-0802232c	GUI__DrawBitmapScaled
-08022480	WM__PaintWindow	sends WM_PAINT
-080225b8	GUI_RestoreContext	emWin
-080225c8	GUI__MergeRect
-08022624	GUI_ALLOC__InsertFreeBlock
-08022680	WM__GetPrevSibling
-080226a8	WM__InvalidateRectEx_thunk
-080226b0	GUI_ALLOC__AllocHandle
-08022894	EXTI_Init	stm32f10x_exti.c
-0802293e	exti_assert
-08022944	EXTI_StructInit	stm32f10x_exti.c
-08022954	exti_assert2
-0802295c	EXTI_ClearITPendingBit	stm32f10x_exti.c
-08022a04	UserToPMABufferCopy	USB library
-08022a2c	PMAToUserBufferCopy	USB library
-08022a4c	Eeprom_WriteHalfword
-08022a7e	Eeprom_Write
-08022ae8	eeprom_frag_read
-08022af4	eeprom_frag_write
-08022b0c	Eeprom_Read
-08022b64	eeprom_frag_read2
-08022b70	Eeprom_Init	0xAA55 marker, 2 KiB pages
-08022bd8	CRC_ResetDR	stm32f10x_crc.c
-08022be0	CRC_CalcCRC	stm32f10x_crc.c
-08022bf8	__rt_memset
-08022c00	__rt_memset_body
-08022c60	GUI__SetClipToDevice
-08022d60	GUI_ALLOC__Init
-0802301c	GUI_ALLOC__RemoveFreeBlock
-08023130	LCD_DrawVLine	clipped
-08023194	IWDG_WriteAccessCmd	stm32f10x_iwdg.c
-080231b0	IWDG_SetPrescaler	stm32f10x_iwdg.c
-080231d8	IWDG_SetReload	stm32f10x_iwdg.c
-080231ee	iwdg_assert
-080231f6	IWDG_ReloadCounter	stm32f10x_iwdg.c (watchdog kick)
-080232a0	Adc_GpioInit	ADC clock PCLK2/8, analog pins
-080232fc	Adc_TriggerTimInit	TIM8 time base, TRGO = update
-08023506	DMA1_Channel1_IRQHandler	ADC DMA complete -> queue to ADC_Task
-0802352c	Adc_QueueCreate	static queue, 2 items of 4 bytes
-0802354a	ADC_DMA_Init	ADC1 + DMA1 channel 1 setup
-0802355a	ADC_Task	FreeRTOS task "ADC Task"
-08023604	DAC_Init	stm32f10x_dac.c
-080236ca	DAC_StructInit	stm32f10x_dac.c
-080236d6	DAC_Cmd	stm32f10x_dac.c
-0802370c	dac_frag_nop
-08023756	dac_assert
-0802375c	DAC_SetChannel1Data	stm32f10x_dac.c line 347
-08023798	DAC_SetChannel2Data	stm32f10x_dac.c line 372
-0802386c	GUI_ALLOC__Coalesce
-0802393c	LCD_GetNumLayers	emWin
-08023958	LCD_GetDevCap8
-08023976	LCD_GetDevCap9
-08023994	LCD_SetDevProp16
-080239c0	WM_OnKey	send WM_KEY to the focused window
-08023a00	LCD_GetXSizeEx	emWin
-08023a1e	LCD_GetYSizeEx	emWin
-08023a3c	LCD_GetVXSizeEx	emWin
-08023a5a	LCD_GetVYSizeEx	emWin
-08023a78	GUI_GetOrg	emWin
-08023aa4	GUI_DEVICE__GetMemdev
-08023b38	GUI_MEMDEV_GetXSize	emWin
-08023b6c	GUI_MEMDEV_ReduceYSize	emWin
-08023bac	GUI_MEMDEV_SetOrg	emWin
-08023c1c	GUI_MEMDEV_Clear	emWin
-08023c6c	GUI_MEMDEV_CopyToLCD	emWin
-08023c78	WM__PaintWindowAndOverlays
-08023db8	WM__GetFirstSibling
-08023dcc	GUI_ALLOC__CalcHandleCount
-08023ea0	memmove
-08023f18	Eeprom_ErasePage
-08023f5c	Eeprom_ProgramVerify
-08023f8e	Eeprom_PageTransfer
-080240a2	eeprom_frag_progverify
-080240ac	Eeprom_PageIsReceiving
-080240ce	Eeprom_PageIsValid
-080240f0	Eeprom_FindFreeSlot
-0802411e	eeprom_frag_readword
-08024124	Eeprom_Setup
-0802429a	eeprom_frag_readword2
-080242a0	Eeprom_WriteVar
-080242ea	eeprom_frag_progverify2
-080242ee	Eeprom_ReadVar
-08024344	Eeprom_StartNewPage
-080243a0	eeprom_frag_prog3
-080243ac	EepromFlash_ErasePage
-080243dc	EepromFlash_ReadWord
-080243ec	EepromFlash_ProgramWords
-08024444	ADC_Init	stm32f10x_adc.c
-0802455c	ADC_Cmd	stm32f10x_adc.c
-0802459e	ADC_DMACmd	stm32f10x_adc.c line 327
-080245da	ADC_ResetCalibration	stm32f10x_adc.c line 382
-08024602	ADC_GetResetCalibrationStatus	stm32f10x_adc.c line 396
-08024626	ADC_StartCalibration	stm32f10x_adc.c line 420
-0802464e	ADC_GetCalibrationStatus	stm32f10x_adc.c line 434
-08024676	adc_lit_1
-08024680	ADC_SoftwareStartConvCmd	stm32f10x_adc.c (inferred from file order)
-080246c2	adc_assert
-080246ca	ADC_RegularChannelConfig	stm32f10x_adc.c
-080247c2	adc_frag_setfield
-080247d0	adc_assert2
-080247d6	ADC_ExternalTrigConvCmd	stm32f10x_adc.c
-08024818	adc_lit_2
-08024826	adc_assert3
-0802482c	ADC_RegularChannelConfig_smpr	outlined SMPR update
-08024862	ADC_TempSensorVrefintCmd	stm32f10x_adc.c line 1170
-08024924	xQueueGenericReset	FreeRTOS queue.c
-08024994	xQueueGenericCreateStatic	FreeRTOS queue.c
-080249a8	prvInitialiseNewQueue	FreeRTOS queue.c
-080249cc	xQueueGenericSendFromISR	FreeRTOS queue.c
-08024a24	xQueueReceive	FreeRTOS queue.c
-08024b30	portSET_INTERRUPT_MASK_FROM_ISR
-08024b3a	queue_frag_barrier
-08024b44	queue_frag_RemoveFromEventList
-08024b4a	prvCopyDataToQueue	FreeRTOS queue.c
-08024b9e	prvCopyDataFromQueue	FreeRTOS queue.c
-08024bc4	prvUnlockQueue	FreeRTOS queue.c
-08024c2a	taskENTER_CRITICAL_frag
-08024c30	prvIsQueueEmpty	FreeRTOS queue.c
-08024c44	queue_frag_memcpy_thunk
-08024c48	queue_frag_memcpy
-08029044	Standard_GetConfiguration	usb_core.c
-08029068	Standard_SetConfiguration	usb_core.c
-0802909e	Standard_GetInterface	usb_core.c
-080290c2	Standard_SetInterface	usb_core.c
-0802910e	Standard_GetStatus	usb_core.c
-080291b8	Standard_ClearFeature	usb_core.c
-08029292	Standard_SetEndPointFeature	usb_core.c
-08029312	Standard_SetDeviceFeature	usb_core.c
-0802934c	DataStageOut	usb_core.c
-08029414	DataStageIn	usb_core.c
-080294bc	NoData_Setup0	usb_core.c
-080295a4	Data_Setup0	usb_core.c
-0802975c	Setup0_Process	usb_core.c
-080297be	In0_Process	usb_core.c
-08029810	Out0_Process	usb_core.c
-08029884	SetDeviceAddress	usb_core.c
-08029910	GUI_MEMDEV__DrawBitmapLL
-0802a134	GUI__DrawPixelsRepeat
-0802a15c	GUI__MixColors	alpha blend of two ARGB colours
-0802a1c8	GUI_MEMDEV__DrawBitmapAlpha
-0802a9d0	Drv_SetPixelIndex	one-pixel window + RGB565 write
-0802a9da	Drv_GetPixelIndex	not supported, returns 0
-0802a9de	Drv_XorPixel
-0802aa04	Drv_FillRect
-0802aa20	Drv_DrawHLine
-0802aa2a	Drv_DrawVLine
-0802aa36	Drv_DrawBitLine1BPP
-0802aa86	Drv_DrawBitLine2BPP
-0802ab12	Drv_DrawBitLine4BPP
-0802aba0	Drv_DrawBitLine8BPP
-0802ac56	Drv_DrawBitLine16BPP
-0802ac86	Drv_DrawBitLine32BPP
-0802acb6	Drv_DrawBitmap
-0802adca	Drv_InitContext
-0802ae56	Drv_SetOrg	LCD_X_SETORG
-0802ae76	Drv_SetVRAMAddr	LCD_X_SETVRAMADDR
-0802aea0	Drv_SetSize
-0802aeba	Drv_SetVSize
-0802aef8	Drv_Init	LCD_X_INITCONTROLLER
-0802af24	Drv_SetLUTEntry	LCD_X_SETLUTENTRY
-0802afbc	Drv_GetBitsPerPixel
-0802bac4	GUI__DrawBitmapStream
-0802bcf0	GUI__GetStreamBuffer
-0802bd94	LCD_DrawBitmapClip
-0802be10	GUI__ConvertBitmapLine
-0802bf74	LCD_GetMaxBPP
-0802bfa8	GUI__DrawBitmapDev
-0802c1cc	LCD__DrawBitmapToDev
-0802c3f0	LCD_Index2Color_565
-0802c41c	LCD_Index2Color_M565
-0802c466	HID_Reset	endpoint setup after USB reset
-0802c668	PowerOn	usb_pwr.c
-0802c692	Suspend	usb_pwr.c
-0802c702	Resume_Init	usb_pwr.c
-0802c718	Resume	usb_pwr.c state machine
-0802c988	WM__MoveWindowEx
-0802cb38	GUI__FreeStreamBuffer
-0802cb52	GUI__CompactPixels_thunk
-0802cb62	GUI__CompactPixels
-0802ccf8	CTR_LP	usb_int.c correct-transfer handler
-0802ce9c	WM__UpdateChildPositions
-0802d014	LCD_GetXSize	emWin
-0802d03c	LCD_GetYSize	emWin
-0802d064	WM_MoveTo	emWin
-0802d06a	WM_MoveTo_body
-0802d0b0	WM__SetDesktopOpaque
-0802d0d8	WM__DetachWindow
-0802d1ec	WM_MoveWindow	emWin
-0802d2f0	WM_SetDesktopColor	emWin
-0802d300	GUI_SetDefault	emWin
-0802d340	LCD_SetLUTEntryEx
-0802d372	WM__ForEachChild
-0802d464	WM__SendMsgNoData
-0802d478	GUI_SetPenSize	emWin
-0802d494	GUI_SetTextAlign	emWin
-0802d4d0	WM__MoveWindowLocked
-0802d4ee	WM__MoveWindow
-0802d5ee	WM__MoveRectRecursive
-0802d668	WM__InvalidateParent
-0802d694	USB_Istr	usb_istr.c interrupt dispatcher
-0802d7d4	GUI__DispCharMono
-0802d90c	GUI_MEMDEV__DrawBitLine
-0802da34	GUI_MEMDEV__FillRect
-0802db4c	GUI_MEMDEV__DrawHLine
-0802db52	GUI_MEMDEV__DrawHLine_body
-0802dc58	LCD_GetPixelColor
-0802dc68	LCD_GetPixelIndex
-0802dfc8	GUI_MEMDEV__DrawVLine
-0802e0c8	GUI_MEMDEV__DrawBitmap16
-0802e1c0	GUI__memset16
-0802e268	GUIPROP_DispChar	proportional font character
-0802e358	GUI__DispCharsProp
-0802e43c	GUIPROP__FindChar
-0802e458	GUI_UC__GetNumBytesDiff
-0802e470	WWDG_IRQHandler	vector 16 (IRQ0)
-0802e474	PVD_IRQHandler	vector 17 (IRQ1)
-0802e478	TAMPER_IRQHandler	vector 18 (IRQ2)
-0802e47c	RTC_IRQHandler	vector 19 (IRQ3)
-0802e480	FLASH_IRQHandler	vector 20 (IRQ4)
-0802e484	RCC_IRQHandler	vector 21 (IRQ5)
-0802e488	EXTI0_IRQHandler	vector 22 (IRQ6)
-0802e48c	EXTI1_IRQHandler	vector 23 (IRQ7)
-0802e490	EXTI2_IRQHandler	vector 24 (IRQ8)
-0802e494	EXTI3_IRQHandler	vector 25 (IRQ9)
-0802e498	EXTI4_IRQHandler	vector 26 (IRQ10)
-0802e49c	DMA1_Channel2_IRQHandler	vector 28 (IRQ12)
-0802e4a0	DMA1_Channel3_IRQHandler	vector 29 (IRQ13)
-0802e4a4	DMA1_Channel4_IRQHandler	vector 30 (IRQ14)
-0802e4a8	DMA1_Channel5_IRQHandler	vector 31 (IRQ15)
-0802e4ac	DMA1_Channel6_IRQHandler	vector 32 (IRQ16)
-0802e4b0	DMA1_Channel7_IRQHandler	vector 33 (IRQ17)
-0802e4b4	ADC1_2_IRQHandler	vector 34 (IRQ18)
-0802e4b8	USB_HP_CAN1_TX_IRQHandler	vector 35 (IRQ19)
-0802e4bc	CAN1_RX1_IRQHandler	vector 37 (IRQ21)
-0802e4c0	CAN1_SCE_IRQHandler	vector 38 (IRQ22)
-0802e4c4	TIM1_BRK_IRQHandler	vector 40 (IRQ24)
-0802e4c8	TIM1_UP_IRQHandler	vector 41 (IRQ25)
-0802e4cc	TIM1_TRG_COM_IRQHandler	vector 42 (IRQ26)
-0802e4d0	TIM1_CC_IRQHandler	vector 43 (IRQ27)
-0802e4d4	TIM2_IRQHandler	vector 44 (IRQ28)
-0802e4d8	TIM3_IRQHandler	vector 45 (IRQ29)
-0802e4dc	TIM4_IRQHandler	vector 46 (IRQ30)
-0802e4e0	I2C1_EV_IRQHandler	vector 47 (IRQ31)
-0802e4e4	I2C1_ER_IRQHandler	vector 48 (IRQ32)
-0802e4e8	I2C2_EV_IRQHandler	vector 49 (IRQ33)
-0802e4ec	I2C2_ER_IRQHandler	vector 50 (IRQ34)
-0802e4f0	SPI1_IRQHandler	vector 51 (IRQ35)
-0802e4f4	SPI2_IRQHandler	vector 52 (IRQ36)
-0802e4f8	USART1_IRQHandler	vector 53 (IRQ37)
-0802e4fc	USART2_IRQHandler	vector 54 (IRQ38)
-0802e500	USART3_IRQHandler	vector 55 (IRQ39)
-0802e504	RTCAlarm_IRQHandler	vector 57 (IRQ41)
-0802e508	TIM8_BRK_IRQHandler	vector 59 (IRQ43)
-0802e50c	TIM8_UP_IRQHandler	vector 60 (IRQ44)
-0802e510	TIM8_TRG_COM_IRQHandler	vector 61 (IRQ45)
-0802e514	TIM8_CC_IRQHandler	vector 62 (IRQ46)
-0802e518	ADC3_IRQHandler	vector 63 (IRQ47)
-0802e51c	FSMC_IRQHandler	vector 64 (IRQ48)
-0802e520	SDIO_IRQHandler	vector 65 (IRQ49)
-0802e524	TIM5_IRQHandler	vector 66 (IRQ50)
-0802e528	SPI3_IRQHandler	vector 67 (IRQ51)
-0802e52c	UART4_IRQHandler	vector 68 (IRQ52)
-0802e530	UART5_IRQHandler	vector 69 (IRQ53)
-0802e534	TIM6_IRQHandler	vector 70 (IRQ54)
-0802e538	TIM7_IRQHandler	vector 71 (IRQ55)
-0802e53c	DMA2_Channel1_IRQHandler	vector 72 (IRQ56)
-0802e540	DMA2_Channel2_IRQHandler	vector 73 (IRQ57)
-0802e544	DMA2_Channel3_IRQHandler	vector 74 (IRQ58)
-0802e548	DMA2_Channel4_5_IRQHandler	vector 75 (IRQ59)
-0802e54c	GUI__DrawBitmapCached
-0802e624	GUI__AlphaBlendColor
-0802e698	GUI__AllocAlphaBuffer
-0802e928	GUIPROP_DispCharEx
-0802e9e8	GUI_MEMDEV__GetBitLine
-0802eb50	GUIPROP_DispChar2
-0802ec00	GUIPROP__FindChar2
-0802ec1c	WM__DesktopCallback	WM_TIMER / WM_PAINT of the desktop window
-0802ece0	GUI_Clear	emWin
-0802ed50	LCD__FillRectHook
-0802ee98	LCD__DrawBitLineHook
-0802efc4	GUI_MEMDEV__XorPixel
-0802f044	GUI_MEMDEV__SetPixel16
-0802f0c0	GUI_MEMDEV__SetUsage
-0802f138	GUI__DrawBitmap4bpp
-0802f310	GUI__WrapGetNumChars
-0802f384	GUI_MEMDEV__SetPixelIndex
-0802f3f8	GUI_MEMDEV__SetPixelIndex_body
-0802f46c	GUI_TIMER_Exec	emWin
-0802f54c	GUI__FindNearestColor
-0802f5bc	LCD_GetNumColors	emWin
-0802f5e4	LCD_GetPalette	emWin
-0802f608	GUI__CalcColorDist
-0802f710	GUIPROP_GetCharDistX
-0802f770	GUI__ColorConvertBuffer
-0802f7cc	GUI__CopyStride
-0802f828	LCD_GetBitsPerPixel	emWin
-0802f8cc	GUI__DispCharsAligned
-0802f958	GUI__GetClipRectOfWin
-0802f9dc	GUI_MEMDEV__GetPixelIndex16
-0802fa1c	GUI_MEMDEV__GetPixelIndex32
-0802fa5c	__scatterload_zeroinit_thunk	Keil
-0802fa92	__scatterload_zeroinit	Keil
-0802fa9c	GUI__DrawBitmapAt
-0802fad8	GUI__CopyStride2
-0802fb12	GUI__GetStringDistXEx
-0802fb84	GUIPROP_GetCharInfo
-0802fbbc	LCD_SetBkColorIndex	emWin
-0802fbf4	LCD_SetColorIndex	emWin
-0802fc98	EP1_OUT_Callback	USB HID OUT report received
-0802fd00	WM__ForwardTimer
-0802fd34	WM_SendMessage	emWin
-0802fd3a	WM_SendMessage_body
-0802fd54	GUI__GetMemdevRect
-0802fd84	GUI__GetMemdevRect2
-0802fe08	GUI__ReleaseResources
-0802fe30	__scatterload	Keil
-0802ff4c	__cpp_initialize__aeabi_	static constructors
-0802ff64	LCD_GetPaletteEntry
-0802ffac	USB_LP_CAN1_RX0_IRQHandler	USB low-priority interrupt
-0802ffb0	EXTI9_5_IRQHandler	vector 39 (IRQ23)
-0802ffb2	EXTI15_10_IRQHandler	vector 56 (IRQ40)
-0802ffb4	USBWakeUp_IRQHandler	vector 58 (IRQ42)
-0802ffbc	__rt_entry	runs __scatterload then main
-0802ffd6	__rt_lib_init
-0802ffda	exit_thunk
-0802ffe0	exit
-0802ffec	_sys_exit	semihosting BKPT 0xAB
-080300b8	GUI__FreeLink1
-080300cc	GUI__FreeLink2
-08030130	Reset_Handler	Keil startup: SystemInit then __main
-08030140	GUIPROP__HasChar
-080301e0	__main	Keil C library entry (scatter-load, then main)
-080301ec	GUI_MEMDEV__DrawBitmap16_thunk
-080301f6	GUI_MEMDEV__DrawBitLine_thunk
+# NXHOSTP host: all name batches in application order (later lines override earlier ones)
+00014932	Ui_ShowLogoScreen	exact 1.00 from 0x0800b9fa
+00014a7a	Ui_DrawVoltage	strings 1.00 from 0x0800bbc4
+00014b20	Ui_DrawVoltageCurrent	strings 1.00 from 0x0800bc90
+00014f80	Ui_AnyBoardFlagSet	callgraph 0.76 from 0x0800c33c
+00014f9e	Ui_CountSelectedChannels	fuzzy 0.88 from 0x0800c35e
+00014fe2	Ui_RefreshChannelMasks	fuzzy 0.82 from 0x0800c3a2
+0001502c	Ui_ResetChannelFlags	fuzzy 0.93 from 0x0800c3ee
+00015088	Ui_FirstSelectedChannel	callgraph 0.87 from 0x0800c44e
+000150aa	Ui_FirstCursorChannel	callgraph 0.87 from 0x0800c470
+000150cc	Ui_FirstActiveChannel	fuzzy 0.87 from 0x0800c492
+000150ee	Ui_LastActiveChannel	fuzzy 0.83 from 0x0800c4b4
+00015132	Ui_ChannelToRow	exact 1.00 from 0x0800c506
+0001514e	Ui_RowToChannel	exact 1.00 from 0x0800c522
+00015732	Ui_DrawChannelRow	fuzzy 0.84 from 0x0800cd88
+0001581c	Charger_NoneRunning	fuzzy 0.90 from 0x0800ce8a
+0001586c	Ui_CountFinishedChannels	fuzzy 0.89 from 0x0800cee0
+00015b04	Ui_DrawChannelList	callgraph 0.65 from 0x0800d232
+00015d62	Ui_DrawChannelListCompact	callgraph 0.69 from 0x0800d540
+0001635c	Ui_DrawChannelDetail	strings 1.00 from 0x0800dd88
+00016a3e	Ui_RedrawSummary	fuzzy 0.89 from 0x0800e5b2
+00016afe	Ui_HasActiveAbove	fuzzy 0.89 from 0x0800e694
+00016b28	Ui_HasActiveBelow	fuzzy 0.89 from 0x0800e6c4
+00016bbc	Ui_DrawMainScreen	exact 1.00 from 0x0800e77c
+00016c70	Ui_DrawMainScreenCompact	exact 1.00 from 0x0800e824
+00016ce0	Ui_ClearGradient	callgraph 0.94 from 0x0800e894
+00016cea	Ui_BuildGradient	fuzzy 0.80 from 0x0800e8a0
+00016d6a	Text_GetHeight	exact 1.00 from 0x0800e926
+00016d98	Text_DrawInRect	callgraph 0.76 from 0x0800e96c
+0001733c	GUI_DrawWithColor	exact 1.00 from 0x0800ef56
+0001748a	WM_RestartTimer	exact 1.00 from 0x0800f0d2
+00017490	WM_RestartTimer2	exact 1.00 from 0x0800f0d8
+000174c0	Ui_DeleteAllWindows	exact 1.00 from 0x0800f108
+000174f6	Ui_GoBack	exact 1.00 from 0x0800f13e
+0001750a	Gui_ShowScreen	exact 1.00 from 0x0800f152
+00017520	Gui_Draw	fuzzy 0.87 from 0x0800f168
+00017622	Gui_KeyScan	fuzzy 0.90 from 0x0800f276
+000176b4	Gui_UpdateProgress	fuzzy 0.96 from 0x0800f318
+00017722	Ui_ProgressActive	fuzzy 0.86 from 0x0800f390
+00017796	GuiRemote_Query1	exact 1.00 from 0x0800f4a0
+000177ac	Gui_Query	exact 1.00 from 0x0800f4d6
+000177e2	Gui_RemoteInit	fuzzy 0.93 from 0x0800f50c
+000177ea	Gui_RemoteLatch	exact 1.00 from 0x0800f514
+0001795c	Vin_InRange	fuzzy 0.83 from 0x0800f486
+000179b0	WM_DeleteWindow	callgraph 1.00 from 0x0800f6f0
+000179b6	WM_DeleteWindow_body	exact 1.00 from 0x0800f6f6
+00017c76	Job_IsSingleMode	fuzzy 0.84 from 0x0800fa1e
+00017c86	Job_UpdateChannelState	fuzzy 0.91 from 0x0800fa32
+00017de0	Job_ModeGroup	exact 1.00 from 0x0800fbd4
+00017e02	Job_CurrentGroup	exact 1.00 from 0x0800fbf6
+00017f06	Backlight_IdleTimeout	fuzzy 0.81 from 0x0800fd70
+00018072	Gui_GoHome	callgraph 0.56 from 0x0800feaa
+00018400	Job_ResetAllChannels	fuzzy 0.84 from 0x08010300
+0001845c	Boot_ShowBootMessage	strings 1.00 from 0x08010370
+00018a9c	Ui_SampleBoardFlags	exact 1.00 from 0x08010b30
+00018e54	WM_GetClientRect	exact 1.00 from 0x08010f7c
+00019058	Lcd_InitController_thunk	callgraph 0.91 from 0x0801e650
+000192a4	WM_DefaultProc	exact 1.00 from 0x080113e4
+000192ea	WM_CreateWindow	callgraph 1.00 from 0x0801142a
+00019304	WM_CreateTimer	exact 1.00 from 0x08011444
+00019364	WM_SetFocus	exact 1.00 from 0x080114a4
+0001948e	_printf_int	fuzzy 0.93 from 0x080116ae
+00019526	Text_StrLen	fuzzy 0.82 from 0x0800e956
+0001952c	_printf_core	strings 1.00 from 0x08011756
+00019634	sprintf	exact 1.00 from 0x08011884
+00019644	vsprintf	exact 1.00 from 0x08011894
+00019660	memcpy	exact 1.00 from 0x0801155c
+00019680	__aeabi_memcpy4	exact 1.00 from 0x0801157c
+00019726	SlaveUpdate_ProgressPercent	fuzzy 0.90 from 0x080118e0
+00019772	SlaveUpdate_GetSlaveCount	fuzzy 1.00 from 0x0801192e
+0001977a	Channels_StoreStatus	fuzzy 0.87 from 0x08011936
+00019832	SlaveInfo_Store	exact 1.00 from 0x08011a06
+000198b6	PcCmd_GetChannel	exact 1.00 from 0x08011a8a
+00019988	SlaveUpdate_Wait	exact 1.00 from 0x08011b78
+00019996	SlaveLink_SendFrame	fuzzy 0.90 from 0x08011b86
+00019ed8	Checksum32	exact 1.00 from 0x08012194
+0001a024	Buzzer_PlayMelody	callgraph 0.64 from 0x080122dc
+0001a1a8	GUI_SetFont	exact 1.00 from 0x08012460
+0001a1c8	GUI_DispStringInRect	exact 1.00 from 0x080124ac
+0001a220	GUI_SetColor	callgraph 1.00 from 0x08012480
+0001a236	GUI_SetBkColor	callgraph 1.00 from 0x08012496
+0001a2ce	Board_ReadBootFlag	fuzzy 0.88 from 0x08012568
+0001a318	PcCmd_TestLink	fuzzy 0.97 from 0x08012652
+0001a342	PcCmd_QueryDevice	fuzzy 0.96 from 0x0801267a
+0001a3f8	PcCmd_SetFactory	fuzzy 0.96 from 0x08012730
+0001a428	PcCmd_SetSerial	fuzzy 0.98 from 0x08012764
+0001a470	PcCmd_Rename	fuzzy 0.84 from 0x080127b0
+0001a4a0	PcCmd_SetOption	fuzzy 0.83 from 0x080127e2
+0001a4dc	PcCmd_AppUpdate	exact 1.00 from 0x08012882
+0001a4ea	PcCmd_RebootToApp	exact 1.00 from 0x080128b6
+0001a69c	Device_GetSerial	callgraph 0.97 from 0x0801291e
+0001a6ec	GUI_ClearRect	exact 1.00 from 0x080129b4
+0001a748	Lang_GetString	callgraph 0.62 from 0x08012a10
+0001a778	Charger_SetHold	fuzzy 0.92 from 0x08012a5e
+0001a78c	Charger_ModeToSlaveMode	exact 1.00 from 0x08012a74
+0001a85a	Settings_NeedsConfirm	fuzzy 0.97 from 0x08012b6c
+0001a87a	Menu_FmtBacklight	exact 1.00 from 0x08012b9c
+0001a88e	Menu_FmtBuzzer	exact 1.00 from 0x08012bc4
+0001a8d6	Menu_FmtLanguage	exact 1.00 from 0x08012c1e
+0001a992	Menu_FmtOnOff	exact 1.00 from 0x08012d3e
+0001a9aa	Menu_FmtValueUnit	exact 1.00 from 0x08012d68
+0001a9bc	Menu_FmtCurrent	exact 1.00 from 0x08012d7c
+0001a9de	Settings_IsCharge	exact 1.00 from 0x08012da2
+0001ae9e	Menu_IdleTimeout	fuzzy 0.82 from 0x0801331e
+0001af16	Menu_BuildItems	fuzzy 0.91 from 0x0801339e
+0001b122	GUI_GetFontSizeY	exact 1.00 from 0x080135ea
+0001b136	GUI_GetBkColor	fuzzy 1.00 from 0x08013612
+0001b166	GUI_GetStringDistX	exact 1.00 from 0x080135fe
+0001b1a8	GUI_GotoXY	exact 1.00 from 0x08013688
+0001b1c8	GUI_GetActiveWindow	fuzzy 1.00 from 0x080136a8
+0001b1d4	GUI_GetDispPosX	exact 1.00 from 0x080136b4
+0001b1f0	GUI_GetDispPosY	exact 1.00 from 0x080136d0
+0001b20c	GUI_GetYDistOfFont	exact 1.00 from 0x080136ec
+0001b228	WM_GetWindowOrgY	exact 1.00 from 0x08013708
+0001b248	WM_GetWindowOrgX	exact 1.00 from 0x08013728
+0001b268	GUI_DrawBitmapEx	exact 1.00 from 0x08013748
+0001b2a4	GUI_MEMDEV_Select	exact 1.00 from 0x08013784
+0001b2f8	GUI_FillRect	exact 1.00 from 0x080137d8
+0001b350	GUI_DispString	exact 1.00 from 0x08013830
+0001b356	GUI_DispString_body	exact 1.00 from 0x08013836
+0001b45c	GUI_MEMDEV_CopyToLCDAt	exact 1.00 from 0x0801393c
+0001b462	GUI_MEMDEV_CopyToLCDAt_body	exact 1.00 from 0x08013942
+0001b54c	GUI_MEMDEV_Delete	exact 1.00 from 0x08013a2c
+0001b552	GUI_MEMDEV_Delete_body	exact 1.00 from 0x08013a32
+0001b59c	GUI_DispStringInRectWrap	exact 1.00 from 0x08013a7c
+0001b5a2	GUI_DispStringInRectWrap_body	exact 1.00 from 0x08013a82
+0001b6da	GUI_GetColor	callgraph 1.00 from 0x08013bba
+0001b6f2	GUI_FillRectEx	exact 1.00 from 0x08013bd2
+0001b718	GUI_DrawBitmap	exact 1.00 from 0x08013c14
+0001b80c	GUI_Lock	exact 1.00 from 0x08013d08
+0001b8bc	GUI_ALLOC_LockH	exact 1.00 from 0x08013db8
+0001b8e8	GUI_TIMER_SetPeriod	exact 1.00 from 0x08013de4
+0001b8ee	GUI_TIMER_SetPeriod_body	exact 1.00 from 0x08013dea
+0001b91c	GUI_TIMER_Restart	exact 1.00 from 0x08013e1c
+0001b922	GUI_TIMER_Restart_body	exact 1.00 from 0x08013e22
+0001b9a8	GUI_ALLOC_UnlockH	exact 1.00 from 0x08013ea8
+0001b9d8	GUI_Unlock	exact 1.00 from 0x08013ed8
+0001b9ec	WM_GetDesktopWindow	exact 1.00 from 0x08013eec
+0001ba04	WM_GetFirstChild	exact 1.00 from 0x08013f04
+0001bb50	Ui_FmtCapacity	strings 1.00 from 0x0801410c
+0001bc4c	Ui_FmtMinutes	exact 1.00 from 0x080142e0
+0001bc74	Ui_FmtVoltCurrent	strings 1.00 from 0x08014364
+0001c354	Detail_DrawEnergyPair	strings 1.00 from 0x08014b6c
+0001c3d6	Detail_DrawVoltageRise	strings 1.00 from 0x08014c04
+0001c5a4	Detail_DrawMode	fuzzy 0.92 from 0x08014ea0
+0001c63c	Ui_FmtTimeHMS	strings 1.00 from 0x080142aa
+0001c6b4	Ui_FmtMinutesPercent	strings 1.00 from 0x08014300
+0001d5ac	Ui_ShowErrorScreen	exact 1.00 from 0x08016322
+0001d690	Menu_SetDisabled	exact 1.00 from 0x08016404
+0001d69c	Menu_IsDisabled	fuzzy 0.86 from 0x08016420
+0001d6bc	Menu_ClrDisabled	exact 1.00 from 0x08016444
+0001d6c8	Menu_SetHidden	exact 1.00 from 0x08016462
+0001d6e4	Menu_IsHidden	fuzzy 0.86 from 0x0801647e
+0001d704	Menu_ClrHidden	exact 1.00 from 0x080164a2
+0001dd6c	Menu_DrawTitle	fuzzy 0.98 from 0x08016c28
+0001ddc8	Menu_Callback	fuzzy 0.85 from 0x08016c8c
+0001e110	Ui_OpenMenu	exact 1.00 from 0x08017008
+0001e126	Menu_AddItem	fuzzy 0.81 from 0x08017020
+0001e13a	Menu_FindItem	exact 1.00 from 0x08017036
+0001e15c	Ui_ShowSettingsMenu	fuzzy 0.91 from 0x0801705a
+0001e240	List_SetSelected	exact 1.00 from 0x08017144
+0001e27a	List_ClrSelected	exact 1.00 from 0x08017184
+0001e296	List_SetMarked	exact 1.00 from 0x080171a0
+0001e2d0	List_ClrMarked	exact 1.00 from 0x080171e0
+0001e2ec	List_DrawItem	fuzzy 0.97 from 0x080171fc
+0001e446	List_OnKey	fuzzy 0.93 from 0x0801737a
+0001e790	Ui_ShowListScreen	fuzzy 0.97 from 0x08017730
+0001e7f4	Value_DrawItem	fuzzy 0.96 from 0x08017798
+0001ec46	Ui_ShowValueEditor	fuzzy 0.96 from 0x08017cc2
+0001ecac	About_Callback	strings 1.00 from 0x08017d4a
+0001efb8	Crc16_Unlock	callgraph 0.79 from 0x08018090
+0001efee	Unlock_DrawCode	strings 1.00 from 0x080180d2
+0001f086	Unlock_CheckKey	strings 1.00 from 0x08018172
+0001f260	Menu_FactorySettings	strings 1.00 from 0x080183bc
+0001f568	Ui_ShowFactoryScreen	fuzzy 0.90 from 0x080186e4
+0001f6b8	Ui_ShowBootScreen	fuzzy 0.89 from 0x08010af4
+0001f6f4	SlaveUpdating_Screen	strings 1.00 from 0x08018890
+0001fdc2	prvInitialiseNewTask	fuzzy 0.88 from 0x08018fd2
+0001fe48	prvAddNewTaskToReadyList	fuzzy 0.84 from 0x08019050
+0001fef2	tasks_frag_priorities	exact 1.00 from 0x080190fc
+0001ff68	vTaskStartScheduler	fuzzy 0.92 from 0x08019138
+0001ffbc	vTaskSuspendAll	exact 1.00 from 0x0801919c
+0001ffc8	xTaskResumeAll	callgraph 0.80 from 0x080191a8
+00020080	xTaskIncrementTick	fuzzy 0.89 from 0x0801923c
+000201ac	vPortYield	exact 1.00 from 0x08019124
+00020214	vTaskInternalSetTimeOutState	exact 1.00 from 0x080193ba
+00020284	vTaskMissedYield	exact 1.00 from 0x0801940e
+000202ca	prvResetNextTaskUnblockTime	exact 1.00 from 0x0801947e
+00020370	uxListRemove_frag	fuzzy 1.00 from 0x080193b4
+00020408	prvAddTaskToReadyList_frag	exact 1.00 from 0x080192ea
+0002042a	prvAddCurrentTaskToDelayedList	fuzzy 0.91 from 0x08019498
+00020658	Backlight_SetLevel	exact 1.00 from 0x08019680
+0002094c	WM_H2P	exact 1.00 from 0x08019a48
+00020968	WM__SendMessage	exact 1.00 from 0x08019a64
+000209a4	WM_DeleteWindowTimers	exact 1.00 from 0x08019aa0
+00020a1e	WM_NotifyParent	exact 1.00 from 0x08019b1a
+00020a32	WM_DeleteChildren	exact 1.00 from 0x08019b2e
+00020a44	WM__InvalidateRectEx	callgraph 1.00 from 0x08019b40
+00020a4a	WM__InvalidateRectEx_body	fuzzy 1.00 from 0x08019b46
+00020b1c	GUI_ALLOC_Free	exact 1.00 from 0x08019c1c
+00020b22	GUI_ALLOC_Free_body	exact 1.00 from 0x08019c22
+00020b6c	WM_SelectWindow	exact 1.00 from 0x08019c6c
+00020bf8	Filter_Get	exact 1.00 from 0x08019cf8
+00020c04	Filter_Update	fuzzy 0.91 from 0x08019d04
+00020c32	Filter_Reset	fuzzy 1.00 from 0x08019d34
+00020c38	Channels_SnapshotForUi	callgraph 0.88 from 0x08019d40
+00020c98	WM_TimerRestartLocked	callgraph 1.00 from 0x08019da4
+00020cb2	Rect_ToClient	exact 1.00 from 0x08019dbe
+000219ac	GUI_Task	fuzzy 0.95 from 0x0800f3ae
+00021a58	App_CreateTasks	strings 1.00 from 0x080217ce
+00021b12	main	strings 1.00 from 0x0801e502
+00021ba8	WM_GetClientRectEx	exact 1.00 from 0x0801a8bc
+00021bb0	WM_GetClientRectEx_body	exact 1.00 from 0x0801a8c4
+00021bc8	WM_SendToParent	exact 1.00 from 0x0801a8dc
+00021bce	WM_SendToParent_body	exact 1.00 from 0x0801a8e2
+00021bf0	WM_InvalidateRect	callgraph 1.00 from 0x0801a904
+00021bf6	WM_InvalidateRect_body	fuzzy 1.00 from 0x0801a90a
+00021cd0	WM_CreateWindowAsChild	exact 1.00 from 0x0801a9e4
+00021e28	GUI_ALLOC_AllocZero	exact 1.00 from 0x0801ab3c
+00021e60	GUI_TIMER_Create	exact 1.00 from 0x0801ab74
+00021efc	WM_GetParent	exact 1.00 from 0x0801ac10
+00021f16	WM_IsWindowValid	callgraph 1.00 from 0x0801ac2a
+00021f44	Link_PutByte	exact 1.00 from 0x0801ae26
+00021f56	Link_EncodeFrame	fuzzy 0.99 from 0x0801ae38
+00021fb8	Link_ParseByte	fuzzy 0.90 from 0x0801aea4
+00022628	GUI_X_IncTick	fuzzy 0.80 from 0x0801e57c
+00022e24	LCD_SetClipRectEx	exact 1.00 from 0x0801c048
+00022e44	GUI__IntersectRects	exact 1.00 from 0x0801c068
+00022e9c	GUI__DispStringInRect	exact 1.00 from 0x0801c0c0
+00022ff4	LCD_SetColor	callgraph 0.70 from 0x0801c030
+00023000	LCD_SetBkColor	callgraph 0.70 from 0x0801c03c
+00023046	Settings_Crc	fuzzy 0.86 from 0x0801c60e
+0002307c	WM__InitIVRSearch	exact 1.00 from 0x0801c638
+00023184	GUI__DrawLine	callgraph 0.99 from 0x0801c740
+00023400	WM__GetNextIVR	exact 1.00 from 0x0801c9b8
+00023744	memset	exact 1.00 from 0x080135b0
+00023784	GUI__GetFontSizeY	callgraph 0.90 from 0x0801ccfc
+00023798	LCD_GetBkColor	exact 1.00 from 0x0801cda4
+000237a8	LCD_Index2Color	exact 1.00 from 0x0801cdb4
+000237c4	GUI__GetNumChars	exact 1.00 from 0x0801cd10
+000237e4	GUI__GetLineDistX	exact 1.00 from 0x0801cd30
+00023858	GUI_MEMDEV_CreateEx	exact 1.00 from 0x0801cdd0
+00023960	GUI_SelectLCD	exact 1.00 from 0x0801ced8
+0002397c	GUI_MEMDEV__Begin	exact 1.00 from 0x0801cef8
+0002399c	GUI_DEVICE_Link	exact 1.00 from 0x0801cf18
+00023a44	LCD_UpdateColorIndices	exact 1.00 from 0x0801cfc0
+00023a68	GUI_DEVICE_Select	exact 1.00 from 0x0801cfe4
+00023a84	LCD_FillRect	exact 1.00 from 0x0801d000
+00023af0	GUI__GetBaseline	exact 1.00 from 0x0801d06c
+00023b2c	GUI__GetLineNumChars	exact 1.00 from 0x0801d0a8
+00023b70	GUI__DispLine	exact 1.00 from 0x0801d0ec
+00023d0c	GUI__AdvanceChars	exact 1.00 from 0x0801d288
+00023d38	GUI_GetLayerDevice	callgraph 1.00 from 0x0801d2b4
+00023d50	GUI_SelectLayer	exact 1.00 from 0x0801d2cc
+00023d88	GUI__SetMemdevDirty	exact 1.00 from 0x0801d304
+00023d98	GUI_MEMDEV_WriteAt	callgraph 1.00 from 0x0801d314
+00023d9e	GUI_MEMDEV_WriteAt_body	fuzzy 1.00 from 0x0801d31a
+000245b4	GUI_MEMDEV_Release	exact 1.00 from 0x0801db30
+000245e2	GUI_DEVICE_LinkFree_thunk	callgraph 1.00 from 0x0801db5e
+000245e8	GUI__DispStringAlign	exact 1.00 from 0x0801db64
+0002466c	GUI__DispCharsAlign	exact 1.00 from 0x0801dbe8
+00024694	LCD_GetColor	exact 1.00 from 0x0801dc10
+000246a4	LCD_DrawBitmap	exact 1.00 from 0x0801dc20
+00024920	xTaskGetTickCount	callgraph 1.00 from 0x0801de9c
+0002492a	GUI_X_Unlock	callgraph 1.00 from 0x0801deb8
+0002492c	GUI_X_Lock	callgraph 1.00 from 0x0801deba
+00024930	GUI_X_GetTaskId	callgraph 1.00 from 0x0801debe
+00024934	GUI_X_InitOS	callgraph 1.00 from 0x0801dec2
+00024938	GUI_DEVICE__ExecAll	exact 1.00 from 0x0801dec4
+00024998	GUI_DEVICE_Delete	exact 1.00 from 0x0801df24
+00024a2c	GUI_TIMER__Insert	exact 1.00 from 0x0801dfb8
+00024ad4	GUI_DrawHLine	exact 1.00 from 0x0801e060
+00024b28	GUI_DrawVLine	exact 1.00 from 0x0801e0b4
+00024b80	GUI_DrawRect	exact 1.00 from 0x0801e10c
+00024b94	GUI_DispStringAtTrans	exact 1.00 from 0x0801e120
+00024bc8	GUI_DispStringAt	exact 1.00 from 0x0801e154
+00024c1c	MenuFactory_OnBack	exact 1.00 from 0x0801e1b2
+00024c6c	MenuFactory_GetTitle	strings 1.00 from 0x0801e1a8
+00024cf4	memcmp	exact 1.00 from 0x0801e2a0
+00024d5c	strlen	exact 1.00 from 0x0801e308
+00024d94	rand	exact 1.00 from 0x0801e340
+00024e74	vListInitialise	exact 1.00 from 0x0801e420
+00024e8e	vListInitialiseItem	exact 1.00 from 0x0801e43a
+00024e94	vListInsertEnd	exact 1.00 from 0x0801e440
+00024eac	vListInsert	exact 1.00 from 0x0801e458
+00024ede	uxListRemove	fuzzy 0.99 from 0x0801e48a
+00024f04	GUI_X_ExecIdleHook	callgraph 0.80 from 0x0801e59c
+00024fc4	GUI_TIMER__GetFirst	exact 1.00 from 0x0801ecf0
+00024fec	GUI_TIMER__HasFlag	exact 1.00 from 0x0801ed18
+0002501c	GUI_TIMER__GetNext	exact 1.00 from 0x0801ed48
+00025054	GUI_TIMER_Delete	exact 1.00 from 0x0801ed80
+0002505a	GUI_TIMER_Delete_body	exact 1.00 from 0x0801ed86
+00025110	WM__InvalidateRect	exact 1.00 from 0x0801ee3c
+000251c4	WM_InvalidateArea	exact 1.00 from 0x0801eef0
+000251ca	WM_InvalidateArea_body	exact 1.00 from 0x0801eef6
+00025234	GUI_ALLOC__FreeBlock	exact 1.00 from 0x0801ef60
+000252f0	WM__SendMessageToCallback	exact 1.00 from 0x0801f01c
+00025de4	GUI_Init	exact 1.00 from 0x0801976c
+00025ea0	Gui_SetDefaultTheme	fuzzy 1.00 from 0x08019828
+00025ebc	GUI_Exec1	exact 1.00 from 0x08019844
+000264bc	WM_HideWindow	exact 1.00 from 0x0801f04c
+000264c2	WM_HideWindow_body	exact 1.00 from 0x0801f052
+00026514	GUI_MoveRect	exact 1.00 from 0x0801f0a4
+00026534	GUI__IntersectRect	exact 1.00 from 0x0801f0c4
+00026578	WM__ClipAtParentBorders	exact 1.00 from 0x0801f108
+000265e8	WM__InsertWindowIntoList	exact 1.00 from 0x0801f178
+000265ee	WM__InsertWindowIntoList_body	exact 1.00 from 0x0801f17e
+0002669e	WM_ValidateWindow	exact 1.00 from 0x0801f22e
+0002672a	GUI_ALLOC_AllocNoInit	exact 1.00 from 0x0801f2ba
+00026748	GUI__memset	exact 1.00 from 0x0801f2d8
+00026818	WM__AddCriticalHandle	exact 1.00 from 0x0801f3a8
+00026828	WM__IsWindow	exact 1.00 from 0x0801f3b8
+000291d4	__aeabi_memcpy	exact 1.00 from 0x08020318
+00029240	WM__SetClipFromWindow	exact 1.00 from 0x08020384
+00029310	WM_GetClientRectIfValid	exact 1.00 from 0x08020454
+0002931a	GUI__HandleEOLine	exact 1.00 from 0x0802045e
+00029334	GUI__DrawLineEx	exact 1.00 from 0x08020650
+000296cc	GUI_FillPolygon	exact 1.00 from 0x080209e8
+0002994c	LCD_DrawPixel	exact 1.00 from 0x08020c68
+00029970	GUI_RectsIntersect	exact 1.00 from 0x08020c8c
+000299a8	WM__InvalidateArea	exact 1.00 from 0x08020cc4
+000299ae	WM__InvalidateArea_body	exact 1.00 from 0x08020cca
+00029a5c	WM__IsCovered	exact 1.00 from 0x08020d78
+00029ae6	WM__InvalidateAreaChildren	exact 1.00 from 0x08020e02
+00029aec	WM__InvalidateAreaChildren_body	exact 1.00 from 0x08020e08
+00029b68	GUI_UC__GetCharCodeInc	exact 1.00 from 0x08020e84
+00029b94	GUI_UC_CalcSize	exact 1.00 from 0x08020eb0
+00029bb8	GUI_UC_Encode	exact 1.00 from 0x08020ed4
+00029be0	GUI_DEVICE_Create	exact 1.00 from 0x08020efc
+00029be8	GUI_DEVICE_Create_body	exact 1.00 from 0x08020f04
+00029c38	GUI__GetBitsPerPixel	exact 1.00 from 0x08020f54
+00029cc8	LCD_GetBitsPerPixelMax	exact 1.00 from 0x08020fe4
+00029d44	GUI_MEMDEV_CreateMono	exact 1.00 from 0x08021060
+00029da0	GUI__SelectLCD	exact 1.00 from 0x080210bc
+00029de8	LCD__SetColorIndex	exact 1.00 from 0x08021104
+00029e04	LCD__SetColorIndexPtr	exact 1.00 from 0x08021120
+00029e34	LCD_InitLayers	exact 1.00 from 0x08021150
+00029e44	LCD__CallDriver	callgraph 0.70 from 0x08021160
+00029e50	GUI_DEVICE__GetpDriver	exact 1.00 from 0x0802116c
+00029e78	GUI_MEMDEV_GetBitsPerPixel	exact 1.00 from 0x08021194
+00029eac	LCD_GetProp	exact 1.00 from 0x080211c8
+00029ec0	LCD_GetpPalConvTable	exact 1.00 from 0x080211dc
+00029ed0	LCD_GetpColorConv	exact 1.00 from 0x080211ec
+00029ee0	GUI_MEMDEV_GetDataPtr	exact 1.00 from 0x080211fc
+00029f06	GUI__CompactPixelIndices	exact 1.00 from 0x08021222
+0002a094	LCD_DrawBitmapLL	exact 1.00 from 0x080213b0
+0002a290	GUI_DEVICE_LinkFree	callgraph 1.00 from 0x080215ac
+0002a2ac	LCD_DrawHLine	exact 1.00 from 0x080215c8
+0002a3a0	GUI_SetTextMode	exact 1.00 from 0x080216bc
+0002a42c	__rt_static_data	callgraph 1.00 from 0x08021748
+0002a42e	GUI__MergeRect	exact 1.00 from 0x080225c8
+0002a48c	GUI_ALLOC__InsertFreeBlock	exact 1.00 from 0x08022624
+0002a570	GUI_X_Config	callgraph 0.63 from 0x0801e5ac
+0002a594	GUI_ALLOC_Init	exact 1.00 from 0x0801e5d0
+0002a614	LCD_X_Config	callgraph 0.99 from 0x0801e654
+0002a648	LCD_X_DisplayDriver	exact 1.00 from 0x0801e688
+0002a65c	GUI__InitLayers	exact 1.00 from 0x0801e69c
+0002a708	LCD_SetOrg	exact 1.00 from 0x0801e748
+0002a748	WM_Init	exact 1.00 from 0x0801e788
+0002a752	WM_Init_body	exact 1.00 from 0x0801e792
+0002a820	GUI_ALLOC__InitBlocks	exact 1.00 from 0x0801e860
+0002a8a0	WM_Exec1	callgraph 1.00 from 0x0801e8e0
+0002b66c	xQueueGenericReset	callgraph 0.93 from 0x08024924
+0002b73a	prvInitialiseNewQueue	exact 1.00 from 0x080249a8
+0002b960	prvUnlockQueue	fuzzy 0.90 from 0x08024bc4
+0002b9c6	prvIsQueueEmpty	fuzzy 0.98 from 0x08024c30
+0002c180	WM__GetPrevSibling	exact 1.00 from 0x08022680
+0002c1a8	WM__InvalidateRectEx_thunk	callgraph 1.00 from 0x080226a8
+0002c1b0	GUI_ALLOC__AllocHandle	exact 1.00 from 0x080226b0
+0002caa4	__rt_memset	exact 1.00 from 0x08022bf8
+0002caac	__rt_memset_body	exact 1.00 from 0x08022c00
+0002cb0c	GUI__SetClipToDevice	exact 1.00 from 0x08022c60
+0002cc0c	GUI_ALLOC__Alloc	exact 1.00 from 0x08022094
+0002ccbc	GUI_ALLOC__Init	exact 1.00 from 0x08022d60
+0002cf78	GUI_ALLOC__RemoveFreeBlock	exact 1.00 from 0x0802301c
+0002d08c	LCD_DrawVLine	exact 1.00 from 0x08023130
+0002d0f0	GUI_ALLOC_AssignMemory	exact 1.00 from 0x0802205c
+0002d100	GUI_ALLOC_SetAvBlockSize	exact 1.00 from 0x0802206c
+0002d128	GUI_DEVICE_CreateAndLink	exact 1.00 from 0x08022144
+0002d198	LCD_SetSizeEx	exact 1.00 from 0x080221b4
+0002d1f0	GUI_ALLOC__InitHandleTable	exact 1.00 from 0x0802220c
+0002d228	GUI__ReinitLayers	exact 1.00 from 0x08022244
+0002d2b0	GUI__LinkList	exact 1.00 from 0x080222cc
+0002d2c0	GUI_GetKeyEvent	exact 1.00 from 0x080222dc
+0002d300	GUI_SaveContext	callgraph 1.00 from 0x0802231c
+0002d310	GUI__DrawBitmapScaled	exact 1.00 from 0x0802232c
+0002d464	WM__PaintWindow	exact 1.00 from 0x08022480
+0002d59c	GUI_RestoreContext	callgraph 1.00 from 0x080225b8
+0002dc00	SlaveLink_FeedByte	fuzzy 0.96 from 0x08011b5e
+0002e304	WM__GetFirstSibling	exact 1.00 from 0x08023db8
+0002e318	GUI_ALLOC__CalcHandleCount	exact 1.00 from 0x08023dcc
+0002e3ec	memmove	exact 1.00 from 0x08023ea0
+0002e464	GUI_ALLOC__Coalesce	exact 1.00 from 0x0802386c
+0002e534	LCD_GetNumLayers	exact 1.00 from 0x0802393c
+0002e550	LCD_GetDevCap8	exact 1.00 from 0x08023958
+0002e56e	LCD_GetDevCap9	exact 1.00 from 0x08023976
+0002e58c	LCD_SetDevProp16	exact 1.00 from 0x08023994
+0002e5b8	WM_OnKey	exact 1.00 from 0x080239c0
+0002e5f8	LCD_GetXSizeEx	exact 1.00 from 0x08023a00
+0002e616	LCD_GetYSizeEx	exact 1.00 from 0x08023a1e
+0002e634	LCD_GetVXSizeEx	exact 1.00 from 0x08023a3c
+0002e652	LCD_GetVYSizeEx	exact 1.00 from 0x08023a5a
+0002e670	GUI_GetOrg	exact 1.00 from 0x08023a78
+0002e69c	GUI_DEVICE__GetMemdev	exact 1.00 from 0x08023aa4
+0002e730	GUI_MEMDEV_GetXSize	exact 1.00 from 0x08023b38
+0002e764	GUI_MEMDEV_ReduceYSize	exact 1.00 from 0x08023b6c
+0002e7a4	GUI_MEMDEV_SetOrg	exact 1.00 from 0x08023bac
+0002e814	GUI_MEMDEV_Clear	exact 1.00 from 0x08023c1c
+0002e864	GUI_MEMDEV_CopyToLCD	callgraph 1.00 from 0x08023c6c
+0002e870	WM__PaintWindowAndOverlays	exact 1.00 from 0x08023c78
+0002ee2e	queue_frag_memcpy_thunk	callgraph 1.00 from 0x08024c44
+000308a4	GUI_MEMDEV__DrawBitmapLL	exact 1.00 from 0x08029910
+000310c8	GUI__DrawPixelsRepeat	exact 1.00 from 0x0802a134
+000310f0	GUI__MixColors	callgraph 0.77 from 0x0802a15c
+0003115c	GUI_MEMDEV__DrawBitmapAlpha	exact 1.00 from 0x0802a1c8
+00031f02	Drv_XorPixel	fuzzy 0.81 from 0x0802a9de
+00031f1e	Drv_FillRect	exact 1.00 from 0x0802aa04
+00031f40	Drv_DrawVLine	fuzzy 1.00 from 0x0802aa2a
+00031f4c	Drv_DrawBitLine1BPP	fuzzy 0.83 from 0x0802aa36
+0003208a	Drv_DrawBitLine8BPP	fuzzy 0.84 from 0x0802aba0
+00032160	Drv_DrawBitmap	fuzzy 0.80 from 0x0802acb6
+00032232	Drv_InitContext	exact 1.00 from 0x0802adca
+000322ba	Drv_SetOrg	exact 1.00 from 0x0802ae56
+000322d6	Drv_SetVRAMAddr	exact 1.00 from 0x0802ae76
+000322fe	Drv_SetSize	exact 1.00 from 0x0802aea0
+00032316	Drv_SetVSize	exact 1.00 from 0x0802aeba
+00032350	Drv_Init	exact 1.00 from 0x0802aef8
+0003237c	Drv_SetLUTEntry	exact 1.00 from 0x0802af24
+00032418	Drv_GetBitsPerPixel	exact 1.00 from 0x0802afbc
+00032c54	GUI__GetStreamBuffer	exact 1.00 from 0x0802bcf0
+00032d2c	LCD_GetMaxBPP	exact 1.00 from 0x0802bf74
+00032d60	GUI__DrawBitmapStream	fuzzy 0.93 from 0x0802bac4
+00032f8c	LCD_DrawBitmapClip	exact 1.00 from 0x0802bd94
+00033008	GUI__ConvertBitmapLine	exact 1.00 from 0x0802be10
+0003316c	GUI__DrawBitmapDev	exact 1.00 from 0x0802bfa8
+0003356c	_sys_exit	exact 1.00 from 0x0802ffec
+00033740	WM__MoveWindowEx	fuzzy 1.00 from 0x0802c988
+000338f0	GUI__FreeStreamBuffer	exact 1.00 from 0x0802cb38
+0003391a	GUI__CompactPixels	exact 1.00 from 0x0802cb62
+00033ab0	WM__UpdateChildPositions	exact 1.00 from 0x0802ce9c
+00033c28	LCD_GetXSize	exact 1.00 from 0x0802d014
+00033c50	LCD_GetYSize	exact 1.00 from 0x0802d03c
+00033c78	WM_MoveTo	exact 1.00 from 0x0802d064
+00033c7e	WM_MoveTo_body	exact 1.00 from 0x0802d06a
+00033cc4	WM__SetDesktopOpaque	exact 1.00 from 0x0802d0b0
+00033cec	WM__DetachWindow	exact 1.00 from 0x0802d0d8
+00033e00	WM_MoveWindow	exact 1.00 from 0x0802d1ec
+00033f04	WM_SetDesktopColor	exact 1.00 from 0x0802d2f0
+00033f14	GUI_SetDefault	exact 1.00 from 0x0802d300
+00033f54	LCD_SetLUTEntryEx	exact 1.00 from 0x0802d340
+00033f86	WM__ForEachChild	exact 1.00 from 0x0802d372
+00034078	WM__SendMsgNoData	exact 1.00 from 0x0802d464
+0003408c	GUI_SetPenSize	exact 1.00 from 0x0802d478
+000340a8	GUI_SetTextAlign	exact 1.00 from 0x0802d494
+000340e4	WM__MoveWindowLocked	exact 1.00 from 0x0802d4d0
+00034102	WM__MoveWindow	exact 1.00 from 0x0802d4ee
+00034202	WM__MoveRectRecursive	exact 1.00 from 0x0802d5ee
+0003427c	WM__InvalidateParent	exact 1.00 from 0x0802d668
+000342a8	GUI__DispCharMono	fuzzy 0.96 from 0x0802d7d4
+000343e0	GUI_MEMDEV__DrawBitLine	exact 1.00 from 0x0802d90c
+00034508	GUI_MEMDEV__FillRect	exact 1.00 from 0x0802da34
+000348a8	GUI_MEMDEV__DrawHLine	exact 1.00 from 0x0802db4c
+000348ae	GUI_MEMDEV__DrawHLine_body	exact 1.00 from 0x0802db52
+000349b4	LCD_GetPixelColor	callgraph 1.00 from 0x0802dc58
+000349c4	LCD_GetPixelIndex	exact 1.00 from 0x0802dc68
+00034d24	GUI_MEMDEV__DrawVLine	exact 1.00 from 0x0802dfc8
+00034e24	GUI_MEMDEV__DrawBitmap16	exact 1.00 from 0x0802e0c8
+00034f1c	GUI__memset16	exact 1.00 from 0x0802e1c0
+00034fc4	GUIPROP_DispChar	fuzzy 0.97 from 0x0802e268
+000350b4	GUI__DispCharsProp	fuzzy 0.91 from 0x0802e358
+0003519c	GUIPROP__FindChar	fuzzy 1.00 from 0x0802e43c
+000351b8	GUI_UC__GetNumBytesDiff	exact 1.00 from 0x0802e458
+000351d0	GUI__DrawBitmapCached	exact 1.00 from 0x0802e54c
+000352a8	GUI__AlphaBlendColor	exact 1.00 from 0x0802e624
+0003531c	GUI__AllocAlphaBuffer	exact 1.00 from 0x0802e698
+000355ac	GUIPROP_DispCharEx	fuzzy 1.00 from 0x0802e928
+00035724	GUI_MEMDEV__GetBitLine	fuzzy 1.00 from 0x0802e9e8
+000357dc	GUIPROP_DispChar2	fuzzy 1.00 from 0x0802eb50
+0003588c	GUIPROP__FindChar2	callgraph 1.00 from 0x0802ec00
+000358a8	WM__DesktopCallback	exact 1.00 from 0x0802ec1c
+0003596c	GUI_Clear	exact 1.00 from 0x0802ece0
+000359dc	LCD__FillRectHook	exact 1.00 from 0x0802ed50
+00035c08	LCD__DrawBitLineHook	fuzzy 0.93 from 0x0802ee98
+00035e44	GUI_MEMDEV__XorPixel	exact 1.00 from 0x0802efc4
+00035ec4	GUI_MEMDEV__SetPixel16	exact 1.00 from 0x0802f044
+00035f40	GUI_MEMDEV__SetUsage	exact 1.00 from 0x0802f0c0
+00035fb8	GUI__DrawBitmap4bpp	exact 1.00 from 0x0802f138
+00036118	GUI__WrapGetNumChars	exact 1.00 from 0x0802f310
+0003618c	GUI_MEMDEV__SetPixelIndex	exact 1.00 from 0x0802f384
+00036200	GUI_MEMDEV__SetPixelIndex_body	exact 1.00 from 0x0802f3f8
+00036274	GUI_TIMER_Exec	exact 1.00 from 0x0802f46c
+00036354	GUI__FindNearestColor	exact 1.00 from 0x0802f54c
+000363c4	LCD_GetNumColors	exact 1.00 from 0x0802f5bc
+000363ec	LCD_GetPalette	exact 1.00 from 0x0802f5e4
+00036410	GUI__CalcColorDist	exact 1.00 from 0x0802f608
+0003651c	GUIPROP_GetCharDistX	fuzzy 0.95 from 0x0802f710
+0003657c	GUI__ColorConvertBuffer	exact 1.00 from 0x0802f770
+000365d8	GUI__CopyStride	exact 1.00 from 0x0802f7cc
+00036634	LCD_GetBitsPerPixel	exact 1.00 from 0x0802f828
+000366d8	GUI__DispCharsAligned	exact 1.00 from 0x0802f8cc
+00036764	GUI__GetClipRectOfWin	exact 1.00 from 0x0802f958
+000367e8	GUI_MEMDEV__GetPixelIndex16	exact 1.00 from 0x0802f9dc
+00036828	GUI_MEMDEV__GetPixelIndex32	exact 1.00 from 0x0802fa1c
+000368a8	GUI__CopyStride2	exact 1.00 from 0x0802fad8
+000368e2	GUI__GetStringDistXEx	exact 1.00 from 0x0802fb12
+00036954	GUIPROP_GetCharInfo	fuzzy 1.00 from 0x0802fb84
+0003698c	LCD_SetBkColorIndex	exact 1.00 from 0x0802fbbc
+000369c4	LCD_SetColorIndex	exact 1.00 from 0x0802fbf4
+00036a9c	WM__ForwardTimer	exact 1.00 from 0x0802fd00
+00036ad0	WM_SendMessage	exact 1.00 from 0x0802fd34
+00036ad6	WM_SendMessage_body	fuzzy 1.00 from 0x0802fd3a
+00036c58	GUI__ReleaseResources	exact 1.00 from 0x0802fe08
+00036c80	__scatterload	exact 1.00 from 0x0802fe30
+00036df8	__cpp_initialize__aeabi_	exact 1.00 from 0x0802ff4c
+00036e10	LCD_GetPaletteEntry	exact 1.00 from 0x0802ff64
+00036e6c	__rt_entry	exact 1.00 from 0x0802ffbc
+00036e86	__rt_lib_init	callgraph 1.00 from 0x0802ffd6
+00036e8a	exit_thunk	callgraph 1.00 from 0x0802ffda
+00036e90	exit	fuzzy 1.00 from 0x0802ffe0
+00036f54	GUI__FreeLink1	exact 1.00 from 0x080300b8
+00036f68	GUI__FreeLink2	exact 1.00 from 0x080300cc
+00036fd0	GUIPROP__HasChar	exact 1.00 from 0x08030140
+00037064	GUI_MEMDEV__DrawBitmap16_thunk	exact 1.00 from 0x080301ec
+00014fbe	Ui_CountActiveChannels	gapfill 0.78 from 0x0800c37e
+00015124	Ui_ActiveMaskFrom	gapfill 0.82 from 0x0800c4e6
+0001516a	Ui_UpdateScroll	gapfill 0.64 from 0x0800c53e
+00015442	Ui_PrevActiveChannel	gapfill 0.43 from 0x0800ca06
+000154f4	Ui_NextActiveChannel	gapfill 0.45 from 0x0800caee
+00015706	Ui_DrawPercentText	gapfill 0.59 from 0x0800cbe2
+000157fa	Ui_DrawRowNoBattery	gapfill 0.42 from 0x0800ce3a
+000158b6	Ui_SelectChannel	gapfill 0.42 from 0x0800cf34
+0001598a	Ui_SelectChannel2	gapfill 0.43 from 0x0800d0b8
+00015f54	Ui_DrawCursor	gapfill 0.53 from 0x0800d7c8
+00015ff4	Ui_DrawCursorCompact	gapfill 0.53 from 0x0800d8de
+000160b8	Ui_DrawHeader	gapfill 0.80 from 0x0800d988
+00016138	Ui_DrawStatusBar	gapfill 0.43 from 0x0800da24
+000162fe	Ui_ClearValueBox	gapfill 0.64 from 0x0800dd44
+00016744	Ui_DrawSummaryBars	gapfill 0.66 from 0x0800e218
+00016a54	Ui_DrawTitle	gapfill 0.47 from 0x0800e5ca
+00016b56	Ui_DrawScrollArrows	gapfill 0.78 from 0x0800e700
+00016e8c	Text_DrawAligned	gapfill 0.73 from 0x0800eaa0
+0001714e	Text_DrawGradientAligned	gapfill 0.78 from 0x0800ed8c
+0001735e	Text_DrawWrapped	gapfill 0.72 from 0x0800ef78
+000174ec	Ui_RestorePrevScreen	gapfill 1.00 from 0x0800f134
+00017800	Gui_Step	gapfill 0.58 from 0x0800f52c
+00017e0c	Job_AnyChannelPresent	gapfill 0.56 from 0x0800fc00
+0001801c	Job_StartAll	gapfill 0.63 from 0x0800fe9a
+000180be	Key_OnEvent	gapfill 0.64 from 0x0800fefc
+00018336	Job_DispatchStarts	gapfill 0.72 from 0x0801021e
+00018dc6	Ui_OnKeyWake	gapfill 0.78 from 0x08010b42
+00018e06	Ui_ShowMainWindow	gapfill 0.42 from 0x08010e64
+000208ae	vPortSVCHandler	gapfill 0.54 from 0x0801ecae
+00027650	IRQ000_Handler	vector 16
+0002765e	IRQ001_Handler	vector 17
+0002766c	IRQ002_Handler	vector 18
+0002767a	IRQ003_Handler	vector 19
+00027688	IRQ004_Handler	vector 20
+00027696	IRQ005_Handler	vector 21
+000276a4	IRQ006_Handler	vector 22
+000276b2	IRQ007_Handler	vector 23
+000276c0	IRQ008_Handler	vector 24
+000276ce	IRQ009_Handler	vector 25
+000276dc	IRQ010_Handler	vector 26
+000276ea	IRQ011_Handler	vector 27
+000276f8	IRQ012_Handler	vector 28
+00027706	IRQ013_Handler	vector 29
+00027714	IRQ014_Handler	vector 30
+00027722	IRQ015_Handler	vector 31
+00027730	IRQ016_Handler	vector 32
+0002773e	IRQ017_Handler	vector 33
+0002774c	IRQ018_Handler	vector 34
+0002775a	IRQ019_Handler	vector 35
+00027768	IRQ020_Handler	vector 36
+00027776	IRQ021_Handler	vector 37
+00027784	IRQ022_Handler	vector 38
+00027792	IRQ023_Handler	vector 39
+000277a0	IRQ024_Handler	vector 40
+000277ae	IRQ025_Handler	vector 41
+000277bc	IRQ026_Handler	vector 42
+000277ca	IRQ027_Handler	vector 43
+000277d8	IRQ028_Handler	vector 44
+000277e6	IRQ029_Handler	vector 45
+000277f4	IRQ030_Handler	vector 46
+00027802	IRQ031_Handler	vector 47
+00027810	IRQ032_Handler	vector 48
+00027820	IRQ033_Handler	vector 49
+00027830	IRQ034_Handler	vector 50
+00027840	IRQ035_Handler	vector 51
+00027850	IRQ036_Handler	vector 52
+00027860	IRQ037_Handler	vector 53
+00027870	IRQ038_Handler	vector 54
+00027880	IRQ039_Handler	vector 55
+00027890	IRQ040_Handler	vector 56
+000278a0	IRQ041_Handler	vector 57
+000278b0	IRQ042_Handler	vector 58
+000278c0	IRQ043_Handler	vector 59
+000278d0	IRQ044_Handler	vector 60
+000278e0	IRQ045_Handler	vector 61
+000278f0	IRQ046_Handler	vector 62
+00027900	IRQ047_Handler	vector 63
+00027910	IRQ048_Handler	vector 64
+00027920	IRQ049_Handler	vector 65
+00027930	IRQ050_Handler	vector 66
+00027940	IRQ051_Handler	vector 67
+00027950	IRQ052_Handler	vector 68
+00027960	IRQ053_Handler	vector 69
+00027970	IRQ054_Handler	vector 70
+00027980	IRQ055_Handler	vector 71
+00027990	IRQ056_Handler	vector 72
+000279a0	IRQ057_Handler	vector 73
+000279b0	IRQ058_Handler	vector 74
+000279c0	IRQ059_Handler	vector 75
+000279d0	IRQ060_Handler	vector 76
+000279e0	IRQ061_Handler	vector 77
+000279f0	IRQ062_Handler	vector 78
+00027a00	IRQ063_Handler	vector 79
+00027a10	IRQ064_Handler	vector 80
+00027a20	IRQ065_Handler	vector 81
+00027a30	IRQ066_Handler	vector 82
+00027a40	IRQ067_Handler	vector 83
+00027a50	IRQ068_Handler	vector 84
+00027a60	IRQ069_Handler	vector 85
+00027a70	IRQ070_Handler	vector 86
+00027a80	IRQ071_Handler	vector 87
+00027a90	IRQ072_Handler	vector 88
+00027aa0	IRQ073_Handler	vector 89
+00027ab0	IRQ074_Handler	vector 90
+00027ac0	IRQ075_Handler	vector 91
+00027ad0	IRQ076_Handler	vector 92
+00027ae0	IRQ077_Handler	vector 93
+00027af0	IRQ078_Handler	vector 94
+00027b00	IRQ079_Handler	vector 95
+00027b10	IRQ080_Handler	vector 96
+00027b20	IRQ081_Handler	vector 97
+00027b30	IRQ082_Handler	vector 98
+00027b40	IRQ083_Handler	vector 99
+00027b50	IRQ084_Handler	vector 100
+00027b60	IRQ085_Handler	vector 101
+00027b70	IRQ086_Handler	vector 102
+00027b80	IRQ087_Handler	vector 103
+00027b90	IRQ088_Handler	vector 104
+00027ba0	IRQ089_Handler	vector 105
+00027bae	IRQ090_Handler	vector 106
+00027bbc	IRQ091_Handler	vector 107
+00027bca	IRQ092_Handler	vector 108
+00027bd8	IRQ093_Handler	vector 109
+00027be6	IRQ094_Handler	vector 110
+00027bf4	IRQ095_Handler	vector 111
+00027c02	IRQ096_Handler	vector 112
+00027c10	IRQ097_Handler	vector 113
+00027c1e	IRQ098_Handler	vector 114
+00027c2c	IRQ099_Handler	vector 115
+00027c3a	IRQ100_Handler	vector 116
+00027c48	IRQ101_Handler	vector 117
+00027c56	IRQ102_Handler	vector 118
+00027c64	IRQ103_Handler	vector 119
+00027c72	IRQ104_Handler	vector 120
+00027c80	IRQ105_Handler	vector 121
+00027c8e	IRQ106_Handler	vector 122
+00027c9c	IRQ107_Handler	vector 123
+00027caa	IRQ108_Handler	vector 124
+00027cb8	IRQ109_Handler	vector 125
+00027cc6	IRQ110_Handler	vector 126
+00027cd4	IRQ111_Handler	vector 127
+00027ce2	IRQ112_Handler	vector 128
+00027cf0	IRQ113_Handler	vector 129
+00027d00	IRQ114_Handler	vector 130
+00027d10	IRQ115_Handler	vector 131
+00027d1e	IRQ116_Handler	vector 132
+00027d30	IRQ117_Handler	vector 133
+00027d3e	IRQ118_Handler	vector 134
+00027d4c	IRQ119_Handler	vector 135
+00027d5a	IRQ120_Handler	vector 136
+00027d68	IRQ121_Handler	vector 137
+00027d76	IRQ122_Handler	vector 138
+00027d84	IRQ123_Handler	vector 139
+00027d92	IRQ124_Handler	vector 140
+00027da0	IRQ125_Handler	vector 141
+00027dae	IRQ126_Handler	vector 142
+00027dbc	IRQ127_Handler	vector 143
+00027dca	IRQ128_Handler	vector 144
+00027f38	IRQ129_Handler	vector 145
+00028172	IRQ130_Handler	vector 146
+0002821a	IRQ131_Handler	vector 147
+000283fc	IRQ132_Handler	vector 148
+000370a0	IRQ133_Handler	vector 149
+000370a4	IRQ134_Handler	vector 150
+000370a8	IRQ135_Handler	vector 151
+000284f0	IRQ136_Handler	vector 152
+00028778	IRQ137_Handler	vector 153
+000289c6	IRQ138_Handler	vector 154
+00028bcc	IRQ139_Handler	vector 155
+00028cd4	IRQ140_Handler	vector 156
+00028e5c	IRQ141_Handler	vector 157
+00028ff0	IRQ142_Handler	vector 158
+000290a0	IRQ143_Handler	vector 159
+0001480c	Ui_DrawGradientTextEx	
+0001487c	Ui_LogoWin_Callback	
+00014972	Ui_DrawElapsedTime	
+0001523e	Ui_SyncChannelLayout	
+000155b8	Ui_DrawPercentText2	
+00015600	Ui_DrawBatteryGauge	
+00015ab2	Ui_DrawRowBars	
+00016ac4	Ui_ClearFooter	
+00017e38	Job_FirstBusyChannel	
+0001805a	Job_ModeFromSelection	
+000183d8	Job_UpdateRunFlags	
+00018a7e	Ui_ShowBootScreen	
+00018ad0	Ui_MainWin_Callback	
+00018dd0	Ui_ShowMainScreen	
+00018e9e	Lcd_SpiWrite	wait TX empty, write SPI data register
+00018eb2	Lcd_SpiWaitIdle	
+00018ec2	Lcd_GpioInit	
+00018f96	Lcd_WriteCommand	
+00018fa4	Lcd_WritePixels	repeat a 16-bit colour N times
+00018ff0	Lcd_WriteData	
+00019016	Lcd_SetWindow	column/row address set (0x2A/0x2B/0x2C)
+000191fc	Lcd_BeginWrite	
+0001921c	Lcd_EndWrite	
+0001925e	Lcd_FillRect	
+0001942a	_printf_pad	
+000199cc	SlaveUpdate_Evaluate	
+00019b20	SlaveLink_HandleReply	
+00019c9a	SlaveUpdate_Process	
+0001a2aa	Boot_CheckMagic	
+0001a50c	PcCmd_AppUpdateReset	
+0001a622	Charger_GetMode	
+0001a660	Device_GetInfo	
+0001a7bc	Charger_GetStatus	
+0001a800	Charger_SetInputPowerLimit	
+0001a900	Menu_FmtMode	
+0001a92a	Menu_FmtBatteryType	
+0001a9ec	Menu_GetItem	
+0001ab44	Menu_FormatValue	
+0001abd4	Menu_SetValue	
+0001acd8	Menu_OnSelect	
+0001aec0	Settings_CommitIfChanged	
+0001aefc	Settings_LoadToEdit	
+0001ba28	Ui_FmtBatteryType	
+0001bac8	Ui_FmtChannelState	
+0001bd18	Ui_DrawDetailGrid	
+0001c1ae	Detail_DrawState	
+0001c26a	Detail_DrawEnergyAuto	
+0001c2c8	Detail_GetChannel	
+0001c2f0	Detail_DrawChargeEnergy	
+0001c60e	Detail_DrawCapacity	
+0001c77a	Detail_DrawElapsed	
+0001c820	Detail_Paint	
+0001cb12	Detail_DrawEnergy	
+0001cb3a	Detail_DrawEnergyPower	
+0001cb7c	Detail_PaintCycle	
+0001cef6	Detail_DrawEnergyPair	
+0001cf26	Detail_DrawDischargeEnergy	
+0001cf3e	Detail_DrawCapacityPair	
+0001cf6e	Detail_DrawChemistry	
+0001d066	Detail_DrawVoltCurrent	
+0001d0c2	Detail_Callback	
+0001d150	Ui_ShowDetailScreen	
+0001d3d4	Ui_ShowMessageScreen	
+0001d442	Msg_Callback	
+0001d73a	Menu_IsChecked	
+0001d772	Menu_RedrawAll	
+0001d832	Menu_IsRedraw	
+0001d852	Menu_DrawItem	
+0001daea	Menu_OnKey	
+0001e0dc	Menu_IsChanged	
+0001e25a	List_IsSelected	
+0001e2b0	List_IsMarked	
+0001e62c	List_Callback	
+0001e8ba	Value_OnKey	
+0001eace	Value_Callback	
+0001ef1c	Ui_ShowAboutScreen	
+0001f1a6	Unlock_OnKey	
+0001f474	Ui_ShowUnlockScreen	
+0001f5b0	Ui_FactoryWin_Callback	
+0001f8bc	Ui_ShowSelfCheckScreen	
+0001fc20	Key_GetEvent	
+0001fd04	Key_SetRepeatRate	
+0001fd1c	Key_Scan	
+0001fd6c	xTaskCreateStatic	FreeRTOS (with configASSERT)
+0001ff0c	vTaskDelay	FreeRTOS
+0001ff44	prvAddTaskToReadyList_frag	
+00020136	vTaskSwitchContext	FreeRTOS
+00020188	vTaskPlaceOnEventList	FreeRTOS
+000201c4	xTaskRemoveFromEventList	FreeRTOS
+00020222	xTaskCheckForTimeOut	FreeRTOS
+000202e4	xTaskPriorityInherit	FreeRTOS (mutexes in use)
+00020376	xTaskPriorityDisinherit	FreeRTOS
+000204a0	Board_GpioInit	
+00020630	Backlight_SetDuty	Timer A channel 7 compare
+00020676	Led_Breathe	
+00020744	pxPortInitialiseStack	FreeRTOS port (ARM_CM4F)
+00020794	xPortStartScheduler	FreeRTOS port
+0002083a	vPortEnterCritical	FreeRTOS port
+0002086c	vPortExitCritical	FreeRTOS port
+000208bc	vPortValidateInterruptPriority	FreeRTOS port
+00020924	vPortSetupTimerInterrupt	SysTick = SystemCoreClock/1000
+00020cd0	PORT_Init	hc32f46x_gpio.c line 278
+00020e72	PORT_DebugPortSetting	hc32f46x_gpio.c line 400
+00020eca	PORT_SetFunc	hc32f46x_gpio.c line 509 (inferred)
+00020f6c	PORT_SetBits	hc32f46x_gpio.c line 612 (inferred)
+00020fa8	PORT_ResetBits	hc32f46x_gpio.c line 636 (inferred)
+00020fd6	PORT_fn_L725	hc32f46x_gpio.c line 725
+00021176	PWC_Fcg0PeriphClockCmd	hc32f46x_pwc.c line 655
+000211c0	PWC_Fcg1PeriphClockCmd	hc32f46x_pwc.c line 712
+000211fa	PWC_Fcg2PeriphClockCmd	hc32f46x_pwc.c line 761
+00021244	PWC_Fcg3PeriphClockCmd	hc32f46x_pwc.c line 799
+000212e0	SPI_Init	hc32f46x_spi.c
+00021764	SPI_Cmd	hc32f46x_spi.c (inferred)
+0002182e	Buzzer_Tick	key scan and beeper sequencer
+00021844	Buzzer_TimInit	Timer A PWM for the buzzer
+0002198c	User_Task	FreeRTOS task: PC UART link, slave update, watchdog
+00021a26	Board_Init	
+00021ac6	StartTask	
+000220b2	PcUart_RxIrq	byte into 128-byte ring
+000220d2	PcUart_ErrIrq	
+00022100	PcUart_Init	
+000221dc	PcUart_DmaSend	
+00022206	PcUart_ReadRing	
+0002223a	SlaveUart_RxIrq	byte into 256-byte ring
+0002225a	SlaveUart_ErrIrq	
+000222d6	USART_ClearStatus	
+000222f0	SlaveUart_Init	
+000223f2	NVIC_SetPriority_frag	
+00022410	NVIC_EnableIRQ_frag	
+00022416	NVIC_ClearPendingIRQ_frag	
+00022434	Uart_ConfigCommon	
+0002243e	Uart_ConfigCommon_frag1	
+0002244e	Uart_ConfigCommon_frag2	
+0002247c	SlaveUart_DmaSend	
+000224b8	SlaveUart_ReadRing	
+0002250c	Settings_Defaults	
+00022556	Settings_ValidateChannelMask	
+0002258a	Settings_Clamp	
+000225e4	Buzzer_SetVolume	
+00022602	Settings_Apply	
+0002263c	Device_Rename	
+00022660	Option_Set	
+00022684	Settings_CountEnabledChannels	
+000226b4	Settings_SaveIfDirty	
+00022700	Settings_LoadFromFlash	scan 0x40-byte slots from 0x7C000
+0002279e	Key_GpioInit	also frees JTAG pins (PORT_DebugPortSetting 0x1F)
+000227e8	ChainOut_Enable	set port 1 pin 5 after slave handshake
+00022830	TIMERA_BaseInit	hc32f46x_timera.c
+00022930	TIMERA_Cmd	hc32f46x_timera.c (inferred)
+0002297e	TIMERA_IrqCmd	hc32f46x_timera.c (inferred)
+000229d4	TIMERA_CompareInit	hc32f46x_timera.c
+00022bb6	TIMERA_SetCompareValue	hc32f46x_timera.c
+00022c34	TIMERA_CompareCmd	hc32f46x_timera.c
+00022d14	TIMERA_fn_22d14	hc32f46x_timera.c
+00023026	Settings_ErasePageIfNeeded	flash 0x7A000
+00024f88	prvPortStartFirstTask	FreeRTOS port
+00025330	CLK_XtalCmd	hc32f46x_clk.c line 539 (inferred)
+000253d0	CLK_HrcCmd	hc32f46x_clk.c line 678 (inferred)
+000253f4	CLK_MpllConfig	hc32f46x_clk.c line 705
+000254da	CLK_MpllCmd	hc32f46x_clk.c line 748
+00025546	CLK_UpllConfig	hc32f46x_clk.c line 783
+0002564e	CLK_UpllCmd	hc32f46x_clk.c line 827
+0002569e	CLK_SetSysClkSource	hc32f46x_clk.c line 868
+000256fe	CLK_SysClkConfig	hc32f46x_clk.c line 955 (bus dividers)
+00025820	CLK_GetClockFreq	hc32f46x_clk.c line 1027
+000258f4	CLK_SetUsbClkSource	hc32f46x_clk.c
+000259ac	CLK_SetPeriClkSource	hc32f46x_clk.c line 1261
+00025a20	CLK_GetFlagStatus	hc32f46x_clk.c
+00025aec	SRAM_SetWait	
+00025b08	EFM_Unlock	keys 0x0123 / 0x3210
+00025b38	EFM_SingleProgram	
+00025b86	EFM_ProgramBuffer	
+00025c42	EFM_WaitReady	
+00025ca0	SRAM_Init	hc32f46x_sram.c line 243
+00025f2a	Usb_BoardInit	
+00025fde	Usb_IrqFrag	
+00026032	Usb_Init	USB FS device core configuration
+00026128	UsbHid_SendReport	
+0002613e	PcLink_Init	
+000261b8	PcLink_RxLoop	
+000262fc	UsbHid_ReadReport	
+00026360	PcLink_HandleFrame	
+00026476	PcLink_Poll	
+00026a0c	USART_FuncCmd	hc32f46x_usart.c (inferred)
+00026c6e	USART_RecData	hc32f46x_usart.c
+00026d88	USART_SetBaudrate	hc32f46x_usart.c
+00026e98	USART_UART_Init	hc32f46x_usart.c
+00026f84	USART_GetStatus	hc32f46x_usart.c
+00026ffc	DMA_fn_26ffc	hc32f46x_dmac.c
+0002705c	DMA_ChannelCmd	hc32f46x_dmac.c line 605 (inferred)
+000270ee	DMA_SetSrcAddress	hc32f46x_dmac.c line 661 (inferred)
+00027202	DMA_SetTransferCnt	hc32f46x_dmac.c line 1409 (inferred)
+000273dc	DMA_InitChannel	hc32f46x_dmac.c line 1533
+00027570	enIrqRegistration	hc32f46x_interrupts.c
+00025320	DDL_AssertHandler	assert_failed(file, line)
+0001a622	PcUart_Poll	PC commands on the 128-byte UART ring
+0002ac28	ADC_Init	hc32f46x_adc.c
+0002ad8c	ADC_AddAdcChannel	hc32f46x_adc.c
+0002b246	ADC_ChannelCmd	hc32f46x_adc.c (inferred)
+0002b2a2	ADC_ConfigChannel	hc32f46x_adc.c (inferred)
+0002b314	ADC_StartConvert	hc32f46x_adc.c (inferred)
+0002b36a	ADC_fn_L899	hc32f46x_adc.c line 899
+0002b454	ADC_fn_L1849	hc32f46x_adc.c line 1849
+0002b53c	ADC_fn_2b53c	hc32f46x_adc.c
+0002b6e4	xQueueGenericCreateStatic	FreeRTOS
+0002b768	xQueueGenericSendFromISR	FreeRTOS
+0002b7f6	xQueueReceive	FreeRTOS
+0002b9e0	TIMER0_BaseInit	hc32f46x_timer0.c
+0002ba5a	TIMER0_Cmd	hc32f46x_timer0.c (inferred)
+0002bbd0	__aeabi_uldivmod	
+0002bcc0	USBD_Init	USB device library
+0002bcf8	USBD_SetupStage	USB device library
+0002bd44	USBD_DataOutStage	USB device library
+0002bdbe	USBD_DataInStage	USB device library
+0002be68	USBD_Reset	USB device library
+0002be96	USBD_Suspend	USB device library
+0002beb4	USBD_Resume	USB device library
+0002bf38	USBD_DevDisconnected	USB device library
+0002bf5e	DCD_Init	USB device library
+0002bff4	DCD_EP_Open	USB device library
+0002c05c	DCD_EP_PrepareRx	USB device library
+0002c09a	DCD_EP_Tx	USB device library
+0002c158	DCD_SetEPStatus	USB device library
+0002c394	__aeabi_ui2d	
+0002c3b0	__aeabi_dmul	
+0002c554	__aeabi_ddiv	
+0002c7ac	__aeabi_d2f	
+0002c83c	__aeabi_dadd	
+0002d5b6	USB_OTG_BSP_Init	USB pins and clock
+0002d6a0	USBD_StdDevReq	USB device library
+0002d810	USBD_StdItfReq	USB device library
+0002d864	USBD_StdEPReq	USB device library
+0002d92c	USBD_GetDescriptor	USB device library
+0002da06	USBD_GetStatus	USB device library
+0002da44	USBD_ParseSetupRequest	USB device library
+0002da7e	USBD_CtlError	USB device library
+0002da9c	USBD_GetString	USB device library
+0002db30	USB_OTG_CoreReset	USB core driver
+0002db82	USB_OTG_WritePacket	USB core driver
+0002dbac	USB_OTG_ReadPacket	USB core driver
+0002dbd0	USB_OTG_GetDeviceSpeed	USB core driver
+0002dc1c	USB_OTG_SelectCore	USB core driver
+0002dce8	USB_OTG_CoreInit	USB core driver
+0002dd5a	USB_OTG_FlushTxFifo	USB core driver
+0002dd8a	USB_OTG_FlushRxFifo	USB core driver
+0002ddc6	USB_OTG_SetCurrentMode	USB core driver
+0002ddec	USB_OTG_CoreInitDev	USB core driver
+0002debe	USB_OTG_EnableDevInt	USB core driver
+0002def4	USB_OTG_EP0Activate	USB core driver
+0002df28	USB_OTG_EPActivate	USB core driver
+0002df8a	USB_OTG_EPDeactivate	USB core driver
+0002dfb6	USB_OTG_EPStartXfer	USB core driver
+0002e0de	USB_OTG_EP0StartXfer	USB core driver
+0002e1be	USB_OTG_EPSetStall	USB core driver
+0002e1e6	USB_OTG_EPClearStall	USB core driver
+0002e236	USB_OTG_EP0_OutStart	USB core driver
+0002ec26	DCD_HandleInEP_ISR	USB device interrupt
+0002ece8	DCD_HandleOutEP_ISR	USB device interrupt
+0002edc0	DCD_WriteEmptyTxFifo	USB device interrupt
+00031f94	Drv_DrawBitLine2BPP	
+0003200e	Drv_DrawBitLine4BPP	
+00032108	Drv_SetPixelIndex	
+00032110	Drv_DrawBitLine16BPP	
+0003212e	Drv_DrawBitLine32BPP	
+000329a0	GUI__DrawCharAA	
+00032cf8	LCD__GetDevFunc	
+000333a4	__decompress_getbyte	Keil
+000333ca	__decompress_refill	Keil
+0003340a	__decompress	Keil LZ decompressor
+00034738	GUI_DEVICE__Update	
+00034790	USBD_HID_Init	EP 0x81/0x01, 64 bytes
+00034880	USBD_HID_DataOut	re-arm OUT endpoint
+00035a84	GUI__InitColorConv	
+00035b24	LCD_GetBitsPerPixelMax	
+00035d34	GUI__ConvertBuffer	
+0003689e	__scatterload_zeroinit	Keil
+00036af0	GUI__GetMemdevRect	
+00036b20	GUI__GetMemdevRect2	
+00036c00	GUI__DrawCharAA_thunk	
+00036d38	GUI__ReleaseResources	
+00036d5c	SystemInit	enables FPU (CPACR)
+00036e30	GUI__TickFrag	
+00025dcc	Wdt_Feed	write 0x0123 / 0x3210 refresh keys
+0002b30a	ADC_SetSeqChannels	sequence A/B channel mask update
+0002b30a	ADC_SetSeqChannels	sequence A/B channel mask update
+00014a68	Ui_frag_00014a68	compiler fragment; callers: Ui_DrawElapsedTime,Ui_DrawVoltage
+00014a6a	Ui_DrawVoltageCurrent_frag_00014a6a	compiler fragment; callers: Ui_DrawVoltageCurrent
+00014a70	nop_00014a70	compiler fragment; callers: Ui_DrawElapsedTime
+00014dfc	nop_00014dfc	compiler fragment; callers: Ui_DrawVoltageCurrent
+00014e08	Ui_DrawVoltageCurrent_frag_00014e08	compiler fragment; callers: Ui_DrawVoltageCurrent
+00014e18	Ui_DrawVoltageCurrent_frag_00014e18	compiler fragment; callers: Ui_DrawVoltageCurrent
+00014e1a	Ui_DrawVoltageCurrent_frag_00014e1a	compiler fragment; callers: Ui_DrawVoltageCurrent
+00014e24	nop_00014e24	compiler fragment; callers: Ui_DrawVoltageCurrent
+00014e4a	Ui_DrawVoltageCurrent_frag_00014e4a	compiler fragment; callers: Ui_DrawVoltageCurrent
+00014e66	Ui_DrawVoltageCurrent_frag_00014e66	compiler fragment; callers: Ui_DrawVoltageCurrent
+00014eaa	Ui_DrawVoltageCurrent_frag_00014eaa	compiler fragment; callers: Ui_DrawVoltageCurrent
+00014ee8	Ui_DrawVoltageCurrent_frag_00014ee8	compiler fragment; callers: Ui_DrawVoltageCurrent
+00014f0c	Ui_DrawVoltageCurrent_frag_00014f0c	compiler fragment; callers: Ui_DrawVoltageCurrent
+00014f1c	Ui_DrawVoltageCurrent_frag_00014f1c	compiler fragment; callers: Ui_DrawVoltageCurrent
+00014f3e	Ui_DrawVoltageCurrent_frag_00014f3e	compiler fragment; callers: Ui_DrawVoltageCurrent
+00014f4c	Ui_frag_00014f4c	compiler fragment; callers: Ui_DrawVoltage,Ui_DrawVoltageCurrent
+00014f5a	Ui_DrawVoltageCurrent_frag_00014f5a	compiler fragment; callers: Ui_DrawVoltageCurrent
+0001541e	Ui_SyncChannelLayout_frag_0001541e	compiler fragment; callers: Ui_SyncChannelLayout
+00015424	Ui_SyncChannelLayout_frag_00015424	compiler fragment; callers: Ui_SyncChannelLayout
+00015430	Ui_SyncChannelLayout_frag_00015430	compiler fragment; callers: Ui_SyncChannelLayout
+000154dc	nop_000154dc	compiler fragment; callers: Ui_PrevActiveChannel
+000154e8	nop_000154e8	compiler fragment; callers: Ui_PrevActiveChannel
+0001559c	Ui_NextActiveChannel_frag_0001559c	compiler fragment; callers: Ui_NextActiveChannel
+000155aa	Ui_NextActiveChannel_frag_000155aa	compiler fragment; callers: Ui_NextActiveChannel
+0001565e	Ui_DrawBatteryGauge_frag_0001565e	compiler fragment; callers: Ui_DrawBatteryGauge
+00015678	Ui_DrawBatteryGauge_frag_00015678	compiler fragment; callers: Ui_DrawBatteryGauge
+00015684	nop_00015684	compiler fragment; callers: Ui_DrawBatteryGauge
+000157ca	Ui_frag_000157ca	compiler fragment; callers: Ui_DrawChannelRow,Ui_DrawPercentText,Ui_DrawPercentText2,Ui_DrawRowNoBattery,Ui_DrawSummaryBars
+000157d2	Ui_frag_000157d2	compiler fragment; callers: Ui_DrawChannelRow,Ui_DrawPercentText2
+000157e0	Ui_frag_000157e0	compiler fragment; callers: Ui_DrawChannelRow,Ui_DrawSummaryBars
+000157e4	Ui_frag_000157e4	compiler fragment; callers: Ui_DrawChannelListCompact,Ui_DrawPercentText
+000157ea	Ui_frag_000157ea	compiler fragment; callers: Ui_DrawChannelRow,Ui_DrawPercentText,Ui_DrawPercentText2,Ui_DrawRowNoBattery
+000157f0	Ui_frag_000157f0	compiler fragment; callers: Ui_DrawChannelRow,Ui_DrawPercentText2
+00015a62	Ui_frag_00015a62	compiler fragment; callers: Ui_SelectChannel,Ui_SelectChannel2
+00015a6a	Ui_frag_00015a6a	compiler fragment; callers: Ui_SelectChannel,Ui_SelectChannel2
+00015a78	nop_00015a78	compiler fragment; callers: Ui_SelectChannel,Ui_SelectChannel2
+00015a86	Ui_frag_00015a86	compiler fragment; callers: Ui_SelectChannel,Ui_SelectChannel2
+00015a9c	Ui_frag_00015a9c	compiler fragment; callers: Ui_SelectChannel,Ui_SelectChannel2
+00015aba	Ui_frag_00015aba	compiler fragment; callers: Ui_SelectChannel,Ui_SelectChannel2
+00015aca	Ui_frag_00015aca	compiler fragment; callers: Ui_SelectChannel,Ui_SelectChannel2
+00015ae0	nop_00015ae0	compiler fragment; callers: Ui_SelectChannel,Ui_SelectChannel2
+00015af6	Ui_frag_00015af6	compiler fragment; callers: Ui_DrawChannelList,Ui_DrawChannelListCompact,Ui_SelectChannel,Ui_SelectChannel2,Ui_SyncChannelLayout
+00015f1c	Ui_DrawChannelListCompact_frag_00015f1c	compiler fragment; callers: Ui_DrawChannelListCompact
+00015f2a	Ui_frag_00015f2a	compiler fragment; callers: Ui_DrawChannelList,Ui_DrawChannelListCompact,Ui_DrawSummaryBars
+00015f34	Ui_DrawChannelListCompact_frag_00015f34	compiler fragment; callers: Ui_DrawChannelListCompact
+00015f38	Ui_DrawChannelList_frag_00015f38	compiler fragment; callers: Ui_DrawChannelList
+00015f40	Ui_frag_00015f40	compiler fragment; callers: Ui_DrawChannelList,Ui_DrawChannelListCompact
+00015f4a	Ui_frag_00015f4a	compiler fragment; callers: Ui_DrawChannelList,Ui_DrawChannelListCompact
+00015fd0	Ui_DrawCursor_frag_00015fd0	compiler fragment; callers: Ui_DrawCursor
+00015fd2	Ui_DrawCursorCompact_frag_00015fd2	compiler fragment; callers: Ui_DrawCursorCompact
+00015fd8	Ui_DrawCursor_frag_00015fd8	compiler fragment; callers: Ui_DrawCursor
+0001604e	Ui_frag_0001604e	compiler fragment; callers: Ui_DrawCursor,Ui_DrawCursorCompact
+00016062	nop_00016062	compiler fragment; callers: Ui_DrawCursor,Ui_DrawCursorCompact
+00016072	nop_00016072	compiler fragment; callers: Ui_DrawCursor,Ui_DrawCursorCompact
+0001607e	Ui_frag_0001607e	compiler fragment; callers: Ui_DrawCursor,Ui_DrawCursorCompact
+0001608e	nop_0001608e	compiler fragment; callers: Ui_DrawCursor,Ui_DrawCursorCompact
+0001609a	Ui_frag_0001609a	compiler fragment; callers: Ui_DrawCursor,Ui_DrawCursorCompact
+000162aa	Ui_DrawStatusBar_frag_000162aa	compiler fragment; callers: Ui_DrawStatusBar
+000162b6	Ui_frag_000162b6	compiler fragment; callers: Ui_DrawHeader,Ui_DrawStatusBar
+000162c2	Ui_DrawStatusBar_frag_000162c2	compiler fragment; callers: Ui_DrawStatusBar
+000162cc	nop_000162cc	compiler fragment; callers: Ui_DrawStatusBar
+000162da	nop_000162da	compiler fragment; callers: Ui_DrawStatusBar
+000162ec	nop_000162ec	compiler fragment; callers: Ui_DrawStatusBar
+000166ec	Ui_DrawChannelDetail_frag_000166ec	compiler fragment; callers: Ui_DrawChannelDetail
+000166f2	nop_000166f2	compiler fragment; callers: Ui_DrawChannelDetail
+00016700	Ui_DrawChannelDetail_frag_00016700	compiler fragment; callers: Ui_DrawChannelDetail
+0001670a	Ui_frag_0001670a	compiler fragment; callers: Ui_DrawChannelDetail,Ui_LogoWin_Callback
+00016714	Ui_frag_00016714	compiler fragment; callers: Ui_DrawChannelDetail,Ui_LogoWin_Callback
+00016728	nop_00016728	compiler fragment; callers: Ui_DrawChannelDetail
+00016734	nop_00016734	compiler fragment; callers: Ui_DrawChannelDetail
+0001673e	Ui_DrawChannelDetail_frag_0001673e	compiler fragment; callers: Ui_DrawChannelDetail
+00016994	nop_00016994	compiler fragment; callers: Ui_DrawSummaryBars
+000169ac	nop_000169ac	compiler fragment; callers: Ui_DrawSummaryBars
+000169be	nop_000169be	compiler fragment; callers: Ui_DrawSummaryBars
+000169cc	nop_000169cc	compiler fragment; callers: Ui_DrawSummaryBars
+000169e8	nop_000169e8	compiler fragment; callers: Ui_DrawSummaryBars
+000169f4	Ui_DrawSummaryBars_frag_000169f4	compiler fragment; callers: Ui_DrawSummaryBars
+00016a14	Ui_frag_00016a14	compiler fragment; callers: Ui_DrawPercentText,Ui_DrawRowNoBattery
+00016a38	Ui_frag_00016a38	compiler fragment; callers: Ui_DrawCursor,Ui_DrawCursorCompact,Ui_DrawRowBars,Ui_DrawStatusBar,Ui_DrawSummaryBars,Ui_RedrawSummary
+00016a70	Ui_frag_00016a70	compiler fragment; callers: Ui_DrawScrollArrows,Ui_DrawSummaryBars,Ui_DrawTitle
+00016a76	Ui_frag_00016a76	compiler fragment; callers: Ui_DrawGradientTextEx,Ui_DrawScrollArrows,Ui_DrawSummaryBars,Ui_DrawTitle
+00016a7c	Ui_DrawScrollArrows_frag_00016a7c	compiler fragment; callers: Ui_DrawScrollArrows
+00016a86	nop_00016a86	compiler fragment; callers: Ui_DrawTitle
+00016ae0	nop_00016ae0	compiler fragment; callers: Ui_ClearFooter,Ui_DrawScrollArrows
+00016aec	Ui_frag_00016aec	compiler fragment; callers: Ui_ClearFooter,Ui_DrawScrollArrows
+00017148	Text_DrawAligned_frag_00017148	compiler fragment; callers: Text_DrawAligned
+000172e8	Text_DrawGradientAligned_frag_000172e8	compiler fragment; callers: Text_DrawGradientAligned
+000172ee	Text_DrawWrapped_frag_000172ee	compiler fragment; callers: Text_DrawWrapped
+000172f0	Text_DrawInRect_frag_000172f0	compiler fragment; callers: Text_DrawInRect
+000172f2	Text_frag_000172f2	compiler fragment; callers: Text_DrawAligned,Text_DrawGradientAligned,Text_DrawInRect
+000172f8	nop_000172f8	compiler fragment; callers: Text_DrawInRect
+00017306	nop_00017306	compiler fragment; callers: Text_DrawInRect
+00017316	Text_DrawInRect_frag_00017316	compiler fragment; callers: Text_DrawInRect
+00017326	Text_DrawInRect_frag_00017326	compiler fragment; callers: Text_DrawInRect
+00017332	Text_DrawInRect_frag_00017332	compiler fragment; callers: Text_DrawInRect
+00017336	Text_DrawInRect_frag_00017336	compiler fragment; callers: Text_DrawInRect
+0001746a	nop_0001746a	compiler fragment; callers: Text_DrawGradientAligned,Text_DrawWrapped
+00017474	Text_frag_00017474	compiler fragment; callers: Text_DrawGradientAligned,Text_DrawWrapped
+00017484	Text_DrawWrapped_frag_00017484	compiler fragment; callers: Text_DrawWrapped
+00017770	Ui_LogoWin_Callback_frag_00017770	compiler fragment; callers: Ui_LogoWin_Callback
+00017960	Gui_Step_frag_00017960	compiler fragment; callers: Gui_Step
+00017efe	nop_00017efe	compiler fragment; callers: Job_FirstBusyChannel
+00018014	nop_00018014	compiler fragment; callers: Backlight_IdleTimeout,Job_FirstBusyChannel
+00018062	Job_StartAll_frag_00018062	compiler fragment; callers: Job_StartAll
+0001806a	Job_StartAll_frag_0001806a	compiler fragment; callers: Job_StartAll
+000180b2	Gui_GoHome_frag_000180b2	compiler fragment; callers: Gui_GoHome
+00018320	Key_OnEvent_frag_00018320	compiler fragment; callers: Key_OnEvent
+00018322	Key_OnEvent_frag_00018322	compiler fragment; callers: Key_OnEvent
+0001832a	Key_OnEvent_frag_0001832a	compiler fragment; callers: Key_OnEvent
+00018a44	Boot_frag_00018a44	compiler fragment; callers: Boot_ShowBootMessage,Job_DispatchStarts
+00018a4a	Boot_ShowBootMessage_frag_00018a4a	compiler fragment; callers: Boot_ShowBootMessage
+00018a5a	Boot_ShowBootMessage_frag_00018a5a	compiler fragment; callers: Boot_ShowBootMessage
+00018a64	Boot_ShowBootMessage_frag_00018a64	compiler fragment; callers: Boot_ShowBootMessage
+00018a66	Ui_frag_00018a66	compiler fragment; callers: Boot_ShowBootMessage,Ui_MainWin_Callback
+00018a6c	Boot_ShowBootMessage_frag_00018a6c	compiler fragment; callers: Boot_ShowBootMessage
+00018db0	Ui_frag_00018db0	compiler fragment; callers: Boot_ShowBootMessage,Ui_MainWin_Callback
+00018dba	Ui_frag_00018dba	compiler fragment; callers: Boot_ShowBootMessage,Ui_MainWin_Callback
+00018dc0	Ui_frag_00018dc0	compiler fragment; callers: Boot_ShowBootMessage,Ui_MainWin_Callback
+00018e9c	Lcd_WriteData_frag_00018e9c	compiler fragment; callers: Lcd_WriteData
+00018ea0	frag_00018ea0	compiler fragment; callers: 
+00019054	Gui_frag_00019054	compiler fragment; callers: Gui_Draw,Ui_LogoWin_Callback
+000191d4	Lcd_InitController_thunk_frag_000191d4	compiler fragment; callers: Lcd_InitController_thunk
+000191d8	Lcd_InitController_thunk_frag_000191d8	compiler fragment; callers: Lcd_InitController_thunk
+0001923a	Drv_frag_0001923a	compiler fragment; callers: Drv_DrawBitLine1BPP,Drv_DrawBitLine2BPP,Drv_DrawBitLine4BPP
+0001924e	Drv_frag_0001924e	compiler fragment; callers: Drv_DrawBitLine1BPP,Drv_DrawBitLine4BPP
+00019528	_printf_frag_00019528	compiler fragment; callers: _printf_core,_printf_int,_printf_pad
+00019624	nop_00019624	compiler fragment; callers: _printf_core
+0001973c	Channels_StoreStatus_frag_0001973c	compiler fragment; callers: Channels_StoreStatus
+00019752	Channels_StoreStatus_frag_00019752	compiler fragment; callers: Channels_StoreStatus
+0001982c	Channels_StoreStatus_frag_0001982c	compiler fragment; callers: Channels_StoreStatus
+00019ecc	SlaveUpdate_Process_frag_00019ecc	compiler fragment; callers: SlaveUpdate_Process
+00019ed0	SlaveUpdate_Process_frag_00019ed0	compiler fragment; callers: SlaveUpdate_Process
+00019ef0	Board_GpioInit_frag_00019ef0	compiler fragment; callers: Board_GpioInit
+0001a284	Board_frag_0001a284	compiler fragment; callers: Board_ReadBootFlag,Device_GetInfo,PcCmd_QueryDevice
+0001a298	Board_frag_0001a298	compiler fragment; callers: Board_ReadBootFlag,PcLink_HandleFrame
+0001a4d8	PcLink_HandleFrame_frag_0001a4d8	compiler fragment; callers: PcLink_HandleFrame
+0001a500	PcUart_frag_0001a500	compiler fragment; callers: PcLink_HandleFrame,PcUart_Poll
+0001a52a	PcUart_frag_0001a52a	compiler fragment; callers: PcLink_HandleFrame,PcUart_Poll
+0001a65a	Menu_frag_0001a65a	compiler fragment; callers: Boot_ShowBootMessage,Menu_BuildItems,PcLink_RxLoop,SlaveUpdate_Evaluate,Ui_DrawChannelListCompact
+0001a7fa	Charger_frag_0001a7fa	compiler fragment; callers: Charger_GetStatus,Charger_SetHold,Charger_SetInputPowerLimit
+0001b11c	Usb_frag_0001b11c	compiler fragment; callers: About_Callback,Board_GpioInit,Buzzer_TimInit,Lcd_GpioInit,Menu_OnKey,PcLink_Init,Text_DrawAligned,Ui_ClearGradient,Ui_Dr
+0001b14e	Text_frag_0001b14e	compiler fragment; callers: Text_DrawAligned,Text_DrawGradientAligned,Text_DrawWrapped
+0001bc2c	nop_0001bc2c	compiler fragment; callers: Ui_FmtCapacity
+0001bc3c	nop_0001bc3c	compiler fragment; callers: Ui_FmtCapacity
+0001bcec	nop_0001bcec	compiler fragment; callers: Ui_FmtVoltCurrent
+0001bd02	Detail_frag_0001bd02	compiler fragment; callers: Detail_DrawEnergyAuto,Detail_DrawEnergyPair,Detail_DrawVoltageRise,Ui_FmtMinutesPercent
+0001c134	nop_0001c134	compiler fragment; callers: Ui_DrawDetailGrid
+0001c140	Ui_DrawDetailGrid_frag_0001c140	compiler fragment; callers: Ui_DrawDetailGrid
+0001c148	nop_0001c148	compiler fragment; callers: Ui_DrawDetailGrid
+0001c156	nop_0001c156	compiler fragment; callers: Ui_DrawDetailGrid
+0001c174	Ui_DrawDetailGrid_frag_0001c174	compiler fragment; callers: Ui_DrawDetailGrid
+0001c184	nop_0001c184	compiler fragment; callers: Ui_DrawDetailGrid
+0001c190	Ui_DrawDetailGrid_frag_0001c190	compiler fragment; callers: Ui_DrawDetailGrid
+0001c198	nop_0001c198	compiler fragment; callers: Ui_DrawDetailGrid
+0001c1a4	Ui_DrawDetailGrid_frag_0001c1a4	compiler fragment; callers: Ui_DrawDetailGrid
+0001c224	Detail_frag_0001c224	compiler fragment; callers: Detail_DrawChemistry,Detail_DrawEnergyPower
+0001c22e	Detail_DrawEnergy_frag_0001c22e	compiler fragment; callers: Detail_DrawEnergy
+0001c2ac	Detail_frag_0001c2ac	compiler fragment; callers: Detail_DrawDischargeEnergy,Detail_DrawEnergyAuto
+0001c2b6	Detail_frag_0001c2b6	compiler fragment; callers: Detail_DrawDischargeEnergy,Detail_DrawEnergyAuto
+0001c34c	Detail_frag_0001c34c	compiler fragment; callers: Detail_DrawChargeEnergy,Detail_DrawEnergyAuto,Detail_DrawVoltageRise
+0001c3c8	Detail_frag_0001c3c8	compiler fragment; callers: Detail_DrawCapacityPair,Detail_DrawEnergyPair
+0001c3cc	Detail_frag_0001c3cc	compiler fragment; callers: Detail_DrawChargeEnergy,Detail_DrawVoltageRise
+0001c760	nop_0001c760	compiler fragment; callers: Ui_FmtMinutesPercent,Ui_FmtTimeHMS
+0001c76e	Ui_frag_0001c76e	compiler fragment; callers: Ui_FmtMinutesPercent,Ui_FmtTimeHMS
+0001c7b4	nop_0001c7b4	compiler fragment; callers: Detail_DrawCapacity,Detail_DrawElapsed
+0001cac8	nop_0001cac8	compiler fragment; callers: Detail_Paint
+0001cade	nop_0001cade	compiler fragment; callers: Detail_Paint
+0001caec	nop_0001caec	compiler fragment; callers: Detail_Paint
+0001cb30	Detail_PaintCycle_frag_0001cb30	compiler fragment; callers: Detail_PaintCycle
+0001cb58	Detail_PaintCycle_frag_0001cb58	compiler fragment; callers: Detail_PaintCycle
+0001cb62	Detail_Paint_frag_0001cb62	compiler fragment; callers: Detail_Paint
+0001cb6e	Detail_PaintCycle_frag_0001cb6e	compiler fragment; callers: Detail_PaintCycle
+0001cb72	Detail_frag_0001cb72	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001cb74	Ui_DrawDetailGrid_frag_0001cb74	compiler fragment; callers: Ui_DrawDetailGrid
+0001cb76	Ui_DrawDetailGrid_frag_0001cb76	compiler fragment; callers: Ui_DrawDetailGrid
+0001ce2c	Detail_frag_0001ce2c	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001ce32	nop_0001ce32	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001ce3e	nop_0001ce3e	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001ce48	Detail_frag_0001ce48	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001ce68	Detail_frag_0001ce68	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001ce78	Detail_frag_0001ce78	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001ce8c	Detail_frag_0001ce8c	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001ce8e	Detail_frag_0001ce8e	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001ce94	Detail_frag_0001ce94	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001ce9c	Detail_frag_0001ce9c	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001ceb2	nop_0001ceb2	compiler fragment; callers: Detail_PaintCycle
+0001cebe	Detail_frag_0001cebe	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001cecc	nop_0001cecc	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001ced6	Detail_frag_0001ced6	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001cee6	nop_0001cee6	compiler fragment; callers: Detail_PaintCycle
+0001cf0e	Detail_frag_0001cf0e	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001cf56	Detail_frag_0001cf56	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001cf86	nop_0001cf86	compiler fragment; callers: Detail_PaintCycle
+0001cfa2	Detail_frag_0001cfa2	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001cfc4	Detail_frag_0001cfc4	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001cfe0	Detail_PaintCycle_frag_0001cfe0	compiler fragment; callers: Detail_PaintCycle
+0001cfee	nop_0001cfee	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001d004	nop_0001d004	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001d020	Detail_PaintCycle_frag_0001d020	compiler fragment; callers: Detail_PaintCycle
+0001d040	nop_0001d040	compiler fragment; callers: Detail_PaintCycle
+0001d07e	Detail_frag_0001d07e	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001d082	Detail_frag_0001d082	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001d088	Detail_frag_0001d088	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001d08c	Detail_frag_0001d08c	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001d092	nop_0001d092	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001d0a4	nop_0001d0a4	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001d0a8	nop_0001d0a8	compiler fragment; callers: Detail_Paint
+0001d0b2	nop_0001d0b2	compiler fragment; callers: Detail_Paint,Detail_PaintCycle
+0001d1d0	nop_0001d1d0	compiler fragment; callers: Ui_ShowDetailScreen
+0001d33e	Msg_Callback_frag_0001d33e	compiler fragment; callers: Msg_Callback
+0001d346	frag_0001d346	compiler fragment; callers: 
+0001d3c2	frag_0001d3c2	compiler fragment; callers: 
+0001d3ce	frag_0001d3ce	compiler fragment; callers: 
+0001d436	nop_0001d436	compiler fragment; callers: Ui_ShowMessageScreen
+0001d722	Menu_frag_0001d722	compiler fragment; callers: MenuFactory_GetTitle,Menu_BuildItems,Menu_Callback,Menu_SetValue
+0001d75a	Menu_frag_0001d75a	compiler fragment; callers: Menu_BuildItems,Menu_Callback,Menu_SetValue
+0001d794	Menu_frag_0001d794	compiler fragment; callers: List_OnKey,Menu_OnKey,Menu_RedrawAll,Menu_SetValue,Value_OnKey
+0001d7ac	frag_0001d7ac	compiler fragment; callers: 
+0001d7b6	Menu_Callback_frag_0001d7b6	compiler fragment; callers: Menu_Callback
+0001d7ce	nop_0001d7ce	compiler fragment; callers: Menu_IsChanged,Menu_IsChecked,Menu_IsRedraw
+0001d7d6	frag_0001d7d6	compiler fragment; callers: 
+0001d802	Menu_frag_0001d802	compiler fragment; callers: Menu_Callback,Menu_OnSelect
+0001d81a	Menu_DrawItem_frag_0001d81a	compiler fragment; callers: Menu_DrawItem
+0001dadc	nop_0001dadc	compiler fragment; callers: Menu_DrawItem
+0001dd56	Menu_OnKey_frag_0001dd56	compiler fragment; callers: Menu_OnKey
+0001dd5e	Menu_OnKey_frag_0001dd5e	compiler fragment; callers: Menu_OnKey
+0001dd64	Menu_OnKey_frag_0001dd64	compiler fragment; callers: Menu_OnKey
+0001dd66	Menu_OnKey_frag_0001dd66	compiler fragment; callers: Menu_OnKey
+0001e0ee	Menu_Callback_frag_0001e0ee	compiler fragment; callers: Menu_Callback
+0001e0fc	Menu_frag_0001e0fc	compiler fragment; callers: Menu_Callback,Menu_DrawItem
+0001e104	Menu_frag_0001e104	compiler fragment; callers: Menu_Callback,Menu_RedrawAll
+0001e786	List_frag_0001e786	compiler fragment; callers: List_Callback,List_OnKey
+0001eaa0	Value_OnKey_frag_0001eaa0	compiler fragment; callers: Value_OnKey
+0001eaac	Value_OnKey_frag_0001eaac	compiler fragment; callers: Value_OnKey
+0001eab4	nop_0001eab4	compiler fragment; callers: Value_OnKey
+0001eabe	Value_OnKey_frag_0001eabe	compiler fragment; callers: Value_OnKey
+0001ec16	Value_Callback_frag_0001ec16	compiler fragment; callers: Value_Callback
+0001ec1e	Value_Callback_frag_0001ec1e	compiler fragment; callers: Value_Callback
+0001ec26	Value_frag_0001ec26	compiler fragment; callers: Value_Callback,Value_DrawItem
+0001ec2c	Value_frag_0001ec2c	compiler fragment; callers: Value_Callback,Value_OnKey
+0001ec36	nop_0001ec36	compiler fragment; callers: Value_Callback
+0001ef02	About_Callback_frag_0001ef02	compiler fragment; callers: About_Callback
+0001ef0c	About_Callback_frag_0001ef0c	compiler fragment; callers: About_Callback
+0001ef14	About_Callback_frag_0001ef14	compiler fragment; callers: About_Callback
+0001f45e	Menu_FactorySettings_frag_0001f45e	compiler fragment; callers: Menu_FactorySettings
+0001f464	nop_0001f464	compiler fragment; callers: Menu_FactorySettings
+0001f880	SlaveUpdating_Screen_frag_0001f880	compiler fragment; callers: SlaveUpdating_Screen
+0001f884	SlaveUpdating_Screen_frag_0001f884	compiler fragment; callers: SlaveUpdating_Screen
+0001f88a	SlaveUpdating_Screen_frag_0001f88a	compiler fragment; callers: SlaveUpdating_Screen
+0001fbbc	frag_0001fbbc	compiler fragment; callers: 
+0001fbc2	frag_0001fbc2	compiler fragment; callers: 
+0001fbca	frag_0001fbca	compiler fragment; callers: 
+0001feea	prvAddNewTaskToReadyList_frag_0001feea	compiler fragment; callers: prvAddNewTaskToReadyList
+0001feec	xTaskIncrementTick_frag_0001feec	compiler fragment; callers: xTaskIncrementTick
+0001fef4	nop_0001fef4	compiler fragment; callers: xTaskIncrementTick,xTaskResumeAll
+0001fefe	prvAddCurrentTaskToDelayedList_frag_0001fefe	compiler fragment; callers: prvAddCurrentTaskToDelayedList
+0001ff3c	xTaskIncrementTick_frag_0001ff3c	compiler fragment; callers: vTaskDelay,vTaskPlaceOnEventList,vTaskStartScheduler,xTaskIncrementTick,xTaskRemoveFromEventList,xTaskResumeAll
+0001ff5e	xTaskPriorityDisinherit_frag_0001ff5e	compiler fragment; callers: xTaskPriorityDisinherit
+0002005a	xTaskResumeAll_frag_0002005a	compiler fragment; callers: xTaskResumeAll
+00020064	xTaskIncrementTick_frag_00020064	compiler fragment; callers: xTaskIncrementTick,xTaskResumeAll
+0002006c	nop_0002006c	compiler fragment; callers: xTaskIncrementTick,xTaskResumeAll
+00020078	Gui_frag_00020078	compiler fragment; callers: Gui_KeyScan,Gui_Step
+000201b4	xTaskResumeAll_frag_000201b4	compiler fragment; callers: xTaskResumeAll
+000201b6	xTaskIncrementTick_frag_000201b6	compiler fragment; callers: vTaskDelay,vTaskPlaceOnEventList,vTaskStartScheduler,xTaskCheckForTimeOut,xTaskCreateStatic,xTaskIncrementTick,xTaskPrio
+0002020c	xTaskRemoveFromEventList_frag_0002020c	compiler fragment; callers: xTaskIncrementTick,xTaskRemoveFromEventList,xTaskResumeAll
+000203f2	xTaskPriorityInherit_frag_000203f2	compiler fragment; callers: xTaskPriorityDisinherit,xTaskPriorityInherit
+00020416	xQueueReceive_frag_00020416	compiler fragment; callers: xQueueReceive
+000205fa	nop_000205fa	compiler fragment; callers: Board_GpioInit
+00020608	nop_00020608	compiler fragment; callers: Board_GpioInit
+00020616	nop_00020616	compiler fragment; callers: Board_GpioInit
+00020654	Ui_frag_00020654	compiler fragment; callers: Backlight_IdleTimeout,Ui_MainWin_Callback
+00020eb2	PORT_DebugPortSetting_frag_00020eb2	compiler fragment; callers: PORT_DebugPortSetting
+00020ebe	PORT_DebugPortSetting_frag_00020ebe	compiler fragment; callers: PORT_DebugPortSetting
+00020f5a	PORT_SetFunc_frag_00020f5a	compiler fragment; callers: PORT_SetFunc
+00020f66	assert_00020f66	compiler fragment; callers: PORT_DebugPortSetting,PORT_SetFunc
+00020fa0	assert_00020fa0	compiler fragment; callers: PORT_ResetBits,PORT_SetBits
+00020fd0	assert_00020fd0	compiler fragment; callers: PORT_Init
+0002110e	PORT_frag_0002110e	compiler fragment; callers: PORT_Init,PORT_fn_L725
+00021170	assert_00021170	compiler fragment; callers: PWC_Fcg0PeriphClockCmd
+00021234	nop_00021234	compiler fragment; callers: PWC_Fcg1PeriphClockCmd,PWC_Fcg2PeriphClockCmd,PWC_Fcg3PeriphClockCmd
+0002123e	assert_0002123e	compiler fragment; callers: PWC_Fcg1PeriphClockCmd,PWC_Fcg2PeriphClockCmd,PWC_Fcg3PeriphClockCmd
+000217a4	assert_000217a4	compiler fragment; callers: SPI_Cmd,SPI_Init
+000217aa	lit_000217aa	compiler fragment; callers: SPI_Cmd,SPI_Init
+000217b8	lit_000217b8	compiler fragment; callers: SPI_Cmd,SPI_Init
+00021808	vTaskStartScheduler_frag_00021808	compiler fragment; callers: vTaskStartScheduler
+00021824	frag_00021824	compiler fragment; callers: 
+00021828	PcLink_RxLoop_frag_00021828	compiler fragment; callers: PcLink_RxLoop
+000222d4	SlaveUart_frag_000222d4	compiler fragment; callers: PcUart_ErrIrq,SlaveUart_ErrIrq
+000222dc	SlaveUart_frag_000222dc	compiler fragment; callers: PcUart_ErrIrq,SlaveUart_ErrIrq
+000222de	SlaveUart_frag_000222de	compiler fragment; callers: PcUart_ErrIrq,SlaveUart_ErrIrq
+000223fa	PcUart_frag_000223fa	compiler fragment; callers: PcUart_Init,SlaveUart_Init
+00022402	nop_00022402	compiler fragment; callers: PcUart_Init,SlaveUart_Init
+0002241c	nop_0002241c	compiler fragment; callers: PcUart_Init,SlaveUart_Init
+0002244a	PcUart_frag_0002244a	compiler fragment; callers: PcUart_Init,SlaveUart_Init
+00022454	PcUart_Init_frag_00022454	compiler fragment; callers: PcUart_Init
+00022458	PcUart_frag_00022458	compiler fragment; callers: PcUart_Init,SlaveUart_Init
+0002245e	PcUart_frag_0002245e	compiler fragment; callers: PcUart_Init,SlaveUart_Init
+00022466	PcUart_frag_00022466	compiler fragment; callers: PcUart_Init,SlaveUart_Init
+00022470	PcUart_frag_00022470	compiler fragment; callers: PcUart_Init,SlaveUart_Init
+0002265c	Menu_SetValue_frag_0002265c	compiler fragment; callers: Menu_SetValue
+000226a0	Settings_frag_000226a0	compiler fragment; callers: Settings_LoadFromFlash,Settings_SaveIfDirty
+0002278c	Key_Scan_frag_0002278c	compiler fragment; callers: Key_Scan
+00022812	Settings_frag_00022812	compiler fragment; callers: Settings_ErasePageIfNeeded,Settings_SaveIfDirty
+0002281c	Settings_frag_0002281c	compiler fragment; callers: Settings_ErasePageIfNeeded,Settings_SaveIfDirty
+0002296c	assert_0002296c	compiler fragment; callers: TIMERA_Cmd
+00022974	lit_00022974	compiler fragment; callers: TIMERA_Cmd
+00022bb0	assert_00022bb0	compiler fragment; callers: TIMERA_CompareInit
+00022c20	lit_00022c20	compiler fragment; callers: TIMERA_BaseInit,TIMERA_Cmd,TIMERA_CompareInit,TIMERA_IrqCmd,TIMERA_fn_22d14
+00022ca8	assert_00022ca8	compiler fragment; callers: TIMERA_BaseInit,TIMERA_CompareCmd,TIMERA_SetCompareValue
+00022cae	lit_00022cae	compiler fragment; callers: TIMERA_CompareCmd,TIMERA_SetCompareValue
+00022cb6	lit_00022cb6	compiler fragment; callers: TIMERA_CompareCmd,TIMERA_SetCompareValue
+00022cbe	lit_00022cbe	compiler fragment; callers: TIMERA_CompareCmd,TIMERA_SetCompareValue
+00022cc8	lit_00022cc8	compiler fragment; callers: TIMERA_BaseInit,TIMERA_Cmd,TIMERA_CompareInit,TIMERA_IrqCmd,TIMERA_fn_22d14
+00022cd0	nop_00022cd0	compiler fragment; callers: TIMERA_CompareCmd
+00022cde	lit_00022cde	compiler fragment; callers: TIMERA_IrqCmd,TIMERA_fn_22d14
+00022cfc	assert_00022cfc	compiler fragment; callers: TIMERA_IrqCmd,TIMERA_fn_22d14
+00022d0c	nop_00022d0c	compiler fragment; callers: TIMERA_BaseInit
+00022d8a	nop_00022d8a	compiler fragment; callers: TIMERA_fn_22d14
+00022d92	TIMERA_fn_22d14_frag_00022d92	compiler fragment; callers: TIMERA_fn_22d14
+00022da4	nop_00022da4	compiler fragment; callers: TIMERA_fn_22d14
+00022dac	nop_00022dac	compiler fragment; callers: TIMERA_BaseInit,TIMERA_fn_22d14
+00022db4	TIMERA_fn_22d14_frag_00022db4	compiler fragment; callers: TIMERA_fn_22d14
+0002300c	Settings_LoadFromFlash_frag_0002300c	compiler fragment; callers: Settings_LoadFromFlash
+0002301e	PcCmd_frag_0002301e	compiler fragment; callers: PcCmd_SetFactory,PcCmd_SetSerial
+00023060	Board_Init_frag_00023060	compiler fragment; callers: Board_Init
+00024d56	About_Callback_frag_00024d56	compiler fragment; callers: About_Callback
+00024fa8	xPortStartScheduler_frag_00024fa8	compiler fragment; callers: xPortStartScheduler
+00025324	CLK_HrcCmd_frag_00025324	compiler fragment; callers: CLK_HrcCmd
+00025392	CLK_XtalCmd_frag_00025392	compiler fragment; callers: CLK_XtalCmd
+0002539e	nop_0002539e	compiler fragment; callers: CLK_MpllCmd,CLK_XtalCmd
+000253ae	CLK_frag_000253ae	compiler fragment; callers: CLK_MpllCmd,CLK_XtalCmd
+000253bc	nop_000253bc	compiler fragment; callers: CLK_MpllCmd,CLK_XtalCmd
+000253c4	CLK_UpllCmd_frag_000253c4	compiler fragment; callers: CLK_UpllCmd
+000254c6	assert_000254c6	compiler fragment; callers: CLK_MpllConfig,CLK_UpllConfig
+000254cc	CLK_frag_000254cc	compiler fragment; callers: CLK_MpllConfig,CLK_UpllConfig
+00025532	nop_00025532	compiler fragment; callers: CLK_MpllCmd,CLK_SetUsbClkSource,CLK_UpllCmd,CLK_XtalCmd
+00025540	assert_00025540	compiler fragment; callers: CLK_MpllCmd,CLK_SysClkConfig,CLK_XtalCmd
+00025618	CLK_frag_00025618	compiler fragment; callers: CLK_MpllConfig,CLK_UpllConfig
+00025626	CLK_frag_00025626	compiler fragment; callers: CLK_MpllConfig,CLK_UpllConfig
+00025636	CLK_frag_00025636	compiler fragment; callers: CLK_MpllConfig,CLK_UpllConfig
+000256ec	nop_000256ec	compiler fragment; callers: CLK_SetSysClkSource,CLK_SysClkConfig
+000256f0	nop_000256f0	compiler fragment; callers: CLK_SetUsbClkSource
+000257b6	CLK_frag_000257b6	compiler fragment; callers: CLK_SetSysClkSource,CLK_SysClkConfig
+000257f2	CLK_frag_000257f2	compiler fragment; callers: CLK_SetSysClkSource,CLK_SysClkConfig
+000258e0	nop_000258e0	compiler fragment; callers: CLK_GetClockFreq,CLK_SysClkConfig
+000258ec	nop_000258ec	compiler fragment; callers: CLK_GetClockFreq
+00025a02	assert_00025a02	compiler fragment; callers: CLK_GetClockFreq,CLK_GetFlagStatus,CLK_HrcCmd,CLK_SetPeriClkSource,CLK_SetSysClkSource,CLK_SetUsbClkSource,CLK_UpllCmd
+00025a14	CLK_frag_00025a14	compiler fragment; callers: CLK_MpllCmd,CLK_UpllCmd,CLK_UpllConfig,CLK_XtalCmd
+00025b24	EFM_frag_00025b24	compiler fragment; callers: Buzzer_TimInit,EFM_ProgramBuffer,EFM_SingleProgram,SRAM_SetWait
+00025d86	assert_00025d86	compiler fragment; callers: SRAM_Init
+0002611e	Usb_frag_0002611e	compiler fragment; callers: Usb_BoardInit,Usb_Init
+00026326	PcLink_HandleFrame_frag_00026326	compiler fragment; callers: PcLink_HandleFrame
+00026730	frag_00026730	compiler fragment; callers: 
+000269c8	Uart_ConfigCommon_frag_000269c8	compiler fragment; callers: Uart_ConfigCommon
+000269d2	Uart_ConfigCommon_frag_000269d2	compiler fragment; callers: Uart_ConfigCommon
+000269ee	Uart_ConfigCommon_frag_000269ee	compiler fragment; callers: Uart_ConfigCommon
+000269f8	assert_000269f8	compiler fragment; callers: Uart_ConfigCommon
+000269fe	nop_000269fe	compiler fragment; callers: Uart_ConfigCommon
+00026c00	nop_00026c00	compiler fragment; callers: Uart_ConfigCommon_frag2
+00026c0c	lit_00026c0c	compiler fragment; callers: USART_ClearStatus,Uart_ConfigCommon
+00026c14	lit_00026c14	compiler fragment; callers: USART_ClearStatus,USART_FuncCmd,USART_GetStatus,USART_RecData,Uart_ConfigCommon
+00026c1c	assert_00026c1c	compiler fragment; callers: USART_ClearStatus,USART_GetStatus,USART_RecData,USART_UART_Init,Uart_ConfigCommon_frag1
+00026c64	lit_00026c64	compiler fragment; callers: USART_GetStatus,USART_RecData
+00026e60	USART_frag_00026e60	compiler fragment; callers: USART_SetBaudrate,USART_UART_Init,Uart_ConfigCommon_frag1
+00026e6e	USART_frag_00026e6e	compiler fragment; callers: USART_SetBaudrate,USART_UART_Init,Uart_ConfigCommon_frag1
+00026e80	Uart_frag_00026e80	compiler fragment; callers: USART_SetBaudrate,Uart_ConfigCommon_frag1
+00026e90	USART_frag_00026e90	compiler fragment; callers: USART_SetBaudrate,USART_UART_Init,Uart_ConfigCommon_frag1
+00027034	DMA_ChannelCmd_frag_00027034	compiler fragment; callers: DMA_ChannelCmd
+00027044	assert_00027044	compiler fragment; callers: DMA_ChannelCmd,DMA_SetSrcAddress
+0002704a	lit_0002704a	compiler fragment; callers: DMA_ChannelCmd
+000271cc	lit_000271cc	compiler fragment; callers: DMA_InitChannel
+000271da	assert_000271da	compiler fragment; callers: DMA_fn_26ffc
+000271e0	lit_000271e0	compiler fragment; callers: DMA_fn_26ffc
+000271ee	assert_000271ee	compiler fragment; callers: DMA_InitChannel
+000271f4	lit_000271f4	compiler fragment; callers: DMA_InitChannel
+000274d8	nop_000274d8	compiler fragment; callers: DMA_InitChannel
+000274e0	DMA_InitChannel_frag_000274e0	compiler fragment; callers: DMA_InitChannel
+000274f0	DMA_InitChannel_frag_000274f0	compiler fragment; callers: DMA_InitChannel
+00027500	DMA_InitChannel_frag_00027500	compiler fragment; callers: DMA_InitChannel
+0002750c	DMA_InitChannel_frag_0002750c	compiler fragment; callers: DMA_InitChannel
+0002752c	DMA_InitChannel_frag_0002752c	compiler fragment; callers: DMA_InitChannel
+0002a4e8	Reset_Handler_frag_0002a4e8	compiler fragment; callers: Reset_Handler
+0002ad76	ADC_Init_frag_0002ad76	compiler fragment; callers: ADC_Init
+0002b1d8	nop_0002b1d8	compiler fragment; callers: ADC_AddAdcChannel
+0002b1e0	nop_0002b1e0	compiler fragment; callers: ADC_AddAdcChannel
+0002b1e8	nop_0002b1e8	compiler fragment; callers: ADC_AddAdcChannel
+0002b1f0	nop_0002b1f0	compiler fragment; callers: ADC_AddAdcChannel
+0002b1f8	nop_0002b1f8	compiler fragment; callers: ADC_AddAdcChannel
+0002b200	nop_0002b200	compiler fragment; callers: ADC_AddAdcChannel
+0002b208	nop_0002b208	compiler fragment; callers: ADC_AddAdcChannel
+0002b210	nop_0002b210	compiler fragment; callers: ADC_AddAdcChannel
+0002b218	nop_0002b218	compiler fragment; callers: ADC_AddAdcChannel
+0002b220	nop_0002b220	compiler fragment; callers: ADC_AddAdcChannel
+0002b228	nop_0002b228	compiler fragment; callers: ADC_AddAdcChannel
+0002b230	nop_0002b230	compiler fragment; callers: ADC_AddAdcChannel
+0002b238	nop_0002b238	compiler fragment; callers: ADC_AddAdcChannel
+0002b240	assert_0002b240	compiler fragment; callers: ADC_AddAdcChannel
+0002b298	ADC_frag_0002b298	compiler fragment; callers: ADC_AddAdcChannel,ADC_ChannelCmd,ADC_Init,ADC_StartConvert,ADC_fn_L1849
+0002b358	lit_0002b358	compiler fragment; callers: ADC_StartConvert
+0002b364	assert_0002b364	compiler fragment; callers: ADC_Init,ADC_StartConvert
+0002b3b0	ADC_fn_L899_frag_0002b3b0	compiler fragment; callers: ADC_fn_L899
+0002b3bc	nop_0002b3bc	compiler fragment; callers: ADC_fn_L899
+0002b3cc	assert_0002b3cc	compiler fragment; callers: ADC_ChannelCmd,ADC_ConfigChannel,ADC_fn_L1849,ADC_fn_L899,UsbHid_SendReport
+0002b43a	lit_0002b43a	compiler fragment; callers: ADC_ChannelCmd,ADC_ConfigChannel,ADC_fn_L1849,UsbHid_SendReport
+0002b44c	lit_0002b44c	compiler fragment; callers: ADC_ConfigChannel,ADC_fn_L1849
+0002b758	xQueueGenericReset_frag_0002b758	compiler fragment; callers: xQueueGenericReset
+0002b7ec	xQueueGenericSendFromISR_frag_0002b7ec	compiler fragment; callers: xQueueGenericCreateStatic,xQueueGenericReset,xQueueGenericSendFromISR,xQueueReceive
+0002b918	xQueueReceive_frag_0002b918	compiler fragment; callers: xQueueReceive
+0002b91e	xQueueReceive_frag_0002b91e	compiler fragment; callers: xQueueReceive
+0002b926	nop_0002b926	compiler fragment; callers: xQueueReceive
+0002b930	xQueueReceive_frag_0002b930	compiler fragment; callers: xQueueReceive
+0002b934	xQueueReceive_frag_0002b934	compiler fragment; callers: xQueueReceive
+0002b93e	nop_0002b93e	compiler fragment; callers: xQueueReceive
+0002b94c	xQueueGenericSendFromISR_frag_0002b94c	compiler fragment; callers: prvUnlockQueue,xQueueGenericSendFromISR
+0002b954	xQueueGenericSendFromISR_frag_0002b954	compiler fragment; callers: xQueueGenericSendFromISR
+0002bb78	assert_0002bb78	compiler fragment; callers: TIMER0_Cmd
+0002bb7e	lit_0002bb7e	compiler fragment; callers: TIMER0_Cmd
+0002bee2	USBD_StdDevReq_frag_0002bee2	compiler fragment; callers: USBD_StdDevReq
+0002bef8	USBD_StdDevReq_frag_0002bef8	compiler fragment; callers: USBD_StdDevReq
+0002bf06	frag_0002bf06	compiler fragment; callers: 
+0002bf14	frag_0002bf14	compiler fragment; callers: 
+0002bf22	frag_0002bf22	compiler fragment; callers: 
+0002bf58	UsbHid_ReadReport_frag_0002bf58	compiler fragment; callers: UsbHid_ReadReport
+0002c0d6	USBD_frag_0002c0d6	compiler fragment; callers: USBD_CtlError,USBD_SetupStage
+0002c0ea	frag_0002c0ea	compiler fragment; callers: 
+0002c0ec	frag_0002c0ec	compiler fragment; callers: 
+0002c0fa	USBD_StdEPReq_frag_0002c0fa	compiler fragment; callers: USBD_StdEPReq
+0002c10e	nop_0002c10e	compiler fragment; callers: 
+0002c130	frag_0002c130	compiler fragment; callers: 
+0002c148	USBD_StdDevReq_frag_0002c148	compiler fragment; callers: USBD_StdDevReq
+0002d5ec	USB_OTG_BSP_Init_frag_0002d5ec	compiler fragment; callers: USB_OTG_BSP_Init
+0002d660	USB_frag_0002d660	compiler fragment; callers: USB_OTG_CoreReset,USB_OTG_FlushRxFifo
+0002d918	USBD_StdEPReq_frag_0002d918	compiler fragment; callers: USBD_StdEPReq
+0002d91a	USBD_CtlError_frag_0002d91a	compiler fragment; callers: USBD_CtlError
+0002d920	USBD_frag_0002d920	compiler fragment; callers: USBD_StdEPReq,USBD_StdItfReq
+0002da00	USBD_frag_0002da00	compiler fragment; callers: USBD_GetDescriptor,USBD_StdEPReq,USBD_StdItfReq
+0002da02	USBD_StdDevReq_frag_0002da02	compiler fragment; callers: USBD_StdDevReq
+0002da28	USBD_StdItfReq_frag_0002da28	compiler fragment; callers: USBD_StdItfReq
+0002dadc	USBD_frag_0002dadc	compiler fragment; callers: USBD_GetDescriptor,USBD_GetStatus,USBD_StdDevReq,USBD_StdEPReq
+0002daf0	USBD_DataInStage_frag_0002daf0	compiler fragment; callers: USBD_DataInStage
+0002db00	USBD_DataOutStage_frag_0002db00	compiler fragment; callers: USBD_DataOutStage
+0002db10	USBD_frag_0002db10	compiler fragment; callers: USBD_DataOutStage,USBD_StdDevReq,USBD_StdEPReq,USBD_StdItfReq
+0002db1a	USBD_DataInStage_frag_0002db1a	compiler fragment; callers: USBD_DataInStage
+0002db24	frag_0002db24	compiler fragment; callers: 
+0002dbf6	SlaveLink_FeedByte_frag_0002dbf6	compiler fragment; callers: SlaveLink_FeedByte
+0002dc12	frag_0002dc12	compiler fragment; callers: 
+0002dcd6	USB_OTG_CoreInitDev_frag_0002dcd6	compiler fragment; callers: USB_OTG_CoreInitDev
+0002dd4c	DCD_Init_frag_0002dd4c	compiler fragment; callers: DCD_Init
+0002ddba	USB_frag_0002ddba	compiler fragment; callers: USB_OTG_FlushRxFifo,USB_OTG_FlushTxFifo
+0002e20e	DCD_HandleOutEP_ISR_frag_0002e20e	compiler fragment; callers: DCD_HandleOutEP_ISR
+0002e21a	DCD_HandleOutEP_ISR_frag_0002e21a	compiler fragment; callers: DCD_HandleOutEP_ISR
+0002e22a	DCD_HandleInEP_ISR_frag_0002e22a	compiler fragment; callers: DCD_HandleInEP_ISR
+0002ec10	frag_0002ec10	compiler fragment; callers: 
+0002ec18	frag_0002ec18	compiler fragment; callers: 
+0002eda8	nop_0002eda8	compiler fragment; callers: DCD_HandleInEP_ISR,DCD_HandleOutEP_ISR
+0002ee32	frag_0002ee32	compiler fragment; callers: 
+00031f3a	frag_00031f3a	compiler fragment; callers: 
+00031fee	nop_00031fee	compiler fragment; callers: Drv_DrawBitLine2BPP
+00031ffa	Drv_frag_00031ffa	compiler fragment; callers: Drv_DrawBitLine2BPP,Drv_DrawBitLine4BPP
+00032008	Drv_frag_00032008	compiler fragment; callers: Drv_DrawBitLine1BPP,Drv_DrawBitLine2BPP,Drv_DrawBitLine4BPP
+00032072	nop_00032072	compiler fragment; callers: Drv_DrawBitLine4BPP
+0003207e	nop_0003207e	compiler fragment; callers: Drv_DrawBitLine2BPP,Drv_DrawBitLine4BPP
+0003214c	nop_0003214c	compiler fragment; callers: Drv_DrawBitLine16BPP,Drv_DrawBitLine32BPP
+00032158	Drv_frag_00032158	compiler fragment; callers: Drv_DrawBitLine16BPP,Drv_DrawBitLine32BPP
+00032212	nop_00032212	compiler fragment; callers: Drv_DrawBitmap
+0003221e	nop_0003221e	compiler fragment; callers: Drv_DrawBitmap
+00033390	__decompress_frag_00033390	compiler fragment; callers: __decompress
+00033566	__decompress_frag_00033566	compiler fragment; callers: __decompress,__decompress_refill
+0003390a	WM__MoveWindowEx_frag_0003390a	compiler fragment; callers: WM__MoveWindowEx
+00035dc4	frag_00035dc4	compiler fragment; callers: 
+0003706e	frag_0003706e	compiler fragment; callers: 
+00021844	SystemClock_Init	XTAL + MPLL; PLL multiplier from bootloader flag at 0x404
+0001b11c	__aeabi_memclr	
+00025f2a	Adc_HwInit	ADC1 channels and analog pin
+00025fde	Adc_DmaIrqHandler	accumulate 4 blocks, post to ADC queue
+00026032	Adc_DmaInit	DMA channel 3, 0x1C0 transfers, interrupt
+00026128	Adc_TimerStart	
+0002613e	Adc_Init	queue, Timer0 trigger, DMA
+000261b8	ADC_Task	FreeRTOS task "ADC Task"
+0001fef2	prvAddNewTaskToReadyList_frag_0001fef2	compiler fragment; callers: prvAddNewTaskToReadyList
+00021828	ADC_Task_frag_00021828	compiler fragment; callers: ADC_Task
+0002611e	Adc_frag_0002611e	compiler fragment
+00021828	StartTask_GetTicks	reads the StartTask 10 ms counter
+0001a65a	Board_IsSingle	single-board unit flag
+0001a4d8	PcCmd_GetUID	cmd 0xC8

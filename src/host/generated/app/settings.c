@@ -1,207 +1,229 @@
 /*
- * generated/app/settings.c
+ * app/settings.c
  *
- * Ghidra 12.2 decompiler output (not original source). Function names were
- * assigned during analysis; FUN_xxxxxxxx are still unidentified. DAT_xxxxxxxx
- * are literal-pool constants in flash; see analysis/host/functions.tsv.
- * Address range: 0x0801b2f4 .. 0x0801b524
+ * Ghidra 12.2 decompiler output (not original source), grouped by function
+ * name. Names were assigned during analysis (see analysis/host/); DAT_xxxxxxxx
+ * are literal-pool constants in flash. Compiler-outlined fragments are named
+ * <owner>_frag_<addr> and placed with their owner.
  */
 #include "ghidra_types.h"
 
-// ===== 0801b2f4 Settings_StaticInit
+// ===== 0001a85a Settings_NeedsConfirm
 
-undefined4 Settings_StaticInit(void)
+/* fuzzy 0.97 from 0x08012b6c */
+
+undefined4 Settings_NeedsConfirm(void)
 
 {
-  Settings_ctor(DAT_0801b510 + 0x20,2,DAT_0801b510,0x20);
+  char cVar1;
+  
+  if ((*(char *)(DAT_0001b038 + 8) == '\0') &&
+     (cVar1 = *(char *)(DAT_0001b038 + 9), (cVar1 == '\x03' || cVar1 == '\x01') || cVar1 == '\x02'))
+  {
+    return 0;
+  }
   return 1;
 }
 
-// ===== 0801b30a Settings_ctor
+// ===== 0001a9de Settings_IsCharge
 
-undefined8 Settings_ctor(undefined4 *param_1)
+/* exact 1.00 from 0x08012da2 */
+
+uint Settings_IsCharge(void)
+
+{
+  return -(uint)(*(char *)(DAT_0001b038 + 8) == '\0') >> 0x1f;
+}
+
+// ===== 0001aec0 Settings_CommitIfChanged
+
+void Settings_CommitIfChanged(void)
+
+{
+  byte *pbVar1;
+  int iVar2;
+  undefined4 *puVar3;
+  uint uVar4;
+  uint unaff_r4;
+  bool bVar5;
+  bool bVar6;
+  
+  puVar3 = DAT_0001b038;
+  iVar2 = DAT_0001b030;
+  pbVar1 = (byte *)(DAT_0001b038 + 2);
+  uVar4 = (uint)*(byte *)(DAT_0001b030 + 0x15);
+  bVar5 = uVar4 == *pbVar1;
+  if (bVar5) {
+    uVar4 = (uint)*(byte *)(DAT_0001b030 + 0x16);
+    unaff_r4 = (uint)*(byte *)((int)DAT_0001b038 + 9);
+  }
+  bVar6 = bVar5 && uVar4 == unaff_r4;
+  if (bVar5 && uVar4 == unaff_r4) {
+    bVar6 = *(char *)(DAT_0001b030 + 0x13) == *(char *)((int)DAT_0001b038 + 10);
+  }
+  if (!bVar6) {
+    *(undefined1 *)(DAT_0001b038 + 3) = 1;
+  }
+  *(byte *)(iVar2 + 0x15) = *pbVar1;
+  *(undefined1 *)(iVar2 + 0x16) = *(undefined1 *)((int)puVar3 + 9);
+  *(short *)(iVar2 + 0x1c) = (short)puVar3[1];
+  *(undefined4 *)(iVar2 + 0x30) = *puVar3;
+  *(undefined1 *)(iVar2 + 0x13) = *(undefined1 *)((int)puVar3 + 10);
+  GUI_X_IncTick();
+  return;
+}
+
+// ===== 0001aefc Settings_LoadToEdit
+
+void Settings_LoadToEdit(void)
 
 {
   int iVar1;
-  undefined4 in_stack_00000000;
+  undefined4 *puVar2;
   
-  FlashStore_BaseInit(param_1);
-  *param_1 = DAT_0801b514;
-  iVar1 = FlashStore_Load(param_1);
-  if (iVar1 == 0) {
-    if ((*(byte *)(DAT_0801b510 + 7) == 0) || (0x7f < *(byte *)(DAT_0801b510 + 7))) {
-      Settings_Defaults(param_1);
-    }
-    FlashStore_Save(param_1);
-  }
-  return CONCAT44(in_stack_00000000,param_1);
+  puVar2 = DAT_0001b038;
+  iVar1 = DAT_0001b030;
+  *(undefined1 *)(DAT_0001b038 + 2) = *(undefined1 *)(DAT_0001b030 + 0x15);
+  *(undefined1 *)((int)puVar2 + 9) = *(undefined1 *)(iVar1 + 0x16);
+  puVar2[1] = (uint)*(ushort *)(iVar1 + 0x1c);
+  *puVar2 = *(undefined4 *)(iVar1 + 0x30);
+  *(undefined1 *)((int)puVar2 + 10) = *(undefined1 *)(iVar1 + 0x13);
+  return;
 }
 
-// ===== 0801b344 Settings_Defaults
+// ===== 0002250c Settings_Defaults
 
 void Settings_Defaults(void)
 
 {
   undefined1 *puVar1;
+  undefined4 unaff_r7;
   
-  puVar1 = DAT_0801b510;
-  *DAT_0801b510 = 3;
-  puVar1[1] = 2;
-  puVar1[3] = 1;
-  puVar1[4] = 3;
-  puVar1[4] = 0;
-  puVar1[0x10] = 0;
-  *(undefined2 *)(puVar1 + 0x12) = 0;
-  *(undefined2 *)(puVar1 + 0x14) = 1000;
-  puVar1[0x11] = 0;
-  *(undefined4 *)(puVar1 + 0x18) = 48000;
-  *(undefined4 *)(puVar1 + 0x1c) = 0;
-  __aeabi_memcpy(puVar1 + 7,&DAT_0801b50c,8);
+  puVar1 = DAT_00022774;
+  *DAT_00022774 = 0x80;
+  puVar1[1] = 0xf0;
+  puVar1[3] = 3;
+  puVar1[4] = 2;
+  puVar1[6] = 1;
+  puVar1[7] = 3;
+  puVar1[7] = 0;
+  puVar1[0x13] = 0;
+  puVar1[0x15] = 0;
+  puVar1[0x16] = 0;
+  *(undefined2 *)(puVar1 + 0x1c) = 1000;
+  puVar1[0x14] = 0;
+  *(undefined **)(puVar1 + 0x30) = &DAT_0000bb80;
+  *(undefined4 *)(puVar1 + 0x34) = 0;
+  __aeabi_memcpy(puVar1 + 10,&DAT_00022770,8);
+  GUI_X_IncTick(unaff_r7);
   return;
 }
 
-// ===== 0801b37c Settings_ResetPartial
-
-void Settings_ResetPartial(void)
-
-{
-  undefined1 *puVar1;
-  
-  puVar1 = DAT_0801b510;
-  *DAT_0801b510 = 3;
-  puVar1[1] = 2;
-  puVar1[3] = 1;
-  puVar1[0x10] = 0;
-  *(undefined2 *)(puVar1 + 0x12) = 0;
-  *(undefined2 *)(puVar1 + 0x14) = 1000;
-  puVar1[0x11] = 0;
-  puVar1[4] = 0;
-  FlashStore_Save(puVar1 + 0x20);
-  return;
-}
-
-// ===== 0801b3a2 Settings_ValidateChannelMask
+// ===== 00022556 Settings_ValidateChannelMask
 
 void Settings_ValidateChannelMask(int param_1)
 
 {
-  uint uVar1;
+  undefined1 uVar1;
   uint uVar2;
   uint uVar3;
+  uint uVar4;
   
-  uVar1 = 0;
-  uVar2 = 0xffffffff;
-  for (uVar3 = 0; uVar3 < 8; uVar3 = uVar3 + 1) {
-    if ((((uint)*(ushort *)(param_1 + 0x16) & 1 << (uVar3 & 0xff)) != 0) &&
-       (uVar1 = uVar3, uVar3 == *(byte *)(param_1 + 5))) {
-      uVar2 = uVar3;
+  uVar2 = 0;
+  uVar3 = 0xffffffff;
+  uVar4 = 0;
+  do {
+    if ((((uint)*(ushort *)(param_1 + 0x1e) & 1 << (uVar4 & 0xff)) != 0) &&
+       (uVar2 = uVar4, uVar4 == *(byte *)(param_1 + 8))) {
+      uVar3 = uVar4;
     }
-  }
-  if (uVar2 == 0xffffffff) {
-    if ((int)((uint)*(byte *)(param_1 + 0x16) << 0x1f) < 0) {
-      *(undefined1 *)(param_1 + 5) = 0;
+    uVar1 = (undefined1)uVar2;
+    uVar4 = uVar4 + 1;
+  } while (uVar4 < 8);
+  if (uVar3 == 0xffffffff) {
+    if ((int)((uint)*(ushort *)(param_1 + 0x1e) << 0x1f) < 0) {
+      uVar1 = 0;
     }
-    else {
-      *(char *)(param_1 + 5) = (char)uVar1;
-    }
+    *(undefined1 *)(param_1 + 8) = uVar1;
   }
   return;
 }
 
-// ===== 0801b440 Buzzer_SetVolume
+// ===== 0002258a Settings_Clamp
 
-void Buzzer_SetVolume(int param_1)
-
-{
-  if (param_1 == 3) {
-    *DAT_0801b518 = 1;
-    return;
-  }
-  if (param_1 == 2) {
-    *DAT_0801b518 = 0x32;
-    return;
-  }
-  if (param_1 == 1) {
-    *DAT_0801b518 = 100;
-    return;
-  }
-  *DAT_0801b518 = 10000;
-  return;
-}
-
-// ===== 0801b468 Settings_Apply
-
-/* backlight, buzzer, editor copy */
-
-void Settings_Apply(void)
-
-{
-  undefined1 *puVar1;
-  
-  puVar1 = DAT_0801b510;
-  if (DAT_0801b510[0x13] == '\0') {
-    DAT_0801b510[0x10] = 0;
-  }
-  Backlight_SetLevel(puVar1[1]);
-  Buzzer_SetVolume(*puVar1);
-  Settings_LoadToEdit();
-  return;
-}
-
-// ===== 0801b48a Settings_Save
-
-void Settings_Save(void)
-
-{
-  FlashStore_Save(DAT_0801b51c);
-  return;
-}
-
-// ===== 0801b490 Device_Rename
-
-/* store 8-character name, save settings */
-
-void Device_Rename(undefined4 param_1)
+void Settings_Clamp(void)
 
 {
   int iVar1;
   
-  iVar1 = DAT_0801b510;
-  __aeabi_memcpy(DAT_0801b510 + 7,param_1,8);
-  *(undefined1 *)(iVar1 + 0xf) = 0;
-  FlashStore_Save(iVar1 + 0x20);
-  *DAT_0801b520 = 1;
+  iVar1 = DAT_00022774;
+  if (3 < *(byte *)(DAT_00022774 + 3)) {
+    *(undefined1 *)(DAT_00022774 + 3) = 3;
+  }
+  if (2 < *(byte *)(iVar1 + 4)) {
+    *(undefined1 *)(iVar1 + 4) = 2;
+  }
+  if (3 < *(byte *)(iVar1 + 0x15)) {
+    *(undefined1 *)(iVar1 + 0x15) = 0;
+  }
+  if (7 < *(byte *)(iVar1 + 0x16)) {
+    *(undefined1 *)(iVar1 + 0x16) = 0;
+  }
+  if (*(char *)(iVar1 + 0x15) == '\x01') {
+    if (*(ushort *)(iVar1 + 0x1c) < 0x3e9) goto LAB_000225d2;
+  }
+  else if (*(ushort *)(iVar1 + 0x1c) < 0x5dd) goto LAB_000225d2;
+  *(undefined2 *)(iVar1 + 0x1c) = 1000;
+LAB_000225d2:
+  if (&DAT_0000bb80 < *(undefined **)(iVar1 + 0x30)) {
+    *(undefined **)(iVar1 + 0x30) = &DAT_0000bb80;
+  }
   return;
 }
 
-// ===== 0801b4b6 Option_Set
+// ===== 00022602 Settings_Apply
 
-/* channel enable mask (bit 7 mirrored) */
+void Settings_Apply(void)
 
-undefined4 Option_Set(int param_1)
+{
+  int iVar1;
+  
+  Settings_LoadFromFlash();
+  Settings_Clamp();
+  iVar1 = DAT_00022774;
+  if (*(char *)(DAT_00022774 + 0x16) == '\0') {
+    *(undefined1 *)(DAT_00022774 + 0x13) = 0;
+  }
+  Backlight_SetLevel(*(undefined1 *)(iVar1 + 4));
+  Buzzer_SetVolume(*(undefined1 *)(iVar1 + 3));
+  Settings_LoadToEdit();
+  return;
+}
+
+// ===== 00022660 Option_Set
+
+longlong Option_Set(int param_1,uint param_2)
 
 {
   ushort uVar1;
-  int iVar2;
+  undefined4 unaff_r7;
   
-  iVar2 = DAT_0801b510;
   if (param_1 == 0) {
-    return 0;
+    return (ulonglong)param_2 << 0x20;
   }
-  *(short *)(DAT_0801b510 + 0x16) = (short)param_1;
-  uVar1 = *(ushort *)(iVar2 + 0x16);
-  if ((int)((uint)uVar1 << 0x19) < 0) {
-    *(ushort *)(iVar2 + 0x16) = uVar1 | 0x80;
+  if (param_1 << 0x19 < 0) {
+    uVar1 = (ushort)param_1 | 0x80;
   }
   else {
-    *(ushort *)(iVar2 + 0x16) = uVar1 & 0xff7f;
+    uVar1 = (ushort)param_1 & 0xff7f;
   }
-  Settings_ValidateChannelMask(iVar2);
-  FlashStore_Save(iVar2 + 0x20);
-  return 1;
+  *(ushort *)(DAT_00022774 + 0x1e) = uVar1;
+  Settings_ValidateChannelMask();
+  GUI_X_IncTick();
+  return CONCAT44(unaff_r7,1);
 }
 
-// ===== 0801b4ec Settings_CountEnabledChannels
+// ===== 00022684 Settings_CountEnabledChannels
 
 int Settings_CountEnabledChannels(void)
 
@@ -210,11 +232,196 @@ int Settings_CountEnabledChannels(void)
   uint uVar2;
   
   iVar1 = 0;
-  for (uVar2 = 0; uVar2 < 8; uVar2 = uVar2 + 1) {
-    if (((uint)*(ushort *)(DAT_0801b510 + 0x16) & 1 << (uVar2 & 0xff)) != 0) {
+  uVar2 = 0;
+  do {
+    if (((uint)*(ushort *)(DAT_00022774 + 0x1e) & 1 << (uVar2 & 0xff)) != 0) {
       iVar1 = iVar1 + 1;
     }
-  }
+    uVar2 = uVar2 + 1;
+  } while (uVar2 < 8);
   return iVar1;
+}
+
+// ===== 000226a0 Settings_frag_000226a0
+
+/* compiler fragment; callers: Settings_LoadFromFlash,Settings_SaveIfDirty */
+
+char Settings_frag_000226a0(void)
+
+{
+  char *pcVar1;
+  char cVar2;
+  int iVar3;
+  
+  cVar2 = '\0';
+  iVar3 = 3;
+  do {
+    pcVar1 = (char *)(DAT_00022774 + iVar3);
+    iVar3 = iVar3 + 1;
+    cVar2 = *pcVar1 + cVar2;
+  } while (iVar3 < 0x40);
+  return cVar2;
+}
+
+// ===== 000226b4 Settings_SaveIfDirty
+
+undefined4 Settings_SaveIfDirty(void)
+
+{
+  byte bVar1;
+  byte *pbVar2;
+  char *pcVar3;
+  byte bVar4;
+  undefined4 uVar5;
+  undefined4 in_r3;
+  
+  pcVar3 = DAT_0002277c;
+  if (*DAT_0002277c == '\0') {
+    return in_r3;
+  }
+  vPortEnterCritical();
+  *pcVar3 = '\0';
+  vPortExitCritical();
+  pbVar2 = DAT_00022774;
+  bVar1 = *DAT_00022774;
+  *DAT_00022774 = bVar1 + 1;
+  if (0x7f < (byte)(bVar1 + 1)) {
+    Settings_frag_0002281c(0x7c000);
+    *pbVar2 = 0;
+  }
+  bVar1 = *pbVar2;
+  bVar4 = Settings_frag_000226a0();
+  pbVar2[2] = bVar4;
+  uVar5 = Settings_frag_00022812((uint)bVar1 * 0x40 + 0x7c000,pbVar2,0x40,in_r3);
+  return uVar5;
+}
+
+// ===== 00022700 Settings_LoadFromFlash
+
+/* scan 0x40-byte slots from 0x7C000 */
+
+uint Settings_LoadFromFlash(void)
+
+{
+  int iVar1;
+  uint in_r3;
+  uint uVar2;
+  undefined4 local_10;
+  
+  uVar2 = 0;
+  local_10 = in_r3;
+  while( true ) {
+    Settings_LoadFromFlash_frag_0002300c(&local_10,2,uVar2 * 0x40 + 0x7c000);
+    iVar1 = DAT_00022774;
+    if ((local_10 & 0xff) == 0xff && local_10._1_1_ == -1) break;
+    if ((local_10 & 0xff) != uVar2 || local_10._1_1_ != -0x10) goto LAB_00022760;
+    if (uVar2 == 0x7f) {
+      Settings_LoadFromFlash_frag_0002300c(DAT_00022774,0x40,DAT_00022788);
+      uVar2 = Settings_frag_000226a0();
+      if (*(byte *)(iVar1 + 2) == uVar2) {
+        return local_10;
+      }
+      goto LAB_00022760;
+    }
+    uVar2 = uVar2 + 1;
+    if (0x7f < uVar2) {
+      return local_10;
+    }
+  }
+  if (uVar2 != 0) {
+    Settings_LoadFromFlash_frag_0002300c(DAT_00022774,0x40,DAT_00022784 + uVar2 * 0x40);
+    uVar2 = Settings_frag_000226a0();
+    if (*(byte *)(iVar1 + 2) == uVar2) {
+      return local_10;
+    }
+  }
+LAB_00022760:
+  Settings_Defaults();
+  return local_10;
+}
+
+// ===== 00022812 Settings_frag_00022812
+
+/* compiler fragment; callers: Settings_ErasePageIfNeeded,Settings_SaveIfDirty */
+
+longlong Settings_frag_00022812(void)
+
+{
+  uint unaff_r7;
+  
+  disableIRQinterrupts();
+  EFM_ProgramBuffer();
+  enableIRQinterrupts();
+  return (ulonglong)unaff_r7 << 0x20;
+}
+
+// ===== 0002281c Settings_frag_0002281c
+
+/* compiler fragment; callers: Settings_ErasePageIfNeeded,Settings_SaveIfDirty */
+
+longlong Settings_frag_0002281c(void)
+
+{
+  uint unaff_r7;
+  
+  disableIRQinterrupts();
+  EFM_SingleProgram();
+  enableIRQinterrupts();
+  return (ulonglong)unaff_r7 << 0x20;
+}
+
+// ===== 0002300c Settings_LoadFromFlash_frag_0002300c
+
+/* compiler fragment; callers: Settings_LoadFromFlash */
+
+void Settings_LoadFromFlash_frag_0002300c(int param_1,uint param_2,int param_3)
+
+{
+  uint uVar1;
+  
+  for (uVar1 = 0; uVar1 < param_2; uVar1 = uVar1 + 1) {
+    *(undefined1 *)(param_1 + uVar1) = *(undefined1 *)(param_3 + uVar1);
+  }
+  return;
+}
+
+// ===== 00023026 Settings_ErasePageIfNeeded
+
+/* flash 0x7A000 */
+
+longlong Settings_ErasePageIfNeeded(void)
+
+{
+  int iVar1;
+  uint unaff_r7;
+  
+  iVar1 = Settings_frag_0002281c(0x7a000);
+  if (iVar1 == 0) {
+    Settings_frag_00022812(0x7a000,DAT_00023078,0xc);
+    return (ulonglong)unaff_r7 << 0x20;
+  }
+  return CONCAT44(unaff_r7,1);
+}
+
+// ===== 00023046 Settings_Crc
+
+/* fuzzy 0.86 from 0x0801c60e */
+
+short Settings_Crc(void)
+
+{
+  short sVar1;
+  byte *pbVar2;
+  int iVar3;
+  
+  sVar1 = 0;
+  pbVar2 = DAT_00023078;
+  iVar3 = 10;
+  while (iVar3 != 0) {
+    sVar1 = sVar1 + (ushort)*pbVar2;
+    pbVar2 = pbVar2 + 1;
+    iVar3 = iVar3 + -1;
+  }
+  return sVar1;
 }
 

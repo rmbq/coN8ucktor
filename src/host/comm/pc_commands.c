@@ -1,19 +1,17 @@
 /*
- * pc_commands.c - host side of the PC (ISD Go) link over USB HID.
+ * pc_commands.c - host side of the PC (ISD Go) link, firmware 2.2.0.4.
  *
- * Reconstructed from:
- *   PcLink_Poll        0x0801AD94  (StartTask, every 10 ms)
- *   PcLink_HandleFrame 0x0801ACA4
- *   PcLink_SendReply   0x0801AC66
- *   PcCmd_*            0x08012652 .. 0x080128B6, 0x08011A8A, 0x0801AC8E
- *   Boot_SetMagic      0x0801259E
+ * Reconstructed from the NXHOSTP host (HC32F460):
+ *   PcLink_Poll        0x00026476  (StartTask, every 10 ms; USB HID reports)
+ *   PcLink_HandleFrame 0x00026360
+ *   PcUart_Poll        0x0001A622  (User_Task, same commands on the PC UART)
+ *   PcCmd_*            0x000198B6, 0x0001A318 .. 0x0001A50C
+ * The command set and reply layout are unchanged from 1.0.0.12; the device
+ * ID is now "NXHOSTP", the app version 2.2.0.4, and the boot-request magic
+ * goes to retention SRAM instead of backup registers.
  *
- * The same command set is also served on USART1 by PcUart_HandleByte
- * (0x08020106), polled from User_Task.
- *
- * USB: STM32 USB-FS device library, HID class. A 64-byte report carries
+ * USB: HDSC USB-FS device library, HID class. A 64-byte report carries
  *   report[0] = 2, report[1] = encoded length, report[2..] = link frame.
- * Frames use link_protocol.c with PC address 1 and host address 2.
  */
 #include <stdint.h>
 #include <string.h>
@@ -34,7 +32,7 @@ enum {                          /* request -> reply = request + 1 */
     PC_GUI_QUERY    = 0xFE,
 };
 
-typedef struct {               /* settings block in RAM, 0x2000B678 */
+typedef struct {               /* settings block in RAM */
     uint16_t crc;              /* +0x00 */
     uint16_t factory;          /* +0x02 */
     uint8_t  serial[6];        /* +0x04 */
@@ -42,39 +40,39 @@ typedef struct {               /* settings block in RAM, 0x2000B678 */
 } Settings_t;
 extern Settings_t g_settings;
 
-extern uint16_t Settings_Crc(void);              /* 0x0801C60E */
-extern void     Settings_ErasePage(void);        /* 0x0801C5AA */
-extern int      Settings_WriteVerify(void);      /* 0x0801C5C4 */
-extern void     Device_Rename(const char *name); /* 0x0801B490 */
-extern void     Option_Set(uint16_t v);          /* 0x0801B4B6 */
-extern int      Gui_Query(uint8_t what, uint8_t *out); /* 0x0800F4D6 */
-extern const uint8_t *Channel_Status(unsigned ch);     /* 0x200098EC + ch*0x28 */
-extern void     BKP_WriteBackupRegister(uint16_t reg, uint16_t data);
+extern uint16_t Settings_Crc(void);
+extern void     Settings_ErasePage(void);
+extern int      Settings_WriteVerify(void);
+extern void     Device_Rename(const char *name); /* 0x0002263C */
+extern void     Option_Set(uint16_t v);          /* 0x00022660 */
+extern int      Gui_Query(uint8_t what, uint8_t *out);
+extern const uint8_t *Channel_Status(unsigned ch);     /* channel table, 0x28 bytes each */
 extern void     vTaskDelay(uint32_t ms);
-extern uint32_t USB_SIL_Write(uint8_t ep, const uint8_t *buf, uint32_t len); /* 0x0801F560 */
-extern void     SetEPTxValid(uint8_t ep);                                     /* 0x0801F640 */
+extern void     DCD_EP_Tx(void *dev, uint8_t ep, const uint8_t *buf, uint32_t len); /* 0x0002C09A */
+extern void    *g_usbDev;                                                         /* USB core handle */
 extern volatile uint8_t g_usbDeviceState;     /* 5 = CONFIGURED */
-extern volatile uint8_t g_bootPending;        /* 0x2000xxxx */
+extern volatile uint8_t g_bootPending;
 
 #define UID_BASE 0x1FFFF7E8u
 
-static const char kId[8] = { 'N','X','H','O','S','T',0,0 };
+static const char kId[8] = { 'N','X','H','O','S','T','P',0 };
 
 /* Bootloader info table: pointer stored in bootloader vector slot 7 */
-static const TFlashInfoTable *Boot_InfoTable(void)       /* 0x08012534 */
+static const TFlashInfoTable *Boot_InfoTable(void)
 {
-    uint32_t p = *(const uint32_t *)0x0800001Cu;
-    if ((p & 3) || p < 0x08000000u || p >= 0x08004001u)
-        p = 0x08000000u;
+    /* bootloader table pointer in its vector slot 7 (0x0000001C) */
+    uint32_t p = *(const uint32_t *)0x0000001Cu;
+    if ((p & 3) || p >= HOST_APP_BASE)
+        p = 0;
     return (const TFlashInfoTable *)(uintptr_t)p;
 }
 
-/* Write the boot request to backup registers DR1..DR6 (offsets 4..0x18). */
-static void Boot_SetMagic(uint16_t magic)                 /* 0x0801259E */
+/* Write the boot request to 6 half-words of retention SRAM (0x0001A298). */
+static void Boot_SetMagic(uint16_t magic)
 {
-    static const uint8_t regs[6] = { 0x04, 0x08, 0x0C, 0x10, 0x14, 0x18 };
+    volatile uint16_t *ret = (volatile uint16_t *)BOOT_MAGIC_ADDR;
     for (unsigned i = 0; i < 6; i++)
-        BKP_WriteBackupRegister(regs[i], magic);
+        ret[i] = magic;
 }
 
 static int Settings_Commit(uint8_t *ok)
@@ -99,7 +97,7 @@ static int PcCmd_QueryDevice(uint8_t *r)
     r[0] = 0xE1;
     memcpy(&r[1], kId, 8);
     memcpy(&r[9], &boot->HwMajorVersion, 8);  /* bootloader HW + SW version */
-    r[0x11] = 1; r[0x12] = 0; r[0x13] = 0; r[0x14] = 0x0C;  /* app SW 1.0.0.12 */
+    r[0x11] = 2; r[0x12] = 2; r[0x13] = 0; r[0x14] = 0x04;  /* app SW 2.2.0.4 */
     memcpy(&r[0x15], kId, 8);
     r[0x1D] = 0; r[0x1E] = 0;
     r[0x1F] = (g_settings.serialValid == 0xAA55) ? 0x00 : 0xFF;
@@ -198,15 +196,14 @@ static int PcCmd_GuiQuery(uint8_t *r, const uint8_t *d)
     return (uint8_t)(Gui_Query(d[1], &r[1]) + 1);
 }
 
-static uint8_t   g_usbTx[0x40 + 0x110];    /* report buffer, 0x2000xxxx */
+static uint8_t   g_usbTx[0x40 + 0x110];    /* report buffer */
 static link_tx_t g_reply;                  /* {src, dst, len, data} */
 static volatile uint8_t g_usbTxPending;
 
-static void PcLink_SendReply(void)                        /* 0x0801AC66 */
+static void PcLink_SendReply(void)
 {
     if (g_usbTxPending && g_usbDeviceState == 5) {
-        USB_SIL_Write(0x81, g_usbTx, 0x40);
-        SetEPTxValid(1);
+        DCD_EP_Tx(g_usbDev, 0x81, g_usbTx, 0x40);
         g_usbTxPending = 0;
     }
 }
@@ -219,7 +216,7 @@ static void SystemResetNow(void)
     for (;;) { }
 }
 
-/* 0x0801ACA4 */
+/* 0x00026360 */
 void PcLink_HandleFrame(const link_frame_t *f)
 {
     const uint8_t *d = f->data;
@@ -272,7 +269,7 @@ void PcLink_HandleFrame(const link_frame_t *f)
     }
 }
 
-/* 0x0801AD94 - copy the last HID OUT report and parse it */
+/* 0x00026476 - copy the last HID OUT report and parse it */
 void PcLink_Poll(void)
 {
     extern volatile uint8_t g_usbRxReady;        /* set by EP1 OUT callback */

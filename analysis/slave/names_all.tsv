@@ -1,0 +1,354 @@
+# NXSLAVEP slave: all name batches in application order (later lines override earlier ones)
+00003ca0	Meter_Init	exact 1.00 from 0x08002974
+00003ce6	Meter_ResetTotals	exact 1.00 from 0x080029b6
+00003d88	Channel_Construct	exact 1.00 from 0x08002a4c
+00003d9c	Channel_ReadMeasurements	fuzzy 0.85 from 0x08002a60
+00003e48	Channel_Abort	exact 1.00 from 0x08002af4
+00003e56	Channel_Start	fuzzy 0.75 from 0x08002b04
+00003f24	Channel_ChargeStep	fuzzy 0.85 from 0x08002bdc
+00004046	Channel_DischargeStep	fuzzy 0.88 from 0x08002cf4
+00004248	Channel_CycleStep	fuzzy 0.83 from 0x08002f38
+00004528	Channel_SetCurrentLimit	fuzzy 1.00 from 0x08003238
+0000452c	Channel_Stop	exact 1.00 from 0x0800323c
+0000454e	Channel_GetFlags	fuzzy 1.00 from 0x0800325e
+00004552	ChannelBase_ctor	callgraph 1.00 from 0x08003262
+00004572	Channel_ctor	callgraph 0.91 from 0x08003286
+000045b4	Channel_UpdateSafetyTimer	fuzzy 0.85 from 0x080032c0
+000045fe	Charge_LimitByPower	fuzzy 0.82 from 0x0800331a
+00004658	Channel_ConverterEfficiency	fuzzy 0.90 from 0x0800337e
+00004684	Channel_InputPowerFromOutput	fuzzy 0.90 from 0x0800338e
+000046a2	Channel_InputPowerEstimate	fuzzy 0.86 from 0x080033a6
+000046ba	Channel_SetPowerBudget	fuzzy 0.80 from 0x080033bc
+000046fe	Channel_SetTargetPower	fuzzy 0.79 from 0x08003400
+00004718	Charge_CCCV	fuzzy 0.81 from 0x08003416
+000049a8	Channel_SetChargeCurrent	fuzzy 0.87 from 0x080036f0
+00004b88	Channel_Finish	fuzzy 0.97 from 0x080038b0
+00004b98	Charge_Algorithm	fuzzy 0.83 from 0x080032ae
+00004dc0	Charge_Setup	fuzzy 0.95 from 0x08003b2a
+00004e30	ChannelDerived_ctor	callgraph 1.00 from 0x08003bba
+00004ed4	Discharge_Regulate	fuzzy 0.72 from 0x08003c34
+00005070	Discharge_Setup	fuzzy 0.95 from 0x08003de4
+000051f0	PowerStage_Init	fuzzy 1.00 from 0x08003e6c
+000051fc	PowerStage_StartCharge	exact 1.00 from 0x08003e78
+00005214	Channel_BeginDischarge	fuzzy 0.74 from 0x08003e42
+0000523a	PowerStage_Off	callgraph 0.96 from 0x08003ebe
+0000525e	PowerStage_StartDischarge	exact 1.00 from 0x08003ee2
+00005276	PowerStage_BatteryState	exact 1.00 from 0x08003efa
+00005286	PowerStage_Update	callgraph 0.68 from 0x08003f0a
+00005494	Filter_Init	exact 1.00 from 0x08004104
+000054b8	Filter_SetThreshold	callgraph 1.00 from 0x08004122
+000054c6	Filter_Update	fuzzy 0.98 from 0x08004132
+00005500	Filter_Scale	fuzzy 0.91 from 0x0800416c
+00005518	ChemDetect_Init	fuzzy 0.89 from 0x08004184
+00005552	ChemDetect_Update	fuzzy 0.91 from 0x080041be
+00005690	PowerHw_StopChannel	exact 1.00 from 0x08004328
+000057ec	PowerHw_ChannelStateMachine	fuzzy 0.76 from 0x080044f4
+0000681a	DMA_Channel0_IRQHandler	fuzzy 0.78 from 0x080058f8
+00006ad2	Adc_ResetFilters	fuzzy 0.85 from 0x080059f8
+00006afe	Adc_ChannelDischargeCurrent	fuzzy 0.77 from 0x08005a26
+00006b68	Adc_Process	fuzzy 0.80 from 0x08005a94
+00007036	Led_SetPattern	fuzzy 0.80 from 0x080062f4
+00007118	Led_Tick	fuzzy 0.80 from 0x08006418
+00007364	App_InitChannels	fuzzy 0.99 from 0x080066c0
+0000740e	PowerStage_UpdateAll	exact 1.00 from 0x0800676c
+00007452	Channel_FillStatus	fuzzy 0.95 from 0x080067b4
+00007536	ChannelGroup_Init	fuzzy 0.97 from 0x0800689e
+0000757c	ChannelGroup_Add	exact 1.00 from 0x080068e4
+0000759a	ChannelGroup_Get	exact 1.00 from 0x08006902
+000076bc	ChannelGroup_Process100ms	fuzzy 0.86 from 0x08006a08
+000078d4	ChannelGroup_ResetPower	fuzzy 0.89 from 0x08006bf8
+00008f68	main	callgraph 0.77 from 0x08009d14
+00009684	SelfTest_IsActive	fuzzy 0.80 from 0x08007bf4
+000096a2	SelfTest_TempInRange	exact 1.00 from 0x08007c36
+000096ae	Safety_AllOff	fuzzy 0.79 from 0x08007c8a
+000096cc	SelfTest_Command	fuzzy 0.87 from 0x08007cac
+0000977a	SelfTest_Goto	fuzzy 0.79 from 0x08007da8
+00009786	SelfTest_Begin	fuzzy 0.80 from 0x08007db6
+000097a6	SelfTest_Request	exact 1.00 from 0x08007dda
+000097ae	SelfTest_Cancel	fuzzy 1.00 from 0x08007de4
+000097b6	SelfTest_IsBusy	exact 1.00 from 0x08007dee
+000097f2	SelfTest_Result	exact 1.00 from 0x08007e2c
+00009984	SelfTest_ChargePwmMid	fuzzy 0.72 from 0x08007fb2
+0000998c	SelfTest_DischargePwmOn	fuzzy 0.77 from 0x08007fd6
+00009c12	SelfTest_SetError	exact 1.00 from 0x08008268
+00009c20	SelfTest_ChannelFailed	fuzzy 0.80 from 0x08008278
+00009c84	SelfTest_CheckDischargeCurrent	fuzzy 0.84 from 0x080082f0
+0000a396	Uart_TxBegin	callgraph 1.00 from 0x08009948
+0000a39e	Uart_TxFlush	callgraph 0.86 from 0x08009950
+0000a3ac	Uart_TxPut	exact 1.00 from 0x08009958
+0000b180	Link_SetMyAddr	exact 1.00 from 0x080097d6
+0000b186	Link_GetMyAddr	fuzzy 1.00 from 0x080097dc
+0000b18c	Link_PutByte	fuzzy 0.90 from 0x080097e2
+0000b1f8	Link_ParseByte	fuzzy 0.73 from 0x08009860
+0000b2ba	HostLink_Send	exact 1.00 from 0x08009392
+0000b2e0	Boot_EnterBootloader	fuzzy 0.76 from 0x080093e6
+0000b304	HostLink_HandleFrame	fuzzy 0.83 from 0x080093f6
+0000b6b8	_sys_exit	exact 1.00 from 0x0800a030
+0000b948	__decompress	fuzzy 0.89 from 0x08009f28
+0000b9b0	__scatterload	exact 1.00 from 0x08009f60
+0000ba50	__rt_entry	exact 1.00 from 0x0800a000
+0000ba6a	__rt_lib_init	callgraph 1.00 from 0x0800a01a
+000038d0	Flash_GetLockStatus	
+000038ee	Flash_LockSet	
+00003934	Flash_UnlockSet	
+0000397e	Flash_Init	wait states by HCLK (1..12 MHz steps)
+00003b40	Flash_WriteWord	address < 0x10000, word aligned
+00003bb8	Flash_WriteByte	
+00003c3c	Flash_SectorErase	
+00003cca	Meter_Reset	
+00003cf2	Meter_Integrate	
+00003dd4	Channel_AutoStartCheck	
+000040f8	Channel_DischargeChargeStep	
+00004184	Channel_ChargeDischargeStep	
+00004368	Channel_Process	
+0000440c	Channel_RequestMode0	job mode 0 (charge)
+00004444	Channel_RequestMode4	job mode 4
+0000447e	Channel_RequestMode1	job mode 1 (discharge)
+000044b4	Channel_RequestMode3	job mode 3
+000044ee	Channel_RequestMode2	job mode 2
+00004598	Charge_Run	0 = Li CC/CV, 1 = Ni algorithm
+000049d6	Channel_BeginCharge	
+00004a02	Charge_AutoChemistry	
+00004e42	Discharge_ComputeLimits	
+000050d8	Channel_BeginDischarge	
+00005214	PowerStage_TryStartDischarge	skips if no battery
+000052b8	PowerStage_SetCommand	
+0000513c	__aeabi_idivmod	
+00005142	__aeabi_uidivmod	
+000052d4	Chem_GetCurrentStep	
+00005310	Chem_VoltageToPercent	
+00005528	ChemDetect_Decide	
+000055b8	memcpy	
+00005614	PowerHw_Init	
+0000564c	PowerHw_StopAll	
+000056b2	PowerStage_ReadHw	
+00005724	PowerHw_RegulateCharge	
+00005d38	PowerHw_Task10ms	
+00005f38	PowerHw_SetChargePwm	
+00005f9e	PowerHw_SetDischargePwm	
+00006010	PowerHw_PwmInit	
+000064ca	Calib_Defaults	
+000064ee	CalibFlash_ProgramWord	
+0000650e	Calib_Save	
+0000657a	Calib_ClampGains	
+000065c4	Calib_Load	
+000065f0	Calib_Checksum	
+0000660a	Settings_Checksum	
+0000664c	Settings_Defaults	
+0000667e	Settings_Load	
+000066e0	Adc_FiltersInit	
+000068ea	Adc_ReadSequence	
+0000690e	Adc_Init	ADC scan with DMA
+00006a1e	Adc_ChannelVoltage	
+00006a74	Adc_ChannelCurrent	
+00006c78	AnalogMux_Select	
+00006cfe	Board_UpdateOutputs	
+00006eae	Out_PA6_Set	
+00006ed2	Out_PD1_Set	main power enable
+00006f04	Board_GpioInit	
+00007068	Led_ShowSystemState	
+000070e8	Led_ShowChannelState	
+000071a8	Leds_Tick	
+000075ac	ChannelGroup_UpdateIndicators	
+00007912	memcmp	
+0000793c	Bt_fn_L154	bt.c line 154
+000079ac	Bt_IrqDispatch	bt.c
+000079fc	Bt_Mode0_Init	bt.c (inferred)
+00007c34	Bt_fn_L1056	bt.c line 1056
+00007c84	Bt_fn_7c84	bt.c
+00007cbc	Bt_fn_L1120	bt.c line 1120
+00007d08	Bt_fn_7d08	bt.c
+00007d48	Bt_M23_CCR_Set	bt.c line 1184 (PWM compare value)
+00007db4	Bt_fn_7db4	bt.c
+00007e9c	Bt_fn_7e9c	bt.c
+00007ee4	Adc_Disable	
+00007fa2	Adc_Init_Ddl	
+0000804a	Adc_SetRef	
+0000807a	Adc_ConfigDma	
+0000809a	Adc_SetSqrChannel	
+0000812c	Adc_ConfigSequence	
+000083e6	NVIC_SetPriority	CMSIS
+0000841a	Dma_IrqChannel	
+00008514	Dma_InitChannel_App	
+00008718	Dma_SetMode	
+000087a8	Dma_EnableChannel	
+000087e4	Dma_SetAddress	
+00008836	delay1ms	
+0000885c	Sysctrl_ClkSourceEnable	
+0000893e	Sysctrl_SetDivider	
+000089a2	Sysctrl_SysClkSwitch	
+000089c4	Sysctrl_GetHClkFreq	
+00008ae0	Sysctrl_ClkInit	
+00008b52	Sysctrl_GetTrim	
+00008bb8	Sysctrl_SetPLL	
+00008cb8	Sysctrl_SetPeripheralGate	
+00008d10	Gpio_Init	
+00008dba	Gpio_WriteOutputIO	
+00008e34	Flash_ClearLocks	
+00008ec4	SystemClock_Init	PLL setup
+00008f14	Wdt_Setup	
+00008f40	Board_Init	
+00009020	Bt_IrqHandler	
+000090b6	Bt_RegisterCallbacks	
+00009118	Adc_ConfigBasic	
+000091b0	Adc_ConfigTrigger	
+00009228	Adc_SqrModeCfg	
+00009340	Adc_GetSqrResult	
+00009394	EnableNvic	
+00009508	__aeabi_lmul	
+0000953a	__aeabi_ldivmod	
+00009578	__aeabi_uldivmod	
+000095e4	Ntc_AdcToCelsius	
+00009818	SelfTest_Sample	
+000099c8	SelfTest_ChannelTest	
+00009b50	SelfTest_CalibStep	
+00009c2c	SelfTest_AllPassed	
+00009c6a	SelfTest_CheckChargeCurrent	
+00009cc8	SelfTest_Process	
+0000a1fc	DDL_AssertHook	semihosting BKPT 0xAB
+0000a264	__aeabi_memclr	
+0000a26c	SystemCoreClockUpdate	
+0000a2ac	Wdt_Init	wdt.c line 93
+0000a370	SysTick_Config	
+0000a3ba	HostLink_RxRing	
+0000a3f6	HostLink_DmaInit	DMA channels on UART0
+0000a496	HostUart_Init	
+0000a5a0	Dma_InitChannel	dmac.c line 261
+0000a8d0	Dma_Enable	dmac.c
+0000a928	Dma_GetStat	dmac.c
+0000aa5e	NVIC_SetPriority2	
+0000aa92	Uart_GetInstance	uart.c
+0000aab4	Uart_SetMode	uart.c line 238
+0000ab94	Uart_SetMultiMode	uart.c line 260
+0000abf4	Uart_SetClkDiv	uart.c line 372
+0000ac38	Uart_SetMMDOrCk	uart.c line 397
+0000ac74	Uart_CalScnt	uart.c line 416
+0000acdc	Uart_SetBaud	uart.c line 463
+0000ad0c	Uart_EnableIrq	uart.c line 532
+0000ad90	Uart_EnableFunc	uart.c
+0000aef4	Uart_IrqHandler	uart.c
+0000af78	Uart_Init	uart.c line 872
+0000b0f8	Dma_IrqHandler	
+0000b140	Irq_CallbackFrag	
+0000b19a	Link_EncodeFrame	
+0000b90c	__scatterload_zeroinit	Keil
+000038c0	IRQ30_Handler_frag_000038c0	compiler fragment; callers: IRQ30_Handler
+0000454a	ChannelGroup_frag_0000454a	compiler fragment; callers: ChannelGroup_UpdateIndicators,Channel_FillStatus
+000049ca	Channel_BeginCharge_frag_000049ca	compiler fragment; callers: Channel_BeginCharge
+000050b4	Discharge_Regulate_frag_000050b4	compiler fragment; callers: Discharge_Regulate
+000050c6	Channel_BeginDischarge_frag_000050c6	compiler fragment; callers: Channel_BeginDischarge
+0000524c	Channel_SetChargeCurrent_frag_0000524c	compiler fragment; callers: Channel_SetChargeCurrent
+000052a2	PowerStage_Update_frag_000052a2	compiler fragment; callers: PowerStage_Update
+000052b2	Channel_frag_000052b2	compiler fragment; callers: Channel_ChargeStep,Channel_DischargeStep,Charge_AutoChemistry
+000052c4	PowerStage_Update_frag_000052c4	compiler fragment; callers: PowerStage_Update
+000052f0	Channel_frag_000052f0	compiler fragment; callers: Channel_BeginCharge,Channel_DischargeStep,Channel_SetPowerBudget,Charge_AutoChemistry,Charge_CCCV
+00005300	Charge_frag_00005300	compiler fragment; callers: Channel_BeginCharge,Channel_BeginDischarge,Charge_Algorithm,Charge_AutoChemistry
+000054a4	Adc_FiltersInit_frag_000054a4	compiler fragment; callers: Adc_FiltersInit
+000054b0	Channel_ctor_frag_000054b0	compiler fragment; callers: Channel_ctor
+000054bc	Adc_frag_000054bc	compiler fragment; callers: Adc_ChannelDischargeCurrent,Adc_Process,Filter_Update,PowerHw_ChannelStateMachine
+000054f6	Charge_frag_000054f6	compiler fragment; callers: Adc_ResetFilters,Charge_Setup,Discharge_Setup,PowerHw_ChannelStateMachine
+000054fc	Adc_frag_000054fc	compiler fragment; callers: Adc_ChannelCurrent,Adc_ChannelVoltage
+0000550c	frag_0000550c	compiler fragment; callers: 
+000055b4	nop_000055b4	compiler fragment; callers: __aeabi_uidivmod
+0000567a	PowerStage_SetCommand_frag_0000567a	compiler fragment; callers: PowerStage_SetCommand
+000064b8	Calib_frag_000064b8	compiler fragment; callers: Calib_Load,Settings_Load
+0000655e	SelfTest_frag_0000655e	compiler fragment; callers: HostLink_HandleFrame,SelfTest_ChannelTest
+0000656a	SelfTest_frag_0000656a	compiler fragment; callers: HostLink_HandleFrame,SelfTest_ChannelTest
+00006624	frag_00006624	compiler fragment; callers: 
+00006638	Settings_frag_00006638	compiler fragment; callers: HostLink_HandleFrame,SelfTest_Process,Settings_Load
+000066aa	PowerHw_ChannelStateMachine_frag_000066aa	compiler fragment; callers: PowerHw_ChannelStateMachine
+00006a0a	Board_Init_frag_00006a0a	compiler fragment; callers: Board_Init
+00006ea8	Led_Tick_frag_00006ea8	compiler fragment; callers: Led_Tick
+00006ef8	PowerHw_Task10ms_frag_00006ef8	compiler fragment; callers: PowerHw_Task10ms
+00007f84	frag_00007f84	compiler fragment; callers: 
+00007f92	frag_00007f92	compiler fragment; callers: 
+00008078	PowerHw_PwmInit_frag_00008078	compiler fragment; callers: PowerHw_PwmInit
+00008098	PowerHw_PwmInit_frag_00008098	compiler fragment; callers: PowerHw_PwmInit
+000083bc	PowerHw_PwmInit_frag_000083bc	compiler fragment; callers: PowerHw_PwmInit
+000083d4	Dma_SetMode_frag_000083d4	compiler fragment; callers: Dma_SetMode
+000087c8	PowerHw_PwmInit_frag_000087c8	compiler fragment; callers: PowerHw_PwmInit
+00008824	Wdt_frag_00008824	compiler fragment; callers: Adc_Init,Board_GpioInit,HostLink_DmaInit,HostUart_Init,PowerHw_PwmInit,SystemClock_Init,Wdt_Setup
+0000892a	Sysctrl_ClkInit_frag_0000892a	compiler fragment; callers: Sysctrl_ClkInit
+00008962	Sysctrl_ClkInit_frag_00008962	compiler fragment; callers: Sysctrl_ClkInit
+00008966	Sysctrl_ClkInit_frag_00008966	compiler fragment; callers: Sysctrl_ClkInit
+00008976	Sysctrl_ClkInit_frag_00008976	compiler fragment; callers: Sysctrl_ClkInit
+0000898a	Sysctrl_ClkInit_frag_0000898a	compiler fragment; callers: Sysctrl_ClkInit
+00008ac8	HostUart_Init_frag_00008ac8	compiler fragment; callers: HostUart_Init
+00008c82	Sysctrl_ClkInit_frag_00008c82	compiler fragment; callers: Sysctrl_ClkInit
+00008ca0	Sysctrl_ClkInit_frag_00008ca0	compiler fragment; callers: Sysctrl_ClkInit
+00008db6	HostLink_HandleFrame_frag_00008db6	compiler fragment; callers: HostLink_HandleFrame
+00008dd6	Out_frag_00008dd6	compiler fragment; callers: Out_PA6_Set,Out_PD1_Set
+00008df4	Adc_Init_frag_00008df4	compiler fragment; callers: Adc_Init
+00008df8	HostUart_frag_00008df8	compiler fragment; callers: HostUart_Init,PowerHw_PwmInit
+00008e62	Board_Init_frag_00008e62	compiler fragment; callers: Board_Init
+00009110	Adc_Init_frag_00009110	compiler fragment; callers: Adc_Init
+0000919c	Adc_frag_0000919c	compiler fragment; callers: Adc_Init,Adc_Process,DMA_Channel0_IRQHandler
+000091a8	Adc_Init_frag_000091a8	compiler fragment; callers: Adc_Init
+00009380	Adc_Init_frag_00009380	compiler fragment; callers: Adc_Init
+00009698	SelfTest_Sample_frag_00009698	compiler fragment; callers: SelfTest_Sample
+000099a4	SelfTest_frag_000099a4	compiler fragment; callers: SelfTest_ChannelTest,SelfTest_Process
+000099ac	SelfTest_frag_000099ac	compiler fragment; callers: SelfTest_ChannelTest,SelfTest_Process
+00009c4a	SelfTest_frag_00009c4a	compiler fragment; callers: SelfTest_CheckDischargeCurrent,SelfTest_Process
+00009c52	SelfTest_Process_frag_00009c52	compiler fragment; callers: SelfTest_Process
+0000a268	Sysctrl_frag_0000a268	compiler fragment; callers: Sysctrl_SysClkSwitch,SystemClock_Init
+0000a298	Wdt_Init_frag_0000a298	compiler fragment; callers: Wdt_Init
+0000a2fa	Wdt_Setup_frag_0000a2fa	compiler fragment; callers: Wdt_Setup
+0000a308	SysTick_frag_0000a308	compiler fragment; callers: SysTick_Handler,Wdt_Setup
+0000a482	frag_0000a482	compiler fragment; callers: 
+0000a488	frag_0000a488	compiler fragment; callers: 
+0000a888	HostLink_DmaInit_frag_0000a888	compiler fragment; callers: HostLink_DmaInit
+0000aa4c	Uart_Init_frag_0000aa4c	compiler fragment; callers: Uart_Init
+0000b0dc	IRQ_frag_0000b0dc	compiler fragment; callers: IRQ12_Handler,IRQ13_Handler
+0000b164	nop_0000b164	compiler fragment; callers: __aeabi_uldivmod
+0000b166	DDL_AssertHook_frag_0000b166	compiler fragment; callers: DDL_AssertHook
+0000b170	frag_0000b170	compiler fragment; callers: 
+0000b298	frag_0000b298	compiler fragment; callers: 
+0000b2a4	HostLink_HandleFrame_frag_0000b2a4	compiler fragment; callers: HostLink_HandleFrame
+0000ba6e	__rt_entry_frag_0000ba6e	compiler fragment; callers: __rt_entry
+0000ba78	frag_0000ba78	compiler fragment; callers: 
+00009404	PORTA_IRQHandler	vector 16
+0000940e	PORTB_IRQHandler	vector 17
+00009418	PORTC_IRQHandler	vector 18
+00009422	PORTD_IRQHandler	vector 19
+0000942c	DMAC_IRQHandler	vector 20
+00009490	TIM3_IRQHandler	vector 21
+00009436	UART0_IRQHandler	vector 22
+00009440	UART1_IRQHandler	vector 23
+000095e2	LPUART_IRQHandler	vector 24
+0000944a	SPI0_IRQHandler	vector 26
+00009454	SPI1_IRQHandler	vector 27
+0000945e	I2C0_IRQHandler	vector 28
+00009468	I2C1_IRQHandler	vector 29
+00009472	TIM0_IRQHandler	vector 30
+0000947c	TIM1_IRQHandler	vector 31
+00009486	TIM2_IRQHandler	vector 32
+0000949a	TIM4_IRQHandler	vector 34
+000094a4	TIM5_IRQHandler	vector 35
+000094ae	TIM6_IRQHandler	vector 36
+000094b8	PCA_IRQHandler	vector 37
+000094c2	WDT_IRQHandler	vector 38
+000094cc	ADC_IRQHandler	vector 40
+000094d6	VC0_IRQHandler	vector 42
+000094e0	VC1_IRQHandler	vector 43
+000094ea	LVD_IRQHandler	vector 44
+000094f4	FLASH_RAM_IRQHandler	vector 46
+000094fe	CLKTRIM_IRQHandler	vector 47
+000052f0	Chem_GetMaxVoltage	
+00005300	Chem_GetCutoffVoltage	
+0000841a	Adt_IrqChannel	advanced timers TIM4..6
+00008514	Adt_Init	
+00008718	Adt_ConfigPwm	
+000087a8	Adt_StartCount	
+000087e4	Adt_SetCompareValue	
+00009020	Adc_IrqHandler	
+000090b6	Adc_RegisterCallbacks	
+0000a928	Dma_IrqHandler	
+0000b0f8	Vc_IrqHandler	voltage comparators VC0/VC1
+0000b140	Lvd_IrqHandler	
+000038c0	Flash_IrqHandler	
+0000a308	Wdt_Feed	write 0x1E, 0xE1
+0000b0dc	I2c_IrqHandler	
+000083d4	Adt_ConfigPwm_frag_000083d4	compiler fragment
+00009818	SelfTest_Process	called every 10 ms from main
+00009cc8	SelfTest_StateMachine	
+0000a3ba	HostLink_PollRx	drain UART0 RX DMA ring (main loop, 1 ms)

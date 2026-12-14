@@ -1,0 +1,4 @@
+# final review renames
+00021828	StartTask_GetTicks	reads the StartTask 10 ms counter
+0001a65a	Board_IsSingle	single-board unit flag
+0001a4d8	PcCmd_GetUID	cmd 0xC8

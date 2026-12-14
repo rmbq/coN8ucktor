@@ -1,0 +1,15 @@
+0000a31f	@(0 != pstcConfig)> 0u	
+0000a338	D:\N8_16_24\Software\Slave\App\Peripherals\src\wdt.c	0000a2b4@Wdt_Init,
+0000a9df	 (( (DmaCh0 == (enCh)) || (DmaCh1 == (enCh))))> 0u	
+0000aa14	D:\N8_16_24\Software\Slave\App\Peripherals\src\dmac.c	0000a5b4@Dma_InitChannel,0000a5c8@Dma_InitChannel,0000a5e2@Dma_InitChannel,0000a602@Dma_InitChannel,0000a61e@Dma_InitChannel,0000a63a@Dma_InitChannel,0000a906@Dma_Enable,
+0000ab2c	(((UartMode0==(enMode))|| (UartMode1==(enMode))|| (UartMode2==(enMode))|| (UartMode3==(enMode))))> 0u	0000aae8@Uart_SetMode,
+0000ae28	(((UartCts == (enStatus))|| (UartRC == (enStatus))|| (UartTC == (enStatus))|| (UartPE == (enStatus))|| (UartCtsIf == (enStatus))|| (UartTxe == (enStatus))|| (UartFE == (enStatus))))> 0u	0000add0@Uart_EnableFunc,
+0000b06c	(((UARTCH0 == (u8Idx)) || (UARTCH1 == (u8Idx))))> 0u	0000ad20@Uart_EnableIrq,0000ac4c@Uart_SetMMDOrCk,0000af90@Uart_Init,0000b000@Uart_Init,0000b038@Uart_Init,0000ac88@Uart_CalScnt,0000aba8@Uart_SetMultiMode,0000ada4@Uart_EnableFunc,0000aac8@Uart_SetMode,0000acf0@Uart_SetBaud,0000ac08@Uart_SetClkDiv,
+0000b0a4	D:\N8_16_24\Software\Slave\App\Peripherals\src\uart.c	0000ad1e@Uart_EnableIrq,0000ac4a@Uart_SetMMDOrCk,0000af8c@Uart_Init,0000affc@Uart_Init,0000b034@Uart_Init,0000ac86@Uart_CalScnt,0000aba6@Uart_SetMultiMode,0000ada2@Uart_EnableFunc,0000adcc@Uart_EnableFunc,0000aac6@Uart_SetMode,0000aae4@Uart_SetMode,0000acee@Uart_SetBaud,0000ac06@Uart_SetClkDiv,
+0000b6cc	(0 != pstcConfig)> 0u	0000a5ca@Dma_InitChannel,
+0000b6e4	((!((pstcConfig->u16BlockSize) & ~((0x3FFU << (0U)) >> (0U)))))> 0u	0000a5e4@Dma_InitChannel,
+0000b728	(( (Dma8Bit == (pstcConfig->enTransferWidth)) || (Dma16Bit == (pstcConfig->enTransferWidth)) || (Dma32Bit == (pstcConfig->enTransferWidth))))> 0u	0000a604@Dma_InitChannel,
+0000b7bc	(( (AddressFix == (pstcConfig->enSrcAddrMode)) || (AddressIncrease == (pstcConfig->enSrcAddrMode))))> 0u	0000a620@Dma_InitChannel,
+0000b828	(( (AddressFix == (pstcConfig->enDstAddrMode)) || (AddressIncrease == (pstcConfig->enDstAddrMode))))> 0u	0000a63c@Dma_InitChannel,
+0000b894	((TIM0 == (enUnit) || TIM1 == (enUnit) || TIM2 == (enUnit)))> 0u	00007954@Bt_fn_L154,00007a2e@Bt_Mode0_Init,00007c52@Bt_fn_L1056,00007c9c@Bt_fn_7c84,00007cda@Bt_fn_L1120,00007d22@Bt_fn_7d08,00007d68@Bt_M23_CCR_Set,00007dce@Bt_fn_7db4,00007eb6@Bt_fn_7e9c,
+0000b8d8	D:\N8_16_24\Software\Slave\App\Peripherals\src\bt.c	00007952@Bt_fn_L154,00007a2c@Bt_Mode0_Init,00007c50@Bt_fn_L1056,00007c9a@Bt_fn_7c84,00007cd8@Bt_fn_L1120,00007d20@Bt_fn_7d08,00007d66@Bt_M23_CCR_Set,00007dcc@Bt_fn_7db4,00007eb4@Bt_fn_7e9c,

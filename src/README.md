@@ -1,213 +1,164 @@
-# conDUCKtor mini firmware: reconstructed source
+# ISDT N Series charger firmware 2.2.0.4: reconstructed source
 
-This is a reconstruction of `Firmware.fwd`, the ISDT N8/N16/N24 charger firmware delivered by the ISD Go updater. It was rebuilt from Ghidra 12.2 analysis of the decrypted image. It is not the vendor's original source.
+This is a reconstruction of the firmware that ISD Go installs on the N Series charger (N8/N16/N24) with the current hardware: the `NXHOSTP` file, version 2.2.0.4. It was rebuilt from Ghidra 12.2 analysis of the decrypted images. It is not the vendor's original source.
+
+The earlier analysis of the `NXHOST` 1.0.0.12 file is kept in `legacy/nx_1.0.0.12/`. That file is for an older hardware generation with GigaDevice MCUs, and it does not run on this unit.
+
+## Which firmware file
+
+ISD Go (`SCU/Form_Update.cs`) downloads `https://www.isdt.co/down/firmwares/firmwareDownloadList.json` and picks the entry whose `model` equals the device name the charger reports. The list has three N Series entries (copy in `firmware/firmwareDownloadList.json`):
+
+| model | version | URL | Hardware |
+|---|---|---|---|
+| `NXHOST` | 1.0.0.12 | `/down/firmwares/nx/Firmware.fwd` | GD32 host + GD32F3x0 power board (legacy) |
+| `NX` | 1.2.0.2 | `/down/firmwares/nxx/Firmware.fwd` | not analysed |
+| `NXHOSTP` | 2.2.0.4 | `/down/firmwares/nxxp/Firmware.fwd` | HC32F460 host + HC32F030 power board (this tree) |
+
+The unit examined reports `NXHOSTP`. After the update its About screen shows OS 2.2.0.4 (host) and 1.2.0.7 (power board), matching the two info tables below.
 
 ## What is in the file
 
 | Item | Value | Evidence |
 |---|---|---|
-| Container | 32-byte header, then a XOR-stream-encrypted payload | `ISD Go/SCU/Form_Update.cs`, `tools/fwd_tool.py` (round-trip verified) |
-| Load address | `0x08004000` (16 KiB bootloader below, not in the file) | header `AppStorageOffset`, vector table |
-| Host image | `NXHOST` HW 1.0.1.0, SW 1.0.0.12, `0x08004000`–`0x08036800` | info table at `0x0802FF84` |
-| Slave image | `NXSLAVE` HW 1.0.0.2, SW 1.0.0.8, linked `0x08002800`, size 0xD000 | info table at `0x0803DFE4`; stored at host `0x08036800` |
-| Build path | `E:\ISDT_Work_New\N8_16_24\Software\Host\App\` | assert strings |
+| Container | 32-byte header, then XOR-stream payload | `tools/fwd_tool.py` (decrypt and re-encrypt are byte-identical) |
+| Header | key1 `0x15F7F8F4`, key2 `0x477EC717`, app offset `0x00006000`, app size `0x3C300` | `fwd_tool.py info` |
+| Host image | `NXHOSTP` HW 1.0.1.0, SW 2.2.0.4, `0x00006000`, region `0x74000` | info table at `0x00036E50` |
+| Slave image | `NXSLAVEP` HW 1.0.0.2, SW 1.2.0.7, linked `0x00003800`, region `0xB000`, image 0x8300 bytes | info table at `0x00042234`; stored at host `0x0003A000` |
+| Build paths | `D:\N8_16_24\Software\Host\App\driver\src\hc32f46x_*.c`, `D:\N8_16_24\Software\Slave\App\Peripherals\src\*.c` | assert strings |
 
-### Host MCU
+## Hardware
 
-- The code is built with STM32F10x StdPeriph V3.5.0 (high-density peripheral set: TIM8, ADC3, DAC, DMA2) for a Cortex-M3.
-- The clock setup suggests a GigaDevice GD32F10x/F30x-class part rather than a genuine STM32F103:
-  - `SetSysClock` programs HSE/2 × 16, and SysTick reloads 95999. That gives 96 MHz with a 12 MHz crystal, which is above the STM32F103's 72 MHz limit.
-  - `RCC_CFGR` bits 22–23 are set to `11`, which is the GD32 USB prescaler /2 (48 MHz USB).
-- This conclusion is inferred, not confirmed.
-- On the actual screen board the only MCU is marked `DT52048 DD02` (LQFP48), a custom marking. The image's needs point to a GD32F303CC or a compatible part:
-  - about 250 KB of flash (bootloader plus `0x3A800` app); the GD32F303CC has 256 KB;
-  - about 46 KB of RAM (globals up to `0x2000B6C4`); it has 48 KB, while an STM32F103C8/CB has only 20 KB;
-  - USB, DAC, 96 MHz and the GD32F30x USB prescaler bits all fit.
-
-### Slave MCU
-
-- GigaDevice GD32F3x0 (Cortex-M4), built with the GD32F3x0 firmware library. Evidence:
-  - `rcu_periph_clock_enable(0x511)` is the GD32 `RCU_GPIOA` encoding: AHBEN offset 0x14, bit 17.
-  - `gpio_mode_set(port, mode, pull, pin)` and `gpio_output_options_set(port, otype, speed, pin)` use the GD32 signatures.
-  - Memory map: GPIO at `0x48000000`, CRC unit, FWDGT at `0x40003000`.
-- The exact variant (GD32F330/F350) is not determined.
-- Clock: IRC8M/2 × 12 = 48 MHz.
-- Flash: 10 KiB bootloader, app at `0x08002800`.
-
-## Hardware identified from board photos
-
-The firmware file is the official one from `https://www.isdt.co/down/firmwares/nx/Firmware.fwd`. The unit examined has two boards, connected by a 7-wire cable.
-
-| Board | Silkscreen | MCU | Other chips |
+| Board | Silkscreen | MCU | Firmware |
 |---|---|---|---|
-| Screen + USB | `NxHost V1.0.0.6`, `B20211104`, `NO:307NXHGS0.5` | `DT52048 DD02` (LQFP48), likely a relabelled GD32F303CC; runs `NXHOST` | WCH CH224K (USB-PD sink), WCH CH442E (analog switch, likely USB data lines), EG393 (dual comparator, likely input detection), SS54 + 4.7 µH buck input supply, 3 white backlight LEDs, buzzer, USB-C, 4-pin and 5-pin headers |
-| Power (8 channels) | `NXSla…`, `B2021090B`, `307NXSLA063` | HDSC HC32F030J8TA (Cortex-M0+, LQFP48, 64 KB flash, 8 KB RAM), date code `241116` | Runic RS2251 (8:1 analog mux), UTC LM224 (quad op-amp), 0.1 Ω shunts (`R100`), 4.7 µH inductors per channel, 5-pin header next to the MCU |
+| Screen + USB | `NxHost V1.0.0.6` | `DT52048 DD02` (LQFP48) = HDSC **HC32F460**, Cortex-M4F | `NXHOSTP` |
+| Power, 8 channels | `NXSla…` | HDSC **HC32F030J8TA**, Cortex-M0+, 64 KB flash, 8 KB RAM | `NXSLAVEP` |
 
-### The power board does not match the NXSLAVE image
+Evidence for the host MCU:
 
-The `NXSLAVE` image cannot run on the HC32F030:
+- HDSC driver library paths (`hc32f46x_gpio.c`, `hc32f46x_clk.c`, `hc32f46x_usart.c`, ...).
+- Flash from address 0; initial stack `0x1FFFD6B0` in the HC32F460 SRAM (`0x1FFF8000`..).
+- 160-entry vector table; interrupts routed with `enIrqRegistration` (INTSEL), as on the HC32F460.
+- Boot request magic kept in retention SRAM at `0x200F0000`.
+- `SystemInit` enables the FPU (Cortex-M4F).
 
-- it uses Cortex-M3/M4 instructions (`sdiv`, 32-bit `ldr.w`), which the Cortex-M0+ does not have;
-- it is linked at `0x08002800` and uses GD32F3x0 peripheral addresses (GPIO `0x48000000`); the HC32F030 has flash at `0x00000000` and GPIO at `0x40020C00`.
+Evidence for the slave MCU:
 
-The board design still matches what the slave code drives: 8 channels, an 8:1 mux on 3 select lines (`AnalogMux_Select`), op-amp current sensing and per-channel buck PWM.
+- HDSC HC32F030 DDL (`Peripherals/src/uart.c`, `dmac.c`, `bt.c`, `wdt.c`) with its assert strings.
+- Initial stack `0x200008E0` (fits 8 KB RAM); flash from address 0; Thumb-1 code.
+- 48-entry vector table that matches the HC32F030 interrupt list (UART0/1, TIM0..6, ADC, VC0/1, LVD).
 
-The most likely explanation (inferred) is a later cost-down revision: the board layout dates from 2021, while the HC32F030 date code points to late 2024. ISDT would run ported HC32 firmware on these boards, while the downloadable file still carries the GD32 slave image for earlier units.
+Other chips: WCH CH224K (USB-PD sink) and CH442E (analog switch), EG393 comparator on the screen board; Runic RS2251 8:1 mux, UTC LM224 op-amps, 0.1 Ω shunts and per-channel buck inductors on the power board.
 
-How the host treats such a board (from `SlaveUpdate_Evaluate`, not tested):
-
-- It reflashes a slave only when the slave reports bootloader mode or a software version different from the embedded 1.0.0.8. It never checks the chip type.
-- An HC32 slave reporting 1.0.0.8 is left alone, so the official update would work on these units.
-- An HC32 slave reporting another version would receive the GD32 image. Its bootloader would most likely refuse the erase at `0x08002800`, and the host would cycle between "updating" and re-discovery.
-
-The HC32F030 firmware is not in this file. It can only be obtained by reading the chip over SWD (likely the 5-pin header), if read protection is off.
-
-## Software architecture (host)
+## Software architecture (host, HC32F460)
 
 ```
-Reset_Handler -> SystemInit -> __main -> main
-  main: NVIC_PriorityGroup_4, xTaskCreateStatic("Start Task", prio 3), vTaskStartScheduler
-  StartTask: Board_Init, App_CreateTasks, Board_DetectModel, then every 10 ms:
-             PcLink_Poll (USB HID) and status LED (solid or breathing)
-  ADC Task  (prio 11->9): averages of 10 ADC1 scans (7 channels) -> mV, MCU temp
-  User Task (prio 10->9): every 2 ms: PC serial link RX (USART1), SlaveUpdate_Process
-                          (slave link on USART3), IWDG kick
-  GUI Task  (prio 4):     SEGGER emWin UI, screens, keys, 8 UI languages
+Reset_Handler 0x36FC0 -> SystemInit (FPU on) -> __rt_entry -> main 0x21B12
+  main: SystemClock_Init (XTAL + MPLL), xTaskCreateStatic("Start Task", 300, prio 1), scheduler
+  StartTask: Board_Init, App_CreateTasks, then every 10 ms:
+             PcLink_Poll (USB HID) and the status LED (solid or breathing)
+  ADC Task  (0x80, prio 5): input voltage, one-time input power limit (10/18/36 W)
+  GUI Task  (600,  prio 2): emWin UI, screens, keys; saves settings when changed
+  User Task (200,  prio 4): every 2 ms: PC UART link, SlaveUpdate_Process, watchdog
 ```
 
-- RTOS: FreeRTOS V10.x, ARM_CM3 port, static allocation only (`core/FreeRTOSConfig.h`).
-- GUI: SEGGER emWin (`GUI_Lock`, `WM_SendMessage`, `WM_SetFocus`, …).
-- Third-party code: STM32 USB-FS device library (HID), and Keil MicroLIB (`memcpy`, `sprintf`).
+- RTOS: FreeRTOS V10, ARM_CM4F port, static allocation, `configASSERT` on, BASEPRI 0x50 (`core/FreeRTOSConfig.h`).
+- GUI: SEGGER emWin, display driver `Drv_*` over SPI (`Lcd_*`, ST7789-style command set).
+- USB: HDSC USB-FS device library (`USBD_*`, `DCD_*`, `USB_OTG_*`), HID class, 64-byte reports.
+- Settings: stored in flash at `0x7A000` / `0x7C000` (0x40-byte records).
 
-### Link protocol
+Changes from 1.0.0.12 that affect behaviour:
 
-The same protocol is used PC↔host (USB HID, and USART1 as a second PC port) and host↔slave (USART3 + DMA):
+- Different MCUs and driver library; same task structure, command set and slave-update state machine.
+- The host ADC measures only the input voltage. 6.0–10.0 V selects 18 W, 10.0–13.0 V selects 36 W (or 18 W when a settings option is 1), anything else 10 W. On single-board units the decision is made once, after the input rises above 7 V or 40 s pass.
+- The boot request (cmd `F0 AC`, magic `0x1234`; reboot `0x5678`) is written to retention SRAM, not backup registers.
+
+## Link protocol and commands
+
+Unchanged from 1.0.0.12 and identical to ISD Go `SmartLink.cs`:
 
 ```
 AA  (src<<4|dst)  len  cmd data...  sum8      ; 0xAA inside a frame is doubled
 ```
 
-- Addresses: PC = 1, host = 2, slaves = 3/4/5, broadcast = 0.
-- This matches `ISD Go/SCU/SmartLink.cs`.
-- `tests/test_link.c` checks the encoder and parser against frames built the way ISD Go builds them.
+Addresses: PC = 1, host = 2, slaves = 3/4/5, broadcast = 0. `tests/test_link.c` checks `src/common/link_protocol.c` against ISD Go framing.
 
-### PC commands (host app)
-
-The reply code is always the request code + 1.
-
-| Cmd | Meaning | Handler |
-|---|---|---|
-| 00 | Test link, returns `NXHOST` | `0x08012652` |
-| AC | Set 6-byte serial (stored with 0xAA55) | `0x08012764` |
-| C0 | Rename device | `0x080127B0` |
-| C2 `'Z'` | Set option, then reboot | `0x080127E2` |
-| C8 | 96-bit unique ID | `0x08012834` |
-| DE | Channel status block | `0x08011A8A` |
-| E0 | Device + bootloader info | `0x0801267A` |
-| EE | Factory word | `0x08012730` |
-| F0 AC | Reboot into bootloader (BKP magic 0x1234) | `0x08012882` |
-| FC CA | Reply only; the reset path checks 0xAC (magic 0x5678) | `0x080128B6` |
-| FE | GUI query | `0x0801AC8E` |
-
-### Slave management (host)
-
-1. Handshake.
-2. Broadcast `D0`.
-3. Discover slaves with `D2 <addr>` (reply `D3`).
-4. Compare each slave's SW version with the embedded NXSLAVE image.
-5. If any differ:
-   1. `F0` (enter boot) to all slaves.
-   2. `F2` erase `0x08002800`/0xD000.
-   3. `F4` writes in 128-byte chunks.
-   4. `F6` 32-bit word-sum verify.
-   5. `FC CA` reboot.
-   6. Host `NVIC_SystemReset`.
-6. Otherwise, poll each slave with `D4` (reply `D5` = 8 channels of status).
-
-The write loop sends 0xD000 bytes starting at `0x08036800`. Only 0x7A00 of those bytes are slave image; the rest come from host flash past the image, normally erased (0xFF).
-
-## Software architecture (slave)
-
-The slave is bare-metal C++ (no RTOS). Each slave board drives 8 charge channels.
-
-```
-Reset_Handler -> SystemInit -> __rt_entry (Keil scatter-load) -> main (0x08009D14)
-  Board_Init: watchdog, PWM power stages, calibration, GPIO, ADC + DMA, USART0 host link
-  App_InitChannels, PowerHw_Init, SysTick_Config(1 ms)
-  super-loop:
-    ADC block ready      -> Adc_Process          (filters, NTC temperatures, faults)
-    every 1 ms           -> HostLink_PollRx      (USART0 RX DMA ring -> HostLink_HandleFrame)
-    every 10 ms          -> PowerHw_Task10ms     (PWM regulation of all channels)
-                            SelfTest_Process
-    every 100 ms         -> ChannelGroup_Process100ms (jobs, power budget sharing)
-    always               -> fwdgt_counter_reload
-SysTick_Handler: tick counters, LED blink patterns, status outputs
-DMA_Channel0_IRQHandler: ADC scan done, fast discharge over-current trip
-```
-
-| Layer | Functions | Notes |
-|---|---|---|
-| Channel job | `Channel_Process`, `Channel_ChargeStep`, `Charge_CCCV`, `Charge_Algorithm`, `Discharge_Regulate`, `Channel_CycleStep` | Charge, discharge, cycle and analyze jobs. Thermal derating at 50/56/61 °C. |
-| Chemistry | `Chem_GetMaxVoltage`, `Chem_GetCutoffVoltage`, `Chem_VoltageToPercent`, `Charge_AutoChemistry`, `ChemDetect_*` | 10 types. Max voltages 4.20/4.35/4.20/3.65/4.20/1.90/1.68/1.55 V. Automatic Li-ion vs LiFePO4 decision. |
-| Power stage | `PowerStage_*`, `PowerHw_*` | Per channel: buck PWM for charge, PWM load for discharge. Full scale 4800 counts on TIMER0/2/15/16. |
-| Measurement | `Adc_*`, `Filter_*`, `Ntc_AdcToCelsius`, `AnalogMux_Select` | ADC scan via DMA, exponential filters, NTC table from -20 to 120 °C. |
-| Storage | `Calib_*` (Q14 gains, ±20 % clamp), `Settings_*` / `FlashStore_*` (hardware CRC, 3 copies), `Eeprom_*` | Emulated EEPROM uses 1 KiB pages. |
-| Self test | `SelfTest_*` | Factory test driven by host command `0xFE`. |
-| Host link | `HostLink_HandleFrame`, `Link_*`, `Uart_*` | USART0 at 115200 baud with DMA. Same frame format as the host. |
-
-### Slave commands
-
-Replies use the request code + 1.
+PC commands (host; reply = request + 1), on USB HID and the PC UART:
 
 | Cmd | Meaning |
 |---|---|
-| 00 | Ping |
-| AC | Store 6-byte serial (0xAA55 marker) |
-| D0 | Release address; drive chain-out pin PA7 low |
-| D2 `addr` | Take this address, only when chain-in pin PA12 is high and the slave has no address yet (daisy-chain enumeration). Replies `NXSLAVE` plus versions. |
-| D4 | Host power budget and mode in; status of the 8 channels out |
-| E0 | Bootloader info |
-| F0 | All outputs off, then reboot into the bootloader (magic 0x1234) |
-| FE | Self-test commands: `01` full test, `10`, `2n` charge channel n, `3n` discharge channel n |
+| 00 | Test link, returns `NXHOSTP` |
+| AC | Set 6-byte serial |
+| C0 | Rename device |
+| C2 `'Z'` | Set option, then reboot |
+| C8 | 96-bit unique ID |
+| DE | Channel status block |
+| E0 | Device + bootloader info (`NXHOSTP`, app SW 2.2.0.4) |
+| EE | Factory word |
+| F0 AC | Reboot into the bootloader (magic 0x1234) |
+| FC | Reply only; the reset path checks 0xAC (magic 0x5678) |
+| FE | GUI query |
+
+Slave commands (power board; reply = request + 1): `00` ping, `AC` serial, `D0` release address, `D2 addr` take address (daisy chain), `D4` power budget in / channel status out, `E0` info (`NXSLAVEP`, SW 1.2.0.7), `F0` outputs off and reboot into the bootloader, `FE` self-test.
+
+Slave update (host): handshake, broadcast `D0`, discover with `D2`, compare each slave's SW version with the embedded NXSLAVEP image, and if any differ: `F0`, `F2` erase `0x3800`/`0xB000`, `F4` 128-byte writes, `F6` 32-bit word-sum verify, `FC CA` reboot. This is the "updating slave" screen seen during an ISD Go update.
+
+## Software architecture (slave, HC32F030)
+
+Bare-metal C, same structure as the GD32 version:
+
+```
+main 0x8F68: Board_Init (clock, watchdog, PWM, calibration, settings, GPIO, ADC, UART0)
+  App_InitChannels, PowerHw_Init, SysTick 1 ms
+  super-loop: ADC block ready -> Adc_Process
+              1 ms   -> HostLink_PollRx (UART0 + DMA)
+              10 ms  -> PowerHw_Task10ms, SelfTest_Process
+              100 ms -> ChannelGroup_Process100ms
+```
 
 ## Directory layout
 
 | Path | Contents |
 |---|---|
-| `common/fw_info.h` | `.fwd` header, image info table, flash map, boot magic |
+| `common/fw_info.h` | `.fwd` header, info table, flash map, boot magic |
 | `common/link_protocol.[ch]` | Frame encoder/parser (plain C, tested) |
-| `host/core/main.c` | `main`, Start/User/GUI tasks, task creation |
-| `host/core/FreeRTOSConfig.h` | Recovered kernel configuration |
-| `host/adc/adc_task.c` | ADC1 + DMA averaging, unit conversion |
-| `host/comm/pc_commands.c` | USB HID command handling |
-| `host/comm/slave_update.c` | Slave discovery, polling and reflashing state machine |
-| `host/startup/vectors.c` | Host vector table with handler names |
-| `host/generated/**` | Ghidra pseudocode of every host function (1101, all named), split into app, drivers, stdperiph, usb, storage, startup and third_party (FreeRTOS, emWin, libc) modules |
-| `slave/startup/vectors.c` | Slave vector table with handler names |
-| `slave/generated/**` | Ghidra pseudocode of every slave function (328, all named), split into channel, power, adc, storage, board, app, gd32f3x0 and startup modules |
-| `ghidra_types.h` | Type aliases for reading the generated files |
+| `host/core/main.c`, `host/core/FreeRTOSConfig.h` | Hand-reconstructed tasks and kernel configuration |
+| `host/adc/adc_task.c` | Input voltage and input power limit |
+| `host/comm/pc_commands.c` | PC command handling |
+| `host/comm/slave_update.c` | Slave discovery, polling and reflashing |
+| `host/startup/vectors.c`, `slave/startup/vectors.c` | Vector tables with handler names |
+| `host/generated/**` | Ghidra pseudocode of all 1465 host functions, by subsystem |
+| `slave/generated/**` | Ghidra pseudocode of all 339 slave functions, by subsystem |
 
-## How much is reconstructed
+## How the names were produced and how certain they are
 
-- **Hand-reconstructed, readable C:** the boot path, the tasks, the ADC path, the link protocol, PC commands and slave management. Field offsets and constants come from the binary. Firmware quirks are kept and commented: the lost low byte in cmd `EE`, the `FC` reset check, and the duplicate byte in the slave info copy.
-- **Host: every function named** (1090 entries in `analysis/host/names_all.tsv`: written by hand, except the STM32F10x IRQ stub names, which come from the vector table; Ghidra names thunks after their targets). The rest stays as pseudocode under these names: FreeRTOS, emWin (WM, memory devices, fonts, display driver), the StdPeriph drivers, the USB-FS library, the UI screens and the charger/menu logic.
-  - StdPeriph names come from assert line numbers, register offsets and file order. Order-only names are marked "inferred from file order".
-  - The Keil compiler outlines code into small fragments (`*_frag_*`, `*_lit_*`, `*_assert*`); these are named by kind.
-  - emWin and UI names describe observed behavior and are inferred. emWin internals follow emWin naming conventions, but no emWin symbols or headers were available to confirm them.
-- **Slave: every function named** (266 by hand in `analysis/slave/names.tsv`; thunks and handlers follow). Library and runtime names are certain. Application names describe observed behavior and are inferred. Examples: `Out_PA6_Set` names the pin because its purpose is unknown; the chemistry labels come from the voltage tables.
-- **Module boundaries** come from string pools, peripheral usage and the names above (`tools/split_pseudocode.py`). Keil places object files contiguously, so the boundaries follow the original files closely but are not exact.
-- **Not compilable as a whole:** the generated files are Ghidra output. Only `common/` and `host/comm/` were compile-checked, with host gcc.
+Every function in both images has a name (`analysis/host/names_all.tsv`, `analysis/slave/names_all.tsv`).
+
+| Source | Host | Slave | Certainty |
+|---|---|---|---|
+| Carried over from the 1.0.0.12 analysis (`tools/match_functions.py`, `tools/gapfill_names.py`) | 551 | 89 | Exact-body matches are certain; fuzzy and gap-fill matches were spot-checked |
+| Read and named by hand (HDSC DDL from assert line numbers, USB library, FreeRTOS, app) | ~300 | ~150 | DDL/USB/RTOS names certain where an assert or string confirms; "(inferred)" marks names from file order |
+| Interrupt handlers from the vector table | 144 | 30 | Host: `IRQnnn_Handler` (INTSEL-routed, so the slot does not fix the peripheral) |
+| Compiler fragments (`tools/name_fragments.py`) | 469 | 69 | Named by kind and caller: `<Owner>_frag_<addr>`, `nop_`, `lit_`, `assert_` |
+
+The Keil build outlines code heavily, so about a third of the functions are small shared fragments with no source-level name.
+
+Library names (FreeRTOS, emWin, HDSC DDL, USB device library, Keil runtime) follow those libraries' conventions; application names describe observed behaviour and are inferred.
+
+Only `common/` and `host/comm/` were compile-checked (host gcc, no warnings). The generated files are Ghidra output and do not compile as they are.
 
 ## Reproduce
 
 ```
-python tools/fwd_tool.py decrypt Firmware.fwd Firmware_decrypted.bin
+python tools/fwd_tool.py decrypt firmware/nxxp_2.2.0.4/Firmware.fwd Firmware_decrypted.bin
 python tools/fwd_tool.py split Firmware_decrypted.bin extracted
-analyzeHeadless <proj> fw -import extracted/host_0x08004000.bin -processor ARM:LE:32:Cortex \
-    -loader BinaryLoader -loader-baseAddr 0x08004000 -scriptPath tools/ghidra \
-    -preScript PrepCortexM.java 77 -postScript ApplyFixups.java analysis/host/extra_entries.txt \
-    analysis/host/names_all.tsv -postScript DumpAll.java analysis/host
-python tools/split_pseudocode.py host analysis/host/all.c src/host
+analyzeHeadless <proj> fw2 -import extracted/NXHOSTP_host_0x00006000.bin \
+    -processor ARM:LE:32:Cortex -loader BinaryLoader -loader-baseAddr 0x6000 \
+    -scriptPath tools/ghidra -preScript PrepCortexM.java 160 \
+    SRAM:0x1FFF8000:0x2F000 RAM_RET:0x200F0000:0x1000 PERIPH:0x40000000:0x100000 \
+    BITBAND:0x42000000:0x2000000 PPB:0xE0000000:0x100000 \
+    -postScript ApplyFixups.java analysis/host/extra_entries.txt analysis/host/names_all.tsv \
+    -postScript DumpAll.java analysis/host
+python tools/split_by_name.py host analysis/host/all.c src/host/generated
 ```
 
-For the slave, use base `0x08002800` and a vector count of 90.
+For the slave use base `0x3800`, vector count 48 and `RAM:0x20000000:0x2000 PERIPH:0x40000000:0x30000 PPB:0xE0000000:0x100000`.

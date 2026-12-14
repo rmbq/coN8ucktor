@@ -1,0 +1,9 @@
+# corrections after review
+00021844	SystemClock_Init	XTAL + MPLL; PLL multiplier from bootloader flag at 0x404
+0001b11c	__aeabi_memclr	
+00025f2a	Adc_HwInit	ADC1 channels and analog pin
+00025fde	Adc_DmaIrqHandler	accumulate 4 blocks, post to ADC queue
+00026032	Adc_DmaInit	DMA channel 3, 0x1C0 transfers, interrupt
+00026128	Adc_TimerStart	
+0002613e	Adc_Init	queue, Timer0 trigger, DMA
+000261b8	ADC_Task	FreeRTOS task "ADC Task"

@@ -1,0 +1,43 @@
+# HC32F030 IRQ names and corrected driver names
+00009404	PORTA_IRQHandler	vector 16
+0000940e	PORTB_IRQHandler	vector 17
+00009418	PORTC_IRQHandler	vector 18
+00009422	PORTD_IRQHandler	vector 19
+0000942c	DMAC_IRQHandler	vector 20
+00009490	TIM3_IRQHandler	vector 21
+00009436	UART0_IRQHandler	vector 22
+00009440	UART1_IRQHandler	vector 23
+000095e2	LPUART_IRQHandler	vector 24
+0000944a	SPI0_IRQHandler	vector 26
+00009454	SPI1_IRQHandler	vector 27
+0000945e	I2C0_IRQHandler	vector 28
+00009468	I2C1_IRQHandler	vector 29
+00009472	TIM0_IRQHandler	vector 30
+0000947c	TIM1_IRQHandler	vector 31
+00009486	TIM2_IRQHandler	vector 32
+0000949a	TIM4_IRQHandler	vector 34
+000094a4	TIM5_IRQHandler	vector 35
+000094ae	TIM6_IRQHandler	vector 36
+000094b8	PCA_IRQHandler	vector 37
+000094c2	WDT_IRQHandler	vector 38
+000094cc	ADC_IRQHandler	vector 40
+000094d6	VC0_IRQHandler	vector 42
+000094e0	VC1_IRQHandler	vector 43
+000094ea	LVD_IRQHandler	vector 44
+000094f4	FLASH_RAM_IRQHandler	vector 46
+000094fe	CLKTRIM_IRQHandler	vector 47
+000052f0	Chem_GetMaxVoltage	
+00005300	Chem_GetCutoffVoltage	
+0000841a	Adt_IrqChannel	advanced timers TIM4..6
+00008514	Adt_Init	
+00008718	Adt_ConfigPwm	
+000087a8	Adt_StartCount	
+000087e4	Adt_SetCompareValue	
+00009020	Adc_IrqHandler	
+000090b6	Adc_RegisterCallbacks	
+0000a928	Dma_IrqHandler	
+0000b0f8	Vc_IrqHandler	voltage comparators VC0/VC1
+0000b140	Lvd_IrqHandler	
+000038c0	Flash_IrqHandler	
+0000a308	Wdt_Feed	write 0x1E, 0xE1
+0000b0dc	I2c_IrqHandler	

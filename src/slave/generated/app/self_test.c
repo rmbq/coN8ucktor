@@ -1,41 +1,68 @@
 /*
- * generated/app/self_test.c
+ * app/self_test.c
  *
- * Ghidra 12.2 decompiler output (not original source). Function names were
- * assigned during analysis; FUN_xxxxxxxx are still unidentified. DAT_xxxxxxxx
- * are literal-pool constants in flash; see analysis/slave/functions.tsv.
- * Address range: 0x08007bf4 .. 0x080088c4
+ * Ghidra 12.2 decompiler output (not original source), grouped by function
+ * name. Names were assigned during analysis (see analysis/slave/); DAT_xxxxxxxx
+ * are literal-pool constants in flash. Compiler-outlined fragments are named
+ * <owner>_frag_<addr> and placed with their owner.
  */
 #include "ghidra_types.h"
 
-// ===== 08007bf4 SelfTest_IsActive
+// ===== 0000655e SelfTest_frag_0000655e
+
+/* compiler fragment; callers: HostLink_HandleFrame,SelfTest_ChannelTest */
+
+undefined4 SelfTest_frag_0000655e(void)
+
+{
+  undefined4 unaff_r7;
+  
+  Board_Init_frag_00008e62();
+  disableIRQinterrupts();
+  Flash_WriteByte(0xfc00);
+  enableIRQinterrupts();
+  return unaff_r7;
+}
+
+// ===== 0000656a SelfTest_frag_0000656a
+
+/* compiler fragment; callers: HostLink_HandleFrame,SelfTest_ChannelTest */
+
+void SelfTest_frag_0000656a(void)
+
+{
+  Calib_Save(DAT_000066bc,0xfc00,0x30);
+  return;
+}
+
+// ===== 00009684 SelfTest_IsActive
+
+/* fuzzy 0.80 from 0x08007bf4 */
 
 undefined4 SelfTest_IsActive(void)
 
 {
-  if ((*(char *)(DAT_0800889c + 1) == '\0') && (*(char *)(DAT_0800889c + 2) == '\0')) {
-    return 0;
+  undefined4 uVar1;
+  
+  if ((*(char *)(DAT_00009810 + 1) != '\0') || (uVar1 = 0, *(char *)(DAT_00009810 + 2) != '\0')) {
+    uVar1 = 1;
   }
-  return 1;
+  return uVar1;
 }
 
-// ===== 08007c0e SelfTest_InputInRange
+// ===== 00009698 SelfTest_Sample_frag_00009698
 
-uint SelfTest_InputInRange(int param_1)
+/* compiler fragment; callers: SelfTest_Sample */
+
+uint SelfTest_Sample_frag_00009698(int param_1)
 
 {
-  return ~-(uint)((uint)(DAT_080088a0 + param_1) < 0x25e5) >> 0x1f;
+  return ~-(uint)((uint)(param_1 + DAT_00009814) < DAT_00009980) >> 0x1f;
 }
 
-// ===== 08007c22 SelfTest_RefInRange
+// ===== 000096a2 SelfTest_TempInRange
 
-uint SelfTest_RefInRange(int param_1)
-
-{
-  return ~-(uint)((uint)(DAT_080088a4 + param_1) < 0x191) >> 0x1f;
-}
-
-// ===== 08007c36 SelfTest_TempInRange
+/* exact 1.00 from 0x08007c36 */
 
 uint SelfTest_TempInRange(int param_1)
 
@@ -43,160 +70,89 @@ uint SelfTest_TempInRange(int param_1)
   return ~-(uint)(param_1 + 10U < 0x59) >> 0x1f;
 }
 
-// ===== 08007c42 SelfTest_VoltInRange
+// ===== 000096cc SelfTest_Command
 
-uint SelfTest_VoltInRange(int param_1)
-
-{
-  return ~-(uint)(param_1 - 0x547U < 0x191) >> 0x1f;
-}
-
-// ===== 08007c54 SelfTest_CheckSensors
-
-/* error code 2..7 */
-
-undefined8 SelfTest_CheckSensors(void)
-
-{
-  int iVar1;
-  undefined4 in_r3;
-  char cVar2;
-  uint uVar3;
-  
-  cVar2 = '\0';
-  iVar1 = SelfTest_RefInRange(*DAT_080088a8);
-  if (iVar1 == 0) {
-    for (uVar3 = 0; uVar3 < 5; uVar3 = uVar3 + 1) {
-      iVar1 = SelfTest_TempInRange((int)*(char *)(DAT_080088ac + uVar3));
-      if (iVar1 != 0) {
-        cVar2 = (char)uVar3 + '\x03';
-        break;
-      }
-    }
-  }
-  else {
-    cVar2 = '\x02';
-  }
-  return CONCAT44(in_r3,(int)cVar2);
-}
-
-// ===== 08007c8a Safety_AllOff
-
-/* PA6 and PF1 off, all channels stopped */
-
-void Safety_AllOff(void)
-
-{
-  uint uVar1;
-  
-  Out_PA6_Set(0);
-  Out_PF1_Set(0);
-  for (uVar1 = 0; uVar1 < 8; uVar1 = uVar1 + 1) {
-    PowerHw_StopChannel(uVar1 & 0xff);
-  }
-  return;
-}
-
-// ===== 08007cac SelfTest_Command
-
-/* host cmd 0xFE: 0x01 full test, 0x10, 0x2n charge ch n, 0x3n discharge ch n */
+/* fuzzy 0.87 from 0x08007cac */
 
 uint SelfTest_Command(int param_1,undefined1 *param_2)
 
 {
   undefined1 *puVar1;
-  undefined2 *puVar2;
-  undefined1 *puVar3;
+  undefined1 *puVar2;
+  undefined2 *puVar3;
   uint uVar4;
   uint uVar5;
+  uint uVar6;
   
-  puVar1 = DAT_0800889c;
+  puVar1 = DAT_00009810;
   if (param_1 == 1) {
-    DAT_0800889c[2] = 0xb;
+    DAT_00009810[2] = 0xb;
     puVar1[6] = 1;
   }
   else if (param_1 == 0x10) {
-    DAT_0800889c[2] = 0x1e;
+    DAT_00009810[2] = 0x1e;
   }
   else if (param_1 - 0x20U < 8) {
-    DAT_0800889c[5] = (char)param_1 + -0x20;
+    DAT_00009810[5] = (char)param_1 + -0x20;
     puVar1[2] = 0x19;
     *puVar1 = 1;
   }
   else if (param_1 - 0x30U < 8) {
-    DAT_0800889c[5] = (char)param_1 + -0x30;
+    DAT_00009810[5] = (char)param_1 + -0x30;
     puVar1[2] = 0x19;
     *puVar1 = 2;
   }
   *param_2 = puVar1[2];
   param_2[1] = puVar1[3];
-  puVar3 = DAT_080088ac;
-  param_2[2] = *DAT_080088ac;
-  param_2[3] = puVar3[1];
-  param_2[4] = puVar3[2];
-  param_2[5] = puVar3[3];
-  param_2[6] = puVar3[4];
+  puVar2 = DAT_000099c0;
+  param_2[2] = *DAT_000099c0;
+  param_2[3] = puVar2[1];
+  param_2[4] = puVar2[2];
+  param_2[5] = puVar2[3];
+  param_2[6] = puVar2[4];
+  uVar5 = 0;
   param_2[7] = 0;
-  puVar2 = DAT_080088a8;
-  param_2[8] = (char)*DAT_080088a8;
-  param_2[9] = (char)((ushort)*puVar2 >> 8);
+  puVar3 = DAT_000099c4;
+  param_2[8] = (char)*DAT_000099c4;
+  param_2[9] = (char)((ushort)*puVar3 >> 8);
   uVar4 = 10;
-  for (uVar5 = 0; uVar5 < 8; uVar5 = uVar5 + 1) {
-    param_2[uVar4 & 0xff] = (char)*(undefined2 *)(puVar1 + uVar5 * 2 + 0x14);
+  uVar6 = 0;
+  do {
+    param_2[uVar4 & 0xff] = (char)*(undefined2 *)(puVar1 + uVar6 * 2 + 0xc);
     uVar4 = (uVar4 & 0xff) + 1 & 0xff;
-    param_2[uVar4] = (char)((ushort)*(undefined2 *)(puVar1 + uVar5 * 2 + 0x14) >> 8);
+    param_2[uVar4] = (char)((ushort)*(undefined2 *)(puVar1 + uVar6 * 2 + 0xc) >> 8);
     uVar4 = uVar4 + 1;
-  }
-  for (uVar5 = 0; uVar5 < 8; uVar5 = uVar5 + 1) {
-    param_2[uVar4 & 0xff] = (char)*(undefined4 *)(puVar1 + uVar5 * 4 + 0x48);
+    uVar6 = uVar6 + 1;
+  } while (uVar6 < 8);
+  do {
+    param_2[uVar4 & 0xff] = (char)*(undefined4 *)(puVar1 + uVar5 * 4 + 0x50);
     uVar4 = (uVar4 & 0xff) + 1 & 0xff;
-    param_2[uVar4] = (char)((uint)*(undefined4 *)(puVar1 + uVar5 * 4 + 0x48) >> 8);
+    param_2[uVar4] = (char)((uint)*(undefined4 *)(puVar1 + uVar5 * 4 + 0x50) >> 8);
     uVar4 = uVar4 + 1;
-  }
+    uVar5 = uVar5 + 1;
+  } while (uVar5 < 8);
   return uVar4 & 0xff;
 }
 
-// ===== 08007d6e SelfTest_Sample
+// ===== 0000977a SelfTest_Goto
 
-undefined4 SelfTest_Sample(void)
-
-{
-  int iVar1;
-  undefined2 uVar2;
-  undefined4 uVar3;
-  undefined4 in_r3;
-  uint uVar4;
-  
-  iVar1 = DAT_0800889c;
-  if (*(char *)(DAT_0800889c + 2) != '\0') {
-    Adc_ResetFilters();
-    for (uVar4 = 0; uVar4 < 8; uVar4 = uVar4 + 1) {
-      uVar2 = Adc_ChannelCurrent(uVar4 & 0xff);
-      *(undefined2 *)(iVar1 + uVar4 * 2 + 0x14) = uVar2;
-      uVar3 = Adc_ChannelDischargeCurrent(uVar4 & 0xff);
-      *(undefined4 *)(iVar1 + uVar4 * 4 + 0x48) = uVar3;
-    }
-  }
-  return in_r3;
-}
-
-// ===== 08007da8 SelfTest_Goto
-
-/* next state after delay */
+/* fuzzy 0.79 from 0x08007da8 */
 
 void SelfTest_Goto(undefined1 param_1,undefined4 param_2)
 
 {
   int iVar1;
   
-  iVar1 = DAT_0800889c;
-  *(undefined1 *)(DAT_0800889c + 4) = param_1;
+  iVar1 = DAT_000099a0;
+  *(undefined1 *)(DAT_000099a0 + 4) = param_1;
   *(undefined1 *)(iVar1 + 2) = 6;
-  *(undefined4 *)(iVar1 + 0x44) = param_2;
+  *(undefined4 *)(iVar1 + 0x4c) = param_2;
   return;
 }
 
-// ===== 08007db6 SelfTest_Begin
+// ===== 00009786 SelfTest_Begin
+
+/* fuzzy 0.80 from 0x08007db6 */
 
 void SelfTest_Begin(void)
 
@@ -204,698 +160,472 @@ void SelfTest_Begin(void)
   uint uVar1;
   
   Out_PA6_Set(1);
-  for (uVar1 = 0; uVar1 < 8; uVar1 = uVar1 + 1) {
+  uVar1 = 0;
+  do {
     PowerHw_StopChannel(uVar1 & 0xff);
-  }
+    uVar1 = uVar1 + 1;
+  } while (uVar1 < 8);
   SelfTest_Goto(9,100);
   return;
 }
 
-// ===== 08007dda SelfTest_Request
+// ===== 000097a6 SelfTest_Request
+
+/* exact 1.00 from 0x08007dda */
 
 void SelfTest_Request(void)
 
 {
-  *(undefined1 *)(DAT_0800889c + 2) = 0xb;
+  *(undefined1 *)(DAT_000099a0 + 2) = 0xb;
   return;
 }
 
-// ===== 08007de4 SelfTest_Cancel
+// ===== 000097ae SelfTest_Cancel
+
+/* fuzzy 1.00 from 0x08007de4 */
 
 void SelfTest_Cancel(void)
 
 {
-  *(undefined1 *)(DAT_0800889c + 2) = 9;
+  *(undefined1 *)(DAT_000099a0 + 2) = 9;
   return;
 }
 
-// ===== 08007dee SelfTest_IsBusy
+// ===== 000097b6 SelfTest_IsBusy
+
+/* exact 1.00 from 0x08007dee */
 
 undefined4 SelfTest_IsBusy(void)
 
 {
-  if ((((*(char *)(DAT_0800889c + 2) < '\v') || ('\x18' < *(char *)(DAT_0800889c + 2))) &&
-      (*(char *)(DAT_0800889c + 2) != '\x01')) &&
-     ((*(char *)(DAT_0800889c + 2) != '\x06' ||
-      ((0xd < (int)*(char *)(DAT_0800889c + 4) - 0xbU && (*(char *)(DAT_0800889c + 2) != '\x01')))))
+  if ((((*(char *)(DAT_000099a0 + 2) < '\v') || ('\x18' < *(char *)(DAT_000099a0 + 2))) &&
+      (*(char *)(DAT_000099a0 + 2) != '\x01')) &&
+     ((*(char *)(DAT_000099a0 + 2) != '\x06' ||
+      ((0xd < (int)*(char *)(DAT_000099a0 + 4) - 0xbU && (*(char *)(DAT_000099a0 + 2) != '\x01')))))
      ) {
     return 0;
   }
   return 1;
 }
 
-// ===== 08007e2c SelfTest_Result
+// ===== 000097f2 SelfTest_Result
 
-/* 1 running, 2 pass, 3 fail */
+/* exact 1.00 from 0x08007e2c */
 
 undefined4 SelfTest_Result(void)
 
 {
-  if (*(char *)(DAT_0800889c + 2) == '\x01') {
+  if (*(char *)(DAT_000099a0 + 2) == '\x01') {
     return 2;
   }
-  if (*(char *)(DAT_0800889c + 2) == '\x18') {
+  if (*(char *)(DAT_000099a0 + 2) == '\x18') {
     return 3;
   }
   return 1;
 }
 
-// ===== 08007e4c SelfTest_Process
+// ===== 00009818 SelfTest_Process
 
-/* self-test state machine (10 ms) */
+/* called every 10 ms from main */
 
-uint SelfTest_Process(int param_1,undefined4 param_2,undefined4 param_3,uint param_4)
+int SelfTest_Process(int param_1)
 
 {
-  char cVar1;
-  byte bVar2;
-  ushort uVar3;
-  ushort *puVar4;
-  char *pcVar5;
-  char *pcVar6;
-  undefined2 *puVar7;
-  undefined2 uVar8;
-  uint uVar9;
-  int iVar10;
-  uint extraout_r3;
-  uint uVar11;
-  uint unaff_r7;
+  int iVar1;
+  undefined2 uVar2;
+  undefined4 uVar3;
+  int iVar4;
+  undefined4 uVar5;
+  uint uVar6;
+  byte bVar7;
+  uint uVar8;
   
-  pcVar6 = DAT_0800889c;
-  uVar9 = param_4;
-  if (DAT_0800889c[2] != '\0') {
-    SelfTest_Sample();
-    uVar9 = extraout_r3;
+  iVar1 = DAT_000099a0;
+  uVar6 = 0;
+  if ((*(char *)(DAT_000099a0 + 2) != '\0') && (*(char *)(DAT_000099a0 + 2) != '\0')) {
+    Adc_ResetFilters();
+    uVar8 = 0;
+    do {
+      uVar2 = Adc_ChannelCurrent(uVar8 & 0xff);
+      *(undefined2 *)(iVar1 + uVar8 * 2 + 0xc) = uVar2;
+      uVar3 = Adc_ChannelDischargeCurrent(uVar8 & 0xff);
+      *(undefined4 *)(iVar1 + uVar8 * 4 + 0x50) = uVar3;
+      uVar8 = uVar8 + 1;
+    } while (uVar8 < 8);
   }
-  pcVar5 = DAT_0800889c;
-  switch(pcVar6[2]) {
-  case '\0':
-    cVar1 = pcVar6[9];
-    iVar10 = SelfTest_InputInRange(*DAT_080088a8);
-    pcVar6[9] = cVar1 + 1U;
-    if ((iVar10 != 0) && (10 < (byte)(cVar1 + 1U))) {
-      pcVar6[9] = '\0';
-      pcVar6[3] = '\x02';
-      Safety_AllOff();
-      Led_ShowSystemState(2);
-      uVar9 = SelfTest_Goto(10,200,param_4);
-      return uVar9;
+  bVar7 = *(char *)(iVar1 + 9) + 1;
+  uVar2 = *DAT_000099c4;
+  iVar4 = (int)*(char *)(iVar1 + 2);
+  if (iVar4 == 0) {
+    iVar4 = SelfTest_Sample_frag_00009698(uVar2);
+    *(byte *)(iVar1 + 9) = bVar7;
+    if (iVar4 == 0) {
+      return param_1;
     }
-    break;
-  case '\x01':
-  case '\v':
-  case '\f':
-  case '\r':
-  case '\x0e':
-  case '\x0f':
-  case '\x10':
-  case '\x11':
-  case '\x12':
-  case '\x13':
-  case '\x14':
-  case '\x15':
-  case '\x16':
-  case '\x17':
-  case '\x18':
-    if (DAT_0800889c[2] == '\v') {
-      Safety_AllOff();
-      Led_ShowSystemState(6);
-      pcVar5[0x68] = '\0';
-      pcVar5[0x69] = '\0';
-      pcVar5[0x6a] = '\0';
-      pcVar5[0x6b] = '\0';
-      pcVar5[2] = '\f';
-      return uVar9;
+    if (bVar7 < 0xb) {
+      return param_1;
     }
-    if (DAT_0800889c[2] == '\f') {
-      Out_PF1_Set(1);
-      for (uVar11 = 0; uVar11 < 8; uVar11 = uVar11 + 1) {
-        PowerHw_StopChannel(uVar11 & 0xff);
-      }
-      iVar10 = *(int *)(pcVar5 + 0x68);
-      *(uint *)(pcVar5 + 0x68) = iVar10 + 1U;
-      if (iVar10 + 1U < 0x33) {
-        return uVar9;
-      }
-      for (uVar11 = 0; uVar11 < 8; uVar11 = uVar11 + 1) {
-        PowerHw_SetDischargePwm(uVar11 & 0xff,100);
-        pcVar5[uVar11 + 0xc] = '\0';
-      }
-      pcVar5[3] = '\0';
-      pcVar5[8] = '\0';
-      uVar9 = SelfTest_Goto(0xd,0x32,uVar9);
-      return uVar9;
+    *(undefined1 *)(iVar1 + 9) = 0;
+    *(undefined1 *)(iVar1 + 3) = 2;
+    Safety_AllOff();
+    Led_ShowSystemState(2);
+    uVar3 = 200;
+    uVar5 = 10;
+    goto LAB_000098fc;
+  }
+  if (iVar4 == 1) {
+LAB_00009944:
+    SelfTest_StateMachine();
+    return param_1;
+  }
+  if (iVar4 - 2U < 3) {
+LAB_0000994a:
+    SelfTest_ChannelTest(*(undefined1 *)(iVar1 + 5));
+    return param_1;
+  }
+  if (iVar4 == 5) {
+LAB_00009952:
+    SelfTest_CalibStep();
+    return param_1;
+  }
+  if (iVar4 == 6) {
+    iVar4 = *(int *)(iVar1 + 0x4c) - param_1;
+    *(int *)(iVar1 + 0x4c) = iVar4;
+    if (iVar4 < 1) {
+      *(undefined1 *)(iVar1 + 2) = *(undefined1 *)(iVar1 + 4);
+      return param_1;
     }
-    if (DAT_0800889c[2] == '\r') {
-      for (uVar11 = 0; uVar11 < 8; uVar11 = uVar11 + 1) {
-        PowerHw_SetDischargePwm(uVar11 & 0xff,0);
-        iVar10 = SelfTest_VoltInRange(*(undefined2 *)(DAT_080088c0 + uVar11 * 2));
-        if (iVar10 != 0) {
-          SelfTest_SetError((int)(char)((char)uVar11 + '\b'));
-          SelfTest_MarkFailed(uVar11 & 0xff);
-        }
-      }
-      iVar10 = SelfTest_AllPassed();
-      if (iVar10 == 0) {
-        Out_PF1_Set(1);
-        for (uVar11 = 0; uVar11 < 8; uVar11 = uVar11 + 1) {
-          iVar10 = SelfTest_ChannelFailed(uVar11 & 0xff);
-          if (iVar10 != 0) {
-            (pcVar5 + uVar11 * 2 + 0x24)[0] = -0x80;
-            (pcVar5 + uVar11 * 2 + 0x24)[1] = '\f';
-            PowerHw_SetChargePwm(uVar11 & 0xff,0xc80);
-          }
-        }
-        uVar9 = SelfTest_Goto(0xe,200,uVar9);
-        return uVar9;
-      }
-    }
-    else if (DAT_0800889c[2] == '\x0e') {
-      for (uVar11 = 0; uVar11 < 8; uVar11 = uVar11 + 1) {
-        *(ushort *)(pcVar5 + uVar11 * 2 + 0x34) = *(ushort *)(pcVar5 + uVar11 * 2 + 0x14);
-        if ((0x4b0 < *(ushort *)(pcVar5 + uVar11 * 2 + 0x14)) &&
-           (iVar10 = SelfTest_ChannelFailed(uVar11 & 0xff), iVar10 != 0)) {
-          SelfTest_SetError((int)(char)((char)uVar11 + ' '));
-          SelfTest_MarkFailed(uVar11 & 0xff);
-        }
-      }
-      iVar10 = SelfTest_AllPassed();
-      if (iVar10 == 0) {
-        for (uVar11 = 0; uVar11 < 8; uVar11 = uVar11 + 1) {
-          iVar10 = SelfTest_ChannelFailed(uVar11 & 0xff);
-          if (iVar10 == 0) {
-            SelfTest_ChargePwmOff(uVar11 & 0xff);
-          }
-          else {
-            SelfTest_ChargePwmMid();
-          }
-        }
-        uVar9 = SelfTest_Goto(0x17,200,uVar9);
-        return uVar9;
-      }
-    }
-    else if (DAT_0800889c[2] == '\x17') {
-      for (uVar11 = 0; uVar11 < 8; uVar11 = uVar11 + 1) {
-        *(ushort *)(pcVar5 + uVar11 * 2 + 0x34) = *(ushort *)(pcVar5 + uVar11 * 2 + 0x14);
-        if ((0x5dc < (int)((uint)*DAT_080088a8 - (uint)*(ushort *)(pcVar5 + uVar11 * 2 + 0x14))) &&
-           (iVar10 = SelfTest_ChannelFailed(uVar11 & 0xff), iVar10 != 0)) {
-          SelfTest_SetError((int)(char)((char)uVar11 + ' '));
-          SelfTest_MarkFailed(uVar11 & 0xff);
-        }
-      }
-      iVar10 = SelfTest_AllPassed();
-      if (iVar10 == 0) {
-        SelfTest_ChargePwmOff(0);
-        SelfTest_ChargePwmOff(2);
-        SelfTest_ChargePwmOff(4);
-        SelfTest_ChargePwmOff(6);
-        for (uVar11 = 1; uVar11 < 8; uVar11 = uVar11 + 2) {
-          iVar10 = SelfTest_ChannelFailed(uVar11 & 0xff);
-          if (iVar10 == 0) {
-            SelfTest_ChargePwmOff(uVar11 & 0xff);
-          }
-          else {
-            SelfTest_ChargePwmMid();
-          }
-        }
-        uVar9 = SelfTest_Goto(0xf,500,uVar9);
-        return uVar9;
-      }
-    }
-    else if (DAT_0800889c[2] == '\x0f') {
-      iVar10 = SelfTest_CheckChargeCurrent(0);
-      if (iVar10 != 0) {
-        SelfTest_SetError(0x10);
-      }
-      iVar10 = SelfTest_CheckChargeCurrent(2);
-      if (iVar10 != 0) {
-        SelfTest_SetError(0x12);
-      }
-      iVar10 = SelfTest_CheckChargeCurrent(4);
-      if (iVar10 != 0) {
-        SelfTest_SetError(0x14);
-      }
-      iVar10 = SelfTest_CheckChargeCurrent(6);
-      if (iVar10 != 0) {
-        SelfTest_SetError(0x16);
-      }
-      iVar10 = SelfTest_AllPassed();
-      if (iVar10 == 0) {
-        SelfTest_ChargePwmOff(1);
-        SelfTest_ChargePwmOff(3);
-        SelfTest_ChargePwmOff(5);
-        SelfTest_ChargePwmOff(7);
-        for (uVar11 = 0; uVar11 < 8; uVar11 = uVar11 + 2) {
-          iVar10 = SelfTest_ChannelFailed(uVar11 & 0xff);
-          if (iVar10 == 0) {
-            SelfTest_ChargePwmOff(uVar11 & 0xff);
-          }
-          else {
-            SelfTest_ChargePwmMid();
-          }
-        }
-        uVar9 = SelfTest_Goto(0x10,500,uVar9);
-        return uVar9;
-      }
-    }
-    else if (DAT_0800889c[2] == '\x10') {
-      iVar10 = SelfTest_CheckChargeCurrent(1);
-      if (iVar10 != 0) {
-        SelfTest_SetError(0x11);
-      }
-      iVar10 = SelfTest_CheckChargeCurrent(3);
-      if (iVar10 != 0) {
-        SelfTest_SetError(0x13);
-      }
-      iVar10 = SelfTest_CheckChargeCurrent(5);
-      if (iVar10 != 0) {
-        SelfTest_SetError(0x15);
-      }
-      iVar10 = SelfTest_CheckChargeCurrent(7);
-      if (iVar10 != 0) {
-        SelfTest_SetError(0x17);
-      }
-      iVar10 = SelfTest_AllPassed();
-      if (iVar10 == 0) {
-        for (uVar11 = 0; uVar11 < 8; uVar11 = uVar11 + 1) {
-          iVar10 = SelfTest_ChannelFailed(uVar11 & 0xff);
-          if (iVar10 != 0) {
-            (pcVar5 + uVar11 * 2 + 0x24)[0] = '`';
-            (pcVar5 + uVar11 * 2 + 0x24)[1] = '\t';
-            PowerHw_SetChargePwm(uVar11 & 0xff,0x960);
-          }
-        }
-        uVar9 = SelfTest_Goto(0x12,200,uVar9);
-        return uVar9;
-      }
-    }
-    else {
-      if (DAT_0800889c[2] == '\x12') {
-        for (uVar11 = 0; uVar11 < 8; uVar11 = uVar11 + 1) {
-          iVar10 = SelfTest_ChannelFailed(uVar11 & 0xff);
-          if (iVar10 != 0) {
-            (pcVar5 + uVar11 * 2 + 0x24)[0] = -0x40;
-            (pcVar5 + uVar11 * 2 + 0x24)[1] = '\x12';
-            PowerHw_SetChargePwm(uVar11 & 0xff,0x12c0);
-          }
-        }
-        uVar9 = SelfTest_Goto(0x11,0x14,uVar9);
-        return uVar9;
-      }
-      if (DAT_0800889c[2] == '\x11') {
-        SelfTest_DischargePwmOff(0);
-        SelfTest_DischargePwmOff(2);
-        SelfTest_DischargePwmOff(4);
-        SelfTest_DischargePwmOff(6);
-        for (uVar11 = 1; uVar11 < 8; uVar11 = uVar11 + 2) {
-          iVar10 = SelfTest_ChannelFailed(uVar11 & 0xff);
-          if (iVar10 != 0) {
-            SelfTest_DischargePwmOn(uVar11 & 0xff);
-          }
-        }
-        uVar9 = SelfTest_Goto(0x13,300,uVar9);
-        return uVar9;
-      }
-      if (DAT_0800889c[2] != '\x13') {
-        if (DAT_0800889c[2] == '\x15') {
-          for (uVar11 = 0; uVar11 < 8; uVar11 = uVar11 + 1) {
-            iVar10 = SelfTest_ChannelFailed(uVar11 & 0xff);
-            if (iVar10 != 0) {
-              (pcVar5 + uVar11 * 2 + 0x24)[0] = -0x40;
-              (pcVar5 + uVar11 * 2 + 0x24)[1] = '\x12';
-              PowerHw_SetChargePwm(uVar11 & 0xff,0x12c0);
-            }
-          }
-          uVar9 = SelfTest_Goto(0x14,0x14,uVar9);
-          return uVar9;
-        }
-        if (DAT_0800889c[2] == '\x14') {
-          SelfTest_DischargePwmOff(1);
-          SelfTest_DischargePwmOff(3);
-          SelfTest_DischargePwmOff(5);
-          SelfTest_DischargePwmOff(7);
-          for (uVar11 = 0; uVar11 < 8; uVar11 = uVar11 + 2) {
-            iVar10 = SelfTest_ChannelFailed(uVar11 & 0xff);
-            if (iVar10 != 0) {
-              SelfTest_DischargePwmOn(uVar11 & 0xff);
-            }
-          }
-          uVar9 = SelfTest_Goto(0x16,300,uVar9);
-          return uVar9;
-        }
-        if (DAT_0800889c[2] != '\x16') {
-          return uVar9;
-        }
-        iVar10 = SelfTest_CheckDischargeCurrent(0);
-        if (iVar10 != 0) {
-          SelfTest_SetError(0x18);
-        }
-        iVar10 = SelfTest_CheckDischargeCurrent(2);
-        if (iVar10 != 0) {
-          SelfTest_SetError(0x1a);
-        }
-        iVar10 = SelfTest_CheckDischargeCurrent(4);
-        if (iVar10 != 0) {
-          SelfTest_SetError(0x1c);
-        }
-        iVar10 = SelfTest_CheckDischargeCurrent(6);
-        if (iVar10 != 0) {
-          SelfTest_SetError(0x1e);
-        }
-        if (pcVar5[6] != '\0') {
-          pcVar5[6] = '\0';
-          SelfTest_CheckSensors();
-          SelfTest_SetError();
-        }
-        Safety_AllOff();
-        pcVar5[0xb] = '\0';
-        for (uVar11 = 0; uVar11 < 8; uVar11 = uVar11 + 1) {
-          iVar10 = SelfTest_ChannelFailed(uVar11 & 0xff);
-          if (iVar10 == 0) {
-            pcVar5[0xb] = pcVar5[0xb] | (byte)(1 << (uVar11 & 0xff));
-          }
-        }
-        *(char *)(DAT_080088b0 + 1) = pcVar5[0xb];
-        Settings_Save();
-        pcVar5[3] = pcVar5[8];
-        if (pcVar5[3] == '\0') {
-          pcVar5[2] = '\x01';
-          uVar9 = Led_ShowSystemState(7,uVar9);
-          return uVar9;
-        }
-        pcVar5[2] = '\x18';
-        return uVar9;
-      }
-      iVar10 = SelfTest_CheckDischargeCurrent(1);
-      if (iVar10 != 0) {
-        SelfTest_SetError(0x19);
-      }
-      iVar10 = SelfTest_CheckDischargeCurrent(3);
-      if (iVar10 != 0) {
-        SelfTest_SetError(0x1b);
-      }
-      iVar10 = SelfTest_CheckDischargeCurrent(5);
-      if (iVar10 != 0) {
-        SelfTest_SetError(0x1d);
-      }
-      iVar10 = SelfTest_CheckDischargeCurrent(7);
-      if (iVar10 != 0) {
-        SelfTest_SetError(0x1f);
-      }
-      iVar10 = SelfTest_AllPassed();
-      if (iVar10 == 0) {
-        for (uVar11 = 0; uVar11 < 8; uVar11 = uVar11 + 1) {
-          SelfTest_DischargePwmOff(uVar11 & 0xff);
-        }
-        for (uVar11 = 0; uVar11 < 8; uVar11 = uVar11 + 1) {
-          iVar10 = SelfTest_ChannelFailed(uVar11 & 0xff);
-          if (iVar10 != 0) {
-            (pcVar5 + uVar11 * 2 + 0x24)[0] = '`';
-            (pcVar5 + uVar11 * 2 + 0x24)[1] = '\t';
-            PowerHw_SetChargePwm(uVar11 & 0xff,0x960);
-          }
-        }
-        uVar9 = SelfTest_Goto(0x15,200,uVar9);
-        return uVar9;
-      }
-    }
-    Safety_AllOff(uVar9);
-    Led_ShowSystemState(3);
-    pcVar6 = DAT_0800889c;
-    DAT_0800889c[3] = DAT_0800889c[8];
-    pcVar6[2] = '\x18';
-    return unaff_r7;
-  case '\x02':
-  case '\x03':
-  case '\x04':
-  case '\x19':
-  case '\x1a':
-  case '\x1b':
-  case '\x1c':
-  case '\x1d':
-    uVar9 = (uint)(byte)pcVar6[5];
-    if (DAT_0800889c[2] == '\x19') {
-      Safety_AllOff(0x19,param_4);
-      puVar4 = DAT_080088b8;
-      puVar4[0x12] = 0;
-      puVar4[0x13] = 0;
-      pcVar5[2] = '\x1a';
-    }
-    puVar4 = DAT_080088b8;
-    if (pcVar5[2] == '\x1a') {
-      Out_PA6_Set(1);
-      Out_PF1_Set(1);
-      for (uVar11 = 0; uVar11 < 8; uVar11 = uVar11 + 1) {
-        SelfTest_ChargePwmOff(uVar11 & 0xff);
-        SelfTest_DischargePwmOff(uVar11 & 0xff);
-      }
-      uVar11 = *(int *)(DAT_080088b8 + 0x12) + 1;
-      *(uint *)(DAT_080088b8 + 0x12) = uVar11;
-      if (0x32 < uVar11) {
-        SelfTest_ChargePwmMid(uVar9);
-        SelfTest_Goto(0x1b,800);
-        uVar11 = 0;
-        pcVar5[3] = '\0';
-      }
-    }
-    else if (pcVar5[2] == '\x1b') {
-      uVar3 = (ushort)*(uint *)(pcVar5 + uVar9 * 4 + 0x48);
-      uVar11 = *(uint *)(pcVar5 + uVar9 * 4 + 0x48) & 0xffff;
-      DAT_080088b8[uVar9 + 2] = uVar3;
-      puVar7 = DAT_080088bc;
-      if (*pcVar5 == '\x02') {
-        if (uVar11 - 0x321 < 399) {
-          *puVar4 = uVar3;
-          Safety_AllOff();
-          uVar11 = 4;
-          pcVar5[2] = '\x04';
-        }
-        else {
-          Safety_AllOff();
-          pcVar5[2] = '\x1d';
-          uVar11 = uVar9 + 0x38;
-          pcVar5[3] = (char)uVar11;
-        }
-      }
-      else if (*pcVar5 == '\x01') {
-        if (uVar11 - 0x28b < 199) {
-          DAT_080088bc[uVar9 + 10] =
-               (short)((*(ushort *)(pcVar5 + uVar9 * 2 + 0x14) / 6 << 0xe) / uVar11);
-          *puVar4 = uVar3;
-          Out_PA6_Set(0);
-          uVar11 = SelfTest_Goto(0x1c,500);
-          if (uVar9 == 7) {
-            puVar7[0x1c] = 0xaa55;
-            uVar8 = Calib_Checksum();
-            *puVar7 = uVar8;
-            CalibFlash_ErasePage();
-            uVar11 = Calib_Save();
-            if (uVar11 == 0) {
-              pcVar5[2] = '\x1d';
-              uVar11 = 0x48;
-              pcVar5[3] = 'H';
-            }
-          }
-        }
-        else {
-          Safety_AllOff();
-          pcVar5[2] = '\x1d';
-          uVar11 = uVar9 + 0x28;
-          pcVar5[3] = (char)uVar11;
-        }
-      }
-    }
-    else {
-      if (pcVar5[2] == '\x1c') {
-        uVar11 = *(uint *)(pcVar5 + uVar9 * 4 + 0x48);
-        DAT_080088b8[uVar9 + 10] = (ushort)uVar11;
-        Safety_AllOff();
-        pcVar5[2] = '\x03';
-        if ((int)(*puVar4 - 0x32) <= (int)(uVar11 & 0xffff)) {
-          pcVar5[2] = '\x1d';
-          pcVar5[3] = (char)(uVar9 + 0x30);
-          return uVar9 + 0x30;
-        }
-        if (6 < uVar9) {
-          uVar9 = SelfTest_Goto(2,100);
-          for (uVar11 = 0; uVar11 < 8; uVar11 = uVar11 + 1) {
-            uVar9 = SelfTest_DischargePwmOn(uVar11 & 0xff);
-          }
-          return uVar9;
-        }
-      }
-      else {
-        if ((int)pcVar5[2] != 2) {
-          return (int)pcVar5[2];
-        }
-        for (uVar9 = 0; uVar9 < 8; uVar9 = uVar9 + 1) {
-          SelfTest_DischargePwmOff(uVar9 & 0xff);
-        }
-      }
-      uVar11 = 3;
-      pcVar5[2] = '\x03';
-    }
-    return uVar11;
-  case '\x05':
-  case '\x1e':
-  case '\x1f':
-  case ' ':
-    if (DAT_0800889c[2] == '\x1e') {
-      Out_PA6_Set(1);
-      if (pcVar5[7] == '\0') {
-        Calib_Defaults();
-      }
-      SelfTest_Goto(0x1f,1000);
-      pcVar5[3] = '\0';
-      bVar2 = pcVar5[7];
-      pcVar5[7] = (char)(bVar2 + 1);
-      return bVar2 + 1;
-    }
-    uVar9 = (uint)DAT_0800889c[2];
-    if (uVar9 == 0x1f) {
-      uVar9 = (uint)(byte)DAT_0800889c[7];
-      if (uVar9 == 1) {
-        DAT_0800889c[2] = '\x05';
-        for (uVar11 = 0; uVar11 < 4; uVar11 = uVar11 + 1) {
-          if (0xc6 < *(ushort *)(pcVar5 + uVar11 * 2 + 0x14) - 0xfa1) {
-            pcVar5[2] = ' ';
-            pcVar5[3] = (char)uVar11 + '@';
-            break;
-          }
-          DAT_080088bc[uVar11 + 2] = (short)(0x4000000 / *(ushort *)(pcVar5 + uVar11 * 2 + 0x14));
-        }
-      }
-      else if (uVar9 == 2) {
-        DAT_0800889c[2] = '\x05';
-        for (uVar11 = 4; uVar11 < 8; uVar11 = uVar11 + 1) {
-          if (0xc6 < *(ushort *)(pcVar5 + uVar11 * 2 + 0x14) - 0xfa1) {
-            pcVar5[2] = ' ';
-            pcVar5[3] = (char)uVar11 + '@';
-            break;
-          }
-          DAT_080088bc[uVar11 + 2] = (short)(0x4000000 / *(ushort *)(pcVar5 + uVar11 * 2 + 0x14));
-        }
-      }
-      if ((pcVar5[2] == '\x05') && (uVar9 == 2)) {
-        uVar9 = 0;
-        pcVar5[7] = '\0';
-      }
-    }
-    return uVar9;
-  case '\x06':
-    iVar10 = *(int *)(pcVar6 + 0x44);
-    *(int *)(pcVar6 + 0x44) = iVar10 - param_1;
-    if (iVar10 - param_1 < 1) {
-      pcVar6[2] = pcVar6[4];
-      return param_4;
-    }
-    break;
-  case '\a':
+    return param_1;
+  }
+  if (iVar4 == 7) {
     Safety_AllOff();
     Led_ShowSystemState(0);
-    uVar9 = SelfTest_Goto(8,0x5dc,param_4);
-    return uVar9;
-  case '\b':
-    uVar9 = SelfTest_Begin(param_4);
-    return uVar9;
-  case '\t':
+    uVar5 = 8;
+    uVar3 = DAT_00009b48;
+  }
+  else {
+    if (iVar4 == 8) {
+      SelfTest_Begin();
+      return param_1;
+    }
+    if (iVar4 != 9) {
+      if (iVar4 == 10) {
+        SelfTest_Goto(10,200);
+        iVar4 = SelfTest_Sample_frag_00009698(uVar2);
+        if (iVar4 != 0) {
+          *(undefined1 *)(iVar1 + 2) = 10;
+          *(undefined1 *)(iVar1 + 9) = 0;
+          return param_1;
+        }
+        *(byte *)(iVar1 + 9) = bVar7;
+        if (bVar7 < 0xb) {
+          return param_1;
+        }
+        *(undefined1 *)(iVar1 + 9) = 0;
+        SelfTest_Begin();
+        Led_ShowSystemState(7);
+        return param_1;
+      }
+      if (iVar4 - 0xbU < 0xe) goto LAB_00009944;
+      if (iVar4 - 0x19U < 5) goto LAB_0000994a;
+      if (2 < iVar4 - 0x1eU) {
+        if (iVar4 - 0x1eU != 3) {
+          return param_1;
+        }
+        Out_PA6_Set(*(undefined1 *)(iVar1 + 10));
+        Out_PD1_Set(1);
+        do {
+          iVar4 = iVar1 + uVar6 * 2;
+          PowerHw_SetChargePwm(uVar6 & 0xff,*(undefined2 *)(iVar4 + 0x1c));
+          PowerHw_SetDischargePwm(uVar6 & 0xff,*(undefined2 *)(iVar4 + 0x2c));
+          uVar6 = uVar6 + 1;
+        } while (uVar6 < 8);
+        return param_1;
+      }
+      goto LAB_00009952;
+    }
     Out_PA6_Set(1);
-    Out_PF1_Set(1);
+    Out_PD1_Set(1);
     PowerStage_UpdateAll();
-    if (*(char *)(DAT_080088b0 + 1) != '\0') {
+    if (*(char *)(DAT_00009b4c + 1) != '\0') {
       Led_ShowSystemState(3);
     }
-    uVar9 = SelfTest_Goto(0,200,param_4);
-    return uVar9;
-  case '\n':
-    SelfTest_Goto(10,200);
-    iVar10 = SelfTest_InputInRange(*DAT_080088a8);
-    if (iVar10 != 0) {
-      pcVar6[2] = '\n';
-      pcVar6[9] = '\0';
-      return param_4;
-    }
-    cVar1 = pcVar6[9];
-    pcVar6[9] = cVar1 + 1U;
-    if (10 < (byte)(cVar1 + 1U)) {
-      pcVar6[9] = '\0';
-      SelfTest_Begin();
-      uVar9 = Led_ShowSystemState(7,param_4);
-      return uVar9;
-    }
-    break;
-  case '!':
-    Out_PA6_Set(DAT_0800889c[10]);
-    Out_PF1_Set(1);
-    for (uVar11 = 0; uVar11 < 8; uVar11 = uVar11 + 1) {
-      PowerHw_SetChargePwm(uVar11 & 0xff,*(undefined2 *)(pcVar5 + uVar11 * 2 + 0x24));
-      PowerHw_SetDischargePwm(uVar11 & 0xff,*(undefined2 *)(DAT_080088b4 + uVar11 * 2));
-    }
-    return uVar9;
+    uVar5 = 0;
+    uVar3 = 200;
   }
-  return param_4;
+LAB_000098fc:
+  SelfTest_Goto(uVar5,uVar3);
+  return param_1;
 }
 
-// ===== 08007fb2 SelfTest_ChargePwmMid
+// ===== 00009984 SelfTest_ChargePwmMid
 
-void SelfTest_ChargePwmMid(int param_1)
+/* fuzzy 0.72 from 0x08007fb2 */
+
+undefined4 SelfTest_ChargePwmMid(int param_1)
 
 {
-  *(undefined2 *)(DAT_0800889c + param_1 * 2 + 0x24) = 0x708;
+  undefined4 unaff_r7;
+  
+  *(undefined2 *)(DAT_000099a0 + param_1 * 2 + 0x1c) = 0x708;
   PowerHw_SetChargePwm();
-  return;
+  return unaff_r7;
 }
 
-// ===== 08007fc4 SelfTest_ChargePwmOff
+// ===== 0000998c SelfTest_DischargePwmOn
 
-void SelfTest_ChargePwmOff(int param_1)
+/* fuzzy 0.77 from 0x08007fd6 */
+
+undefined4 SelfTest_DischargePwmOn(int param_1)
 
 {
-  *(undefined2 *)(DAT_0800889c + param_1 * 2 + 0x24) = 0x12c0;
+  undefined4 unaff_r7;
+  
+  *(undefined2 *)(DAT_000099a0 + param_1 * 2 + 0x1c) = 0x12c0;
   PowerHw_SetChargePwm();
-  return;
+  return unaff_r7;
 }
 
-// ===== 08007fd6 SelfTest_DischargePwmOn
+// ===== 000099a4 SelfTest_frag_000099a4
 
-void SelfTest_DischargePwmOn(int param_1)
+/* compiler fragment; callers: SelfTest_ChannelTest,SelfTest_Process */
+
+undefined4 SelfTest_frag_000099a4(int param_1)
 
 {
-  *(undefined2 *)(DAT_080088b4 + param_1 * 2) = 0x12c0;
+  undefined4 unaff_r7;
+  
+  *(undefined2 *)(DAT_00009c9c + param_1 * 2 + 0x2c) = 0x12c0;
   PowerHw_SetDischargePwm();
-  return;
+  return unaff_r7;
 }
 
-// ===== 08007fe6 SelfTest_DischargePwmOff
+// ===== 000099ac SelfTest_frag_000099ac
 
-void SelfTest_DischargePwmOff(int param_1)
+/* compiler fragment; callers: SelfTest_ChannelTest,SelfTest_Process */
+
+undefined4 SelfTest_frag_000099ac(int param_1)
 
 {
-  *(undefined2 *)(DAT_080088b4 + param_1 * 2) = 0;
+  undefined4 unaff_r7;
+  
+  *(undefined2 *)(DAT_00009c9c + param_1 * 2 + 0x2c) = 0;
   PowerHw_SetDischargePwm();
-  return;
+  return unaff_r7;
 }
 
-// ===== 08008268 SelfTest_SetError
+// ===== 000099c8 SelfTest_ChannelTest
+
+undefined8 SelfTest_ChannelTest(int param_1)
+
+{
+  ushort uVar1;
+  ushort *puVar2;
+  char *pcVar3;
+  undefined2 uVar4;
+  int iVar5;
+  int iVar6;
+  uint uVar7;
+  char cVar8;
+  uint uVar9;
+  undefined4 local_20;
+  ushort local_1c;
+  undefined2 uStack_1a;
+  
+  pcVar3 = DAT_00009c9c;
+  uVar9 = 0;
+  if (DAT_00009c9c[2] == '\x19') {
+    Safety_AllOff();
+    puVar2 = DAT_00009ca0;
+    puVar2[0x12] = 0;
+    puVar2[0x13] = 0;
+    pcVar3[2] = '\x1a';
+  }
+  if (pcVar3[2] == '\x1a') {
+    Out_PA6_Set(1);
+    Out_PD1_Set(1);
+    uVar9 = 0;
+    do {
+      SelfTest_DischargePwmOn(uVar9 & 0xff);
+      SelfTest_frag_000099ac(uVar9 & 0xff);
+      uVar9 = uVar9 + 1;
+    } while (uVar9 < 8);
+    iVar5 = *(int *)(DAT_00009ca0 + 0x12);
+    *(uint *)(DAT_00009ca0 + 0x12) = iVar5 + 1U;
+    if (0x32 < iVar5 + 1U) {
+      SelfTest_ChargePwmMid(param_1);
+      SelfTest_Goto(0x1b,800);
+      pcVar3[3] = '\0';
+    }
+    return CONCAT26(uStack_1a,CONCAT24(local_1c,local_20));
+  }
+  iVar5 = param_1 * 2;
+  cVar8 = (char)param_1;
+  if (pcVar3[2] == '\x1b') {
+    uVar1 = (ushort)*(uint *)(pcVar3 + param_1 * 4 + 0x50);
+    uVar9 = *(uint *)(pcVar3 + param_1 * 4 + 0x50) & 0xffff;
+    DAT_00009ca0[param_1 + 2] = uVar1;
+    if (*pcVar3 != '\x02') {
+      if (*pcVar3 == '\x01') {
+        if (0xc6 < uVar9 + DAT_00009ca8) {
+          Safety_AllOff();
+          pcVar3[2] = '\x1d';
+          cVar8 = cVar8 + '(';
+          goto LAB_00009b28;
+        }
+        iVar6 = __aeabi_idivmod(*(undefined2 *)(pcVar3 + iVar5 + 0xc),6);
+        uVar4 = __aeabi_idivmod(iVar6 << 0xe,uVar9);
+        DAT_00009cac[param_1 + 10] = uVar4;
+        *DAT_00009ca0 = uVar1;
+        Out_PA6_Set(0);
+        SelfTest_Goto(0x1c,500);
+        if (param_1 == 7) {
+          DAT_00009cac[0x17] = (short)DAT_00009cb0;
+          uVar4 = Calib_Checksum();
+          *DAT_00009cac = uVar4;
+          SelfTest_frag_0000655e();
+          iVar6 = SelfTest_frag_0000656a();
+          if (iVar6 == 0) {
+            pcVar3[2] = '\x1d';
+            pcVar3[3] = 'H';
+            return CONCAT26(uStack_1a,CONCAT24(local_1c,0xe));
+          }
+        }
+      }
+      goto LAB_00009b44;
+    }
+    if (0x18e < uVar9 + DAT_00009ca4) {
+      Safety_AllOff();
+      pcVar3[2] = '\x1d';
+      cVar8 = cVar8 + '8';
+LAB_00009b28:
+      pcVar3[3] = cVar8;
+      return CONCAT26(uStack_1a,CONCAT24(local_1c,iVar5));
+    }
+    *DAT_00009ca0 = uVar1;
+    Safety_AllOff();
+    cVar8 = '\x04';
+  }
+  else {
+    if (pcVar3[2] == '\x1c') {
+      uVar7 = *(uint *)(pcVar3 + param_1 * 4 + 0x50);
+      local_1c = (ushort)uVar7;
+      DAT_00009ca0[param_1 + 10] = local_1c;
+      Safety_AllOff();
+      pcVar3[2] = '\x03';
+      if ((int)(*DAT_00009ca0 - 0x1e) <= (int)(uVar7 & 0xffff)) {
+        pcVar3[2] = '\x1d';
+        cVar8 = cVar8 + '0';
+        goto LAB_00009b28;
+      }
+      if (6 < param_1) {
+        SelfTest_Goto(2,100);
+        do {
+          SelfTest_frag_000099a4(uVar9 & 0xff);
+          uVar9 = uVar9 + 1;
+        } while (uVar9 < 8);
+        goto LAB_00009b44;
+      }
+    }
+    else {
+      if (pcVar3[2] != '\x02') goto LAB_00009b44;
+      do {
+        SelfTest_frag_000099ac(uVar9 & 0xff);
+        uVar9 = uVar9 + 1;
+      } while (uVar9 < 8);
+    }
+    cVar8 = '\x03';
+  }
+  pcVar3[2] = cVar8;
+LAB_00009b44:
+  return CONCAT26(uStack_1a,CONCAT24(local_1c,iVar5));
+}
+
+// ===== 00009b50 SelfTest_CalibStep
+
+int SelfTest_CalibStep(void)
+
+{
+  int iVar1;
+  undefined2 uVar2;
+  int in_r3;
+  uint uVar3;
+  int local_18;
+  
+  iVar1 = DAT_00009c9c;
+  uVar3 = 0;
+  if (*(char *)(DAT_00009c9c + 2) == '\x1e') {
+    Out_PA6_Set(1);
+    if (*(char *)(iVar1 + 7) == '\0') {
+      Calib_Defaults();
+    }
+    SelfTest_Goto(0x1f,1000);
+    *(undefined1 *)(iVar1 + 3) = 0;
+    *(char *)(iVar1 + 7) = *(char *)(iVar1 + 7) + '\x01';
+    return in_r3;
+  }
+  local_18 = in_r3;
+  if (*(char *)(DAT_00009c9c + 2) == '\x1f') {
+    if (*(char *)(DAT_00009c9c + 7) == '\x01') {
+      *(undefined1 *)(DAT_00009c9c + 2) = 5;
+      do {
+        if (0x12a < (uint)*(ushort *)(iVar1 + uVar3 * 2 + 0xc) + DAT_00009cb4) {
+          *(undefined1 *)(iVar1 + 2) = 0x20;
+          *(char *)(iVar1 + 3) = (char)uVar3 + '@';
+          return in_r3;
+        }
+        uVar2 = __aeabi_idivmod(0x4000000);
+        *(undefined2 *)(DAT_00009cac + uVar3 * 2 + 4) = uVar2;
+        uVar3 = uVar3 + 1;
+      } while (uVar3 < 4);
+      return in_r3;
+    }
+    if (*(char *)(DAT_00009c9c + 7) == '\x02') {
+      *(undefined1 *)(DAT_00009c9c + 2) = 5;
+      uVar3 = 4;
+      do {
+        local_18 = uVar3 * 2;
+        if (0x12a < (uint)*(ushort *)(iVar1 + local_18 + 0xc) + DAT_00009cb4) {
+          *(undefined1 *)(iVar1 + 2) = 0x20;
+          *(char *)(iVar1 + 3) = (char)uVar3 + '@';
+          break;
+        }
+        uVar2 = __aeabi_idivmod(0x4000000);
+        *(undefined2 *)(DAT_00009cac + local_18 + 4) = uVar2;
+        uVar3 = uVar3 + 1;
+      } while (uVar3 < 8);
+    }
+    if ((*(char *)(iVar1 + 2) == '\x05') && (*(char *)(iVar1 + 7) == '\x02')) {
+      *(undefined1 *)(iVar1 + 7) = 0;
+    }
+  }
+  return local_18;
+}
+
+// ===== 00009c12 SelfTest_SetError
+
+/* exact 1.00 from 0x08008268 */
 
 void SelfTest_SetError(undefined1 param_1)
 
 {
-  if (*(char *)(DAT_0800889c + 8) == '\0') {
-    *(undefined1 *)(DAT_0800889c + 8) = param_1;
+  if (*(char *)(DAT_00009c9c + 8) == '\0') {
+    *(undefined1 *)(DAT_00009c9c + 8) = param_1;
   }
   return;
 }
 
-// ===== 08008278 SelfTest_ChannelFailed
+// ===== 00009c20 SelfTest_ChannelFailed
+
+/* fuzzy 0.80 from 0x08008278 */
 
 uint SelfTest_ChannelFailed(int param_1)
 
 {
-  return -(uint)(*(char *)(param_1 + DAT_0800889c + 0xc) == '\0') >> 0x1f;
+  return -(uint)(*(char *)(DAT_00009cb8 + param_1) == '\0') >> 0x1f;
 }
 
-// ===== 08008288 SelfTest_AllPassed
+// ===== 00009c2c SelfTest_AllPassed
 
 undefined8 SelfTest_AllPassed(void)
 
@@ -908,29 +638,46 @@ undefined8 SelfTest_AllPassed(void)
   uVar2 = 1;
   uVar3 = 0;
   do {
-    if (7 < uVar3) {
-LAB_080082a4:
-      return CONCAT44(in_r3,uVar2);
-    }
     iVar1 = SelfTest_ChannelFailed(uVar3 & 0xff);
     if (iVar1 != 0) {
       uVar2 = 0;
-      goto LAB_080082a4;
+      break;
     }
     uVar3 = uVar3 + 1;
-  } while( true );
+  } while (uVar3 < 8);
+  return CONCAT44(in_r3,uVar2);
 }
 
-// ===== 080082a8 SelfTest_MarkFailed
+// ===== 00009c4a SelfTest_frag_00009c4a
 
-void SelfTest_MarkFailed(int param_1)
+/* compiler fragment; callers: SelfTest_CheckDischargeCurrent,SelfTest_Process */
+
+void SelfTest_frag_00009c4a(int param_1)
 
 {
-  *(undefined1 *)(param_1 + DAT_0800889c + 0xc) = 1;
+  *(undefined1 *)(DAT_00009cb8 + param_1) = 1;
   return;
 }
 
-// ===== 080082ce SelfTest_CheckChargeCurrent
+// ===== 00009c52 SelfTest_Process_frag_00009c52
+
+/* compiler fragment; callers: SelfTest_Process */
+
+undefined4 SelfTest_Process_frag_00009c52(void)
+
+{
+  int iVar1;
+  undefined4 unaff_r7;
+  
+  Safety_AllOff();
+  Led_ShowSystemState(3);
+  iVar1 = DAT_00009c9c;
+  *(undefined1 *)(DAT_00009c9c + 3) = *(undefined1 *)(DAT_00009c9c + 8);
+  *(undefined1 *)(iVar1 + 2) = 0x18;
+  return unaff_r7;
+}
+
+// ===== 00009c6a SelfTest_CheckChargeCurrent
 
 longlong SelfTest_CheckChargeCurrent(int param_1)
 
@@ -938,25 +685,418 @@ longlong SelfTest_CheckChargeCurrent(int param_1)
   int iVar1;
   uint unaff_r7;
   
-  iVar1 = DAT_0800889c + param_1 * 2;
-  if ((int)(*(ushort *)(iVar1 + 0x34) - 0x5dc) < (int)(uint)*(ushort *)(iVar1 + 0x14)) {
-    SelfTest_MarkFailed();
+  iVar1 = DAT_00009c9c + param_1 * 2;
+  if ((int)((uint)*(ushort *)(iVar1 + 0x3c) + DAT_00009cbc) < (int)(uint)*(ushort *)(iVar1 + 0xc)) {
+    SelfTest_frag_00009c4a();
     return CONCAT44(unaff_r7,1);
   }
   return (ulonglong)unaff_r7 << 0x20;
 }
 
-// ===== 080082f0 SelfTest_CheckDischargeCurrent
+// ===== 00009c84 SelfTest_CheckDischargeCurrent
+
+/* fuzzy 0.84 from 0x080082f0 */
 
 longlong SelfTest_CheckDischargeCurrent(int param_1)
 
 {
   uint unaff_r7;
   
-  if (*(ushort *)(DAT_0800889c + param_1 * 2 + 0x14) < 0x1f5) {
+  if (*(ushort *)(DAT_00009c9c + param_1 * 2 + 0xc) < 0x1f5) {
     return (ulonglong)unaff_r7 << 0x20;
   }
-  SelfTest_MarkFailed();
+  SelfTest_frag_00009c4a();
   return CONCAT44(unaff_r7,1);
+}
+
+// ===== 00009cc8 SelfTest_StateMachine
+
+undefined8 SelfTest_StateMachine(void)
+
+{
+  ushort uVar1;
+  undefined1 uVar2;
+  undefined2 uVar3;
+  undefined4 uVar4;
+  int iVar5;
+  int iVar6;
+  int iVar7;
+  uint uVar8;
+  uint uVar9;
+  char cVar10;
+  int unaff_r7;
+  bool bVar11;
+  uint local_20;
+  ushort local_1c;
+  undefined2 uStack_1a;
+  
+  iVar6 = DAT_00009e88;
+  iVar7 = DAT_00009e80;
+  uVar8 = 0;
+  if (*(char *)(DAT_00009e80 + 2) == '\v') {
+    Safety_AllOff();
+    Led_ShowSystemState(6);
+    *(undefined4 *)(iVar7 + 0x70) = 0;
+    uVar2 = 0xc;
+LAB_0000a1e8:
+    *(undefined1 *)(iVar7 + 2) = uVar2;
+LAB_0000a1ea:
+    return CONCAT26(uStack_1a,CONCAT24(local_1c,local_20));
+  }
+  if (*(char *)(DAT_00009e80 + 2) == '\f') {
+    Out_PD1_Set(1);
+    uVar8 = 0;
+    do {
+      PowerHw_StopChannel(uVar8 & 0xff);
+      uVar8 = uVar8 + 1;
+    } while (uVar8 < 8);
+    uVar8 = *(int *)(iVar7 + 0x70) + 1;
+    *(uint *)(iVar7 + 0x70) = uVar8;
+    iVar6 = DAT_00009e84;
+    if (0x32 < uVar8) {
+      uVar8 = 0;
+      do {
+        PowerHw_SetDischargePwm(uVar8 & 0xff,100);
+        *(undefined1 *)(iVar6 + uVar8) = 0;
+        uVar8 = uVar8 + 1;
+      } while (uVar8 < 8);
+      *(undefined1 *)(iVar7 + 3) = 0;
+      *(undefined1 *)(iVar7 + 8) = 0;
+      unaff_r7 = 0x32;
+      uVar4 = 0xd;
+      goto LAB_0000a10e;
+    }
+    goto LAB_0000a1ea;
+  }
+  if (*(char *)(DAT_00009e80 + 2) == '\r') {
+    uVar9 = 0;
+    do {
+      PowerHw_SetDischargePwm(uVar9 & 0xff,0);
+      if (400 < (uint)*(ushort *)(iVar6 + uVar9 * 2) + DAT_00009e8c) {
+        SelfTest_SetError((int)(char)((char)uVar9 + '\b'));
+        SelfTest_frag_00009c4a(uVar9 & 0xff);
+      }
+      uVar9 = uVar9 + 1;
+    } while (uVar9 < 8);
+    iVar5 = SelfTest_AllPassed();
+    bVar11 = false;
+    unaff_r7 = iVar6;
+    if (iVar5 == 0) {
+      Out_PD1_Set(1);
+      do {
+        iVar6 = SelfTest_ChannelFailed(uVar8 & 0xff);
+        if (iVar6 != 0) {
+          *(undefined2 *)(iVar7 + uVar8 * 2 + 0x1c) = 0xc80;
+          PowerHw_SetChargePwm(uVar8 & 0xff,0xc80);
+        }
+        uVar8 = uVar8 + 1;
+      } while (uVar8 < 8);
+      unaff_r7 = 200;
+      uVar4 = 0xe;
+      goto LAB_0000a10e;
+    }
+  }
+  else if (*(char *)(DAT_00009e80 + 2) == '\x0e') {
+    uVar9 = 0;
+    do {
+      iVar6 = iVar7 + uVar9 * 2;
+      uVar1 = *(ushort *)(iVar6 + 0xc);
+      *(ushort *)(iVar6 + 0x3c) = uVar1;
+      if ((DAT_00009e90 <= (int)(uint)uVar1) &&
+         (iVar6 = SelfTest_ChannelFailed(uVar9 & 0xff), iVar6 != 0)) {
+        SelfTest_SetError((int)(char)((char)uVar9 + ' '));
+        SelfTest_frag_00009c4a(uVar9 & 0xff);
+      }
+      uVar9 = uVar9 + 1;
+    } while (uVar9 < 8);
+    iVar7 = SelfTest_AllPassed();
+    bVar11 = false;
+    if (iVar7 == 0) {
+      do {
+        iVar7 = SelfTest_ChannelFailed(uVar8 & 0xff);
+        if (iVar7 == 0) {
+          SelfTest_DischargePwmOn(uVar8 & 0xff);
+        }
+        else {
+          SelfTest_ChargePwmMid(uVar8 & 0xff);
+        }
+        uVar8 = uVar8 + 1;
+      } while (uVar8 < 8);
+      unaff_r7 = 200;
+      uVar4 = 0x17;
+      goto LAB_0000a10e;
+    }
+  }
+  else {
+    local_1c = *DAT_00009e94;
+    uVar9 = 1;
+    unaff_r7 = 500;
+    if (*(char *)(DAT_00009e80 + 2) != '\x17') {
+      if (*(char *)(DAT_00009e80 + 2) == '\x0f') {
+        iVar6 = SelfTest_CheckChargeCurrent(0);
+        if (iVar6 != 0) {
+          SelfTest_SetError(0x10);
+        }
+        iVar6 = SelfTest_CheckChargeCurrent(2);
+        if (iVar6 != 0) {
+          SelfTest_SetError(0x12);
+        }
+        iVar6 = SelfTest_CheckChargeCurrent(4);
+        if (iVar6 != 0) {
+          SelfTest_SetError(0x14);
+        }
+        iVar6 = SelfTest_CheckChargeCurrent(6);
+        if (iVar6 != 0) {
+          SelfTest_SetError(0x16);
+        }
+        iVar6 = SelfTest_AllPassed();
+        bVar11 = false;
+        if (iVar6 == 0) {
+          SelfTest_DischargePwmOn(1);
+          SelfTest_DischargePwmOn(3);
+          SelfTest_DischargePwmOn(5);
+          SelfTest_DischargePwmOn(7);
+          do {
+            iVar7 = SelfTest_ChannelFailed(uVar8 & 0xff);
+            if (iVar7 == 0) {
+              SelfTest_DischargePwmOn(uVar8 & 0xff);
+            }
+            else {
+              SelfTest_ChargePwmMid(uVar8 & 0xff);
+            }
+            uVar8 = uVar8 + 2;
+          } while (uVar8 < 8);
+          unaff_r7 = 500;
+          uVar4 = 0x10;
+          goto LAB_0000a10e;
+        }
+      }
+      else {
+        if (*(char *)(DAT_00009e80 + 2) != '\x10') {
+          if (*(char *)(DAT_00009e80 + 2) == '\x12') {
+            do {
+              iVar6 = SelfTest_ChannelFailed(uVar8 & 0xff);
+              if (iVar6 != 0) {
+                *(undefined2 *)(iVar7 + uVar8 * 2 + 0x1c) = 0x12c0;
+                PowerHw_SetChargePwm(uVar8 & 0xff,0x12c0);
+              }
+              uVar8 = uVar8 + 1;
+            } while (uVar8 < 8);
+            unaff_r7 = 0x14;
+            uVar4 = 0x11;
+            goto LAB_0000a10e;
+          }
+          if (*(char *)(DAT_00009e80 + 2) == '\x11') {
+            SelfTest_frag_000099ac(0);
+            SelfTest_frag_000099ac(2);
+            SelfTest_frag_000099ac(4);
+            SelfTest_frag_000099ac(6);
+            do {
+              iVar7 = SelfTest_ChannelFailed(uVar9 & 0xff);
+              if (iVar7 != 0) {
+                SelfTest_frag_000099a4(uVar9 & 0xff);
+              }
+              uVar9 = uVar9 + 2;
+            } while (uVar9 < 8);
+            unaff_r7 = 300;
+            uVar4 = 0x13;
+            goto LAB_0000a10e;
+          }
+          if (*(char *)(DAT_00009e80 + 2) == '\x13') {
+            iVar6 = SelfTest_CheckDischargeCurrent(1);
+            if (iVar6 != 0) {
+              SelfTest_SetError(0x19);
+            }
+            iVar6 = SelfTest_CheckDischargeCurrent(3);
+            if (iVar6 != 0) {
+              SelfTest_SetError(0x1b);
+            }
+            iVar6 = SelfTest_CheckDischargeCurrent(5);
+            if (iVar6 != 0) {
+              SelfTest_SetError(0x1d);
+            }
+            iVar6 = SelfTest_CheckDischargeCurrent(7);
+            if (iVar6 != 0) {
+              SelfTest_SetError(0x1f);
+            }
+            iVar6 = SelfTest_AllPassed();
+            if (iVar6 == 0) {
+              uVar9 = 0;
+              do {
+                SelfTest_frag_000099ac(uVar9 & 0xff);
+                uVar9 = uVar9 + 1;
+              } while (uVar9 < 8);
+              do {
+                iVar6 = SelfTest_ChannelFailed(uVar8 & 0xff);
+                if (iVar6 != 0) {
+                  *(undefined2 *)(iVar7 + uVar8 * 2 + 0x1c) = 0x960;
+                  PowerHw_SetChargePwm(uVar8 & 0xff,0x960);
+                }
+                uVar8 = uVar8 + 1;
+              } while (uVar8 < 8);
+              unaff_r7 = 200;
+              uVar4 = 0x15;
+              goto LAB_0000a10e;
+            }
+            goto LAB_0000a06e;
+          }
+          if (*(char *)(DAT_00009e80 + 2) == '\x15') {
+            do {
+              iVar6 = SelfTest_ChannelFailed(uVar8 & 0xff);
+              if (iVar6 != 0) {
+                *(undefined2 *)(iVar7 + uVar8 * 2 + 0x1c) = 0x12c0;
+                PowerHw_SetChargePwm(uVar8 & 0xff,0x12c0);
+              }
+              uVar8 = uVar8 + 1;
+            } while (uVar8 < 8);
+            unaff_r7 = 0x14;
+            uVar4 = 0x14;
+            goto LAB_0000a10e;
+          }
+          if (*(char *)(DAT_00009e80 + 2) == '\x14') {
+            SelfTest_frag_000099ac(1);
+            SelfTest_frag_000099ac(3);
+            SelfTest_frag_000099ac(5);
+            SelfTest_frag_000099ac(7);
+            do {
+              iVar7 = SelfTest_ChannelFailed(uVar8 & 0xff);
+              if (iVar7 != 0) {
+                SelfTest_frag_000099a4(uVar8 & 0xff);
+              }
+              uVar8 = uVar8 + 2;
+            } while (uVar8 < 8);
+            unaff_r7 = 300;
+            uVar4 = 0x16;
+            goto LAB_0000a10e;
+          }
+          if (*(char *)(DAT_00009e80 + 2) != '\x16') goto LAB_0000a1ea;
+          iVar6 = SelfTest_CheckDischargeCurrent(0);
+          if (iVar6 != 0) {
+            SelfTest_SetError(0x18);
+          }
+          iVar6 = SelfTest_CheckDischargeCurrent(2);
+          if (iVar6 != 0) {
+            SelfTest_SetError(0x1a);
+          }
+          iVar6 = SelfTest_CheckDischargeCurrent(4);
+          if (iVar6 != 0) {
+            SelfTest_SetError(0x1c);
+          }
+          iVar6 = SelfTest_CheckDischargeCurrent(6);
+          if (iVar6 != 0) {
+            SelfTest_SetError(0x1e);
+          }
+          if (*(char *)(iVar7 + 6) != '\0') {
+            *(undefined1 *)(iVar7 + 6) = 0;
+            cVar10 = '\0';
+            if ((uint)local_1c + DAT_0000a1ec < 0x191) {
+              local_20 = 0;
+              do {
+                iVar6 = SelfTest_TempInRange((int)*(char *)(DAT_0000a1f0 + local_20));
+                if (iVar6 != 0) {
+                  cVar10 = (char)local_20 + '\x03';
+                  break;
+                }
+                local_20 = local_20 + 1;
+              } while (local_20 < 5);
+            }
+            else {
+              cVar10 = '\x02';
+            }
+            SelfTest_SetError((int)cVar10);
+          }
+          Safety_AllOff();
+          uVar9 = 0;
+          do {
+            iVar5 = SelfTest_ChannelFailed(uVar8 & 0xff);
+            iVar6 = DAT_0000a1f4;
+            if (iVar5 == 0) {
+              uVar9 = 1 << (uVar8 & 0xff) | uVar9;
+            }
+            uVar8 = uVar8 + 1;
+          } while (uVar8 < 8);
+          *(char *)(DAT_0000a1f4 + 1) = (char)uVar9;
+          *(short *)(iVar6 + 0x28) = (short)DAT_0000a1f8;
+          uVar3 = Settings_Checksum();
+          *(undefined2 *)(iVar6 + 0x2a) = uVar3;
+          Settings_frag_00006638();
+          *(undefined1 *)(iVar7 + 3) = *(undefined1 *)(iVar7 + 8);
+          if (*(char *)(iVar7 + 3) == '\0') {
+            *(undefined1 *)(iVar7 + 2) = 1;
+            Led_ShowSystemState(7);
+            return CONCAT26(uStack_1a,CONCAT24(local_1c,local_20));
+          }
+          uVar2 = 0x18;
+          goto LAB_0000a1e8;
+        }
+        iVar6 = SelfTest_CheckChargeCurrent(1);
+        if (iVar6 != 0) {
+          SelfTest_SetError(0x11);
+        }
+        iVar6 = SelfTest_CheckChargeCurrent(3);
+        if (iVar6 != 0) {
+          SelfTest_SetError(0x13);
+        }
+        iVar6 = SelfTest_CheckChargeCurrent(5);
+        if (iVar6 != 0) {
+          SelfTest_SetError(0x15);
+        }
+        iVar6 = SelfTest_CheckChargeCurrent(7);
+        if (iVar6 != 0) {
+          SelfTest_SetError(0x17);
+        }
+        iVar6 = SelfTest_AllPassed();
+        bVar11 = iVar6 == 0;
+      }
+      if (!bVar11) goto LAB_0000a06e;
+      do {
+        iVar6 = SelfTest_ChannelFailed(uVar8 & 0xff);
+        if (iVar6 != 0) {
+          *(undefined2 *)(iVar7 + uVar8 * 2 + 0x1c) = 0x960;
+          PowerHw_SetChargePwm(uVar8 & 0xff,0x960);
+        }
+        uVar8 = uVar8 + 1;
+      } while (uVar8 < 8);
+      unaff_r7 = 200;
+      uVar4 = 0x12;
+      goto LAB_0000a10e;
+    }
+    do {
+      iVar6 = iVar7 + uVar8 * 2;
+      uVar1 = *(ushort *)(iVar6 + 0xc);
+      *(ushort *)(iVar6 + 0x3c) = uVar1;
+      if ((DAT_00009e98 <= (int)((uint)local_1c - (uint)uVar1)) &&
+         (iVar6 = SelfTest_ChannelFailed(uVar8 & 0xff), iVar6 != 0)) {
+        SelfTest_SetError((int)(char)((char)uVar8 + ' '));
+        SelfTest_frag_00009c4a(uVar8 & 0xff);
+      }
+      uVar8 = uVar8 + 1;
+    } while (uVar8 < 8);
+    iVar7 = SelfTest_AllPassed();
+    bVar11 = iVar7 == 0;
+  }
+  if (!bVar11) {
+LAB_0000a06e:
+    SelfTest_Process_frag_00009c52();
+    return CONCAT26(uStack_1a,CONCAT24(local_1c,local_20));
+  }
+  SelfTest_DischargePwmOn();
+  SelfTest_DischargePwmOn(2);
+  SelfTest_DischargePwmOn(4);
+  SelfTest_DischargePwmOn(6);
+  do {
+    iVar7 = SelfTest_ChannelFailed(uVar9 & 0xff);
+    if (iVar7 == 0) {
+      SelfTest_DischargePwmOn(uVar9 & 0xff);
+    }
+    else {
+      SelfTest_ChargePwmMid(uVar9 & 0xff);
+    }
+    uVar9 = uVar9 + 2;
+  } while (uVar9 < 8);
+  uVar4 = 0xf;
+LAB_0000a10e:
+  SelfTest_Goto(uVar4,unaff_r7);
+  return CONCAT26(uStack_1a,CONCAT24(local_1c,local_20));
 }
 

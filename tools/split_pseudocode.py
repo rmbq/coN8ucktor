@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Split a Ghidra all.c dump (from DumpAll.java) into per-module C files.
+"""Legacy (NXHOST 1.0.0.12 address map, see legacy/nx_1.0.0.12).
+Split a Ghidra all.c dump (from DumpAll.java) into per-module C files.
 
 The module map is an ordered list of (start_address, relative_path). Every
 function whose entry address is >= start and < next start goes into that file.

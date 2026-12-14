@@ -1,20 +1,19 @@
 /*
  * slave_update.c - host side of the host <-> slave link (USART3, DMA).
  *
- * Reconstructed from:
- *   SlaveUpdate_Process   0x08011EFA  (called every 2 ms from User_Task)
- *   SlaveLink_HandleReply 0x08011CEE
- *   SlaveLink_Timeout     0x08011ED2
- *   SlaveUpdate_Evaluate  0x08011BBE
- *   SlaveInfo_Store       0x08011A06
- *   SlaveLink_SendFrame   0x08011B86
- *   SlaveUpdate_Wait      0x08011B78
- *   Checksum32            0x08012194
- *   NVIC_SystemReset      0x080118C2
+ * Reconstructed from the NXHOSTP 2.2.0.4 host (HC32F460):
+ *   SlaveUpdate_Process   0x00019C9A  (called every 2 ms from User_Task)
+ *   SlaveLink_HandleReply 0x00019B20
+ *   SlaveUpdate_Evaluate  0x000199CC
+ *   SlaveLink_SendFrame   0x00019996
+ *   SlaveUpdate_Wait      0x00019988
+ *   Checksum32            0x00019ED8
+ * The logic is unchanged from the 1.0.0.12 GD32 build (legacy/nx_1.0.0.12);
+ * only the image addresses differ.
  *
  * The host discovers up to 3 slave boards (link addresses 3, 4, 5), compares
- * each slave's software version with the NXSLAVE image embedded in host flash
- * at 0x08036800, and reflashes all slaves when they differ. The flashing
+ * each slave's software version with the NXSLAVEP image embedded in host flash
+ * at 0x0003A000, and reflashes all slaves when they differ. The flashing
  * commands are the same ones ISD Go uses towards the host bootloader
  * (SmartLink.cs): 0xF0 enter boot, 0xF2 erase, 0xF4 write 128 B, 0xF6 verify,
  * 0xFC reboot. While idle it polls each slave with 0xD4 for channel status.
@@ -25,8 +24,8 @@
 #include "../../common/link_protocol.h"
 
 #define MAX_SLAVES          3
-#define SLAVE_IMG_SRC       0x08036800u   /* host flash copy of NXSLAVE           */
-#define SLAVE_IMG_SRC_END   0x08043801u   /* loop bound: 0xD000 bytes are sent    */
+#define SLAVE_IMG_SRC       0x0003A000u   /* host flash copy of NXSLAVEP          */
+#define SLAVE_IMG_SRC_END   0x00045000u   /* SLAVE_IMG_SRC + SLAVE_APP_SIZE       */
 #define WRITE_CHUNK         0x80u
 
 /* Commands (reply = command + 1) */
@@ -50,13 +49,13 @@ enum {
 };
 
 /* Update phase (field +0x0C). The GUI shows the "updating" screen while it
- * is non-zero (0x20000CFC is read by GUI_Task). Odd values are failures. */
+ * is non-zero (GUI_Task reads it). Odd values are failures. */
 enum {
     PH_NONE = 0, PH_BOOT = 1, PH_ERASE = 2, PH_ERASE_FAIL = 3, PH_WRITE = 4,
     PH_WRITE_FAIL = 5, PH_VERIFY = 6, PH_VERIFY_FAIL = 7, PH_REBOOT = 8,
 };
 
-typedef struct {                 /* RAM at 0x20000CF0 */
+typedef struct {                 /* RAM at 0x1FFF867C */
     uint32_t power;              /* +0x00 from Charger_GetStatus */
     uint32_t word1;              /* +0x04 */
     uint8_t  mode;               /* +0x08 */
@@ -80,7 +79,7 @@ typedef struct {                 /* RAM at 0x20000CF0 */
     uint8_t  txEncoded[0x110];   /* +0x24 */
 } SlaveUpd_t;
 
-typedef struct {                 /* 0x1D bytes per slave, 0x2000xxxx table */
+typedef struct {                 /* 0x1D bytes per slave */
     uint8_t  inApp;              /* 0 = slave is in its bootloader */
     uint8_t  id[0x10];
     uint8_t  swVersion[4];       /* +0x11..+0x14 */
@@ -89,19 +88,19 @@ typedef struct {                 /* 0x1D bytes per slave, 0x2000xxxx table */
 
 extern SlaveUpd_t   g_su;
 extern SlaveInfo_t  g_slaveInfo[MAX_SLAVES];
-extern link_frame_t g_slaveRx;             /* 0x2000A970 */
-extern link_tx_t    g_slaveTx;             /* 0x2000xxxx: {src,dst,len,data} */
-extern const TFlashInfoTable *g_slaveImageInfo;  /* -> 0x0803DFE4 */
+extern link_frame_t g_slaveRx;
+extern link_tx_t    g_slaveTx;             /* {src,dst,len,data} */
+extern const TFlashInfoTable *g_slaveImageInfo;  /* -> NXSLAVEP table in host flash */
 
-extern void Charger_GetStatus(SlaveUpd_t *s);          /* 0x08012AA4 */
-extern uint8_t Board_IsSingle(void);                   /* 0x08012560 */
-extern void SlaveLink_DmaSend(const uint8_t *buf, unsigned len); /* 0x0801B1D8 */
-extern int  SlaveLink_RxReady(void);                   /* 0x0801B1FC */
-extern void Channels_StoreStatus(const uint8_t *data); /* 0x08011936 */
-extern void Settings_Save(void);                       /* 0x0801B48A */
-extern void Charger_SetInputPowerLimit(uint8_t boards); /* 0x08012AEC */
-extern void ChainOut_Enable(void);                     /* 0x08019944: PB6 high */
-extern void NVIC_SystemReset(void);                    /* 0x080118C2 */
+extern void Charger_GetStatus(SlaveUpd_t *s);          /* 0x0001A7BC */
+extern uint8_t Board_IsSingle(void);
+extern void SlaveUart_DmaSend(const uint8_t *buf, unsigned len); /* 0x0002247C */
+extern int  SlaveLink_RxReady(void);                   /* parses SlaveUart ring */
+extern void Channels_StoreStatus(const uint8_t *data);
+extern void Settings_Save(void);
+extern void Charger_SetInputPowerLimit(uint8_t boards); /* 0x0001A800 */
+extern void ChainOut_Enable(void);                     /* 0x000227E8 */
+extern void NVIC_SystemReset(void);
 extern uint8_t g_savedSlaveCount;                      /* settings +4 */
 
 uint32_t Checksum32(const uint32_t *p, uint32_t bytes)
@@ -124,7 +123,7 @@ static void SlaveLink_SendFrame(link_tx_t *tx, uint8_t dst, int32_t timeoutMs)
     tx->src = LINK_ADDR_HOST;
     tx->dst = dst;
     int n = Link_EncodeFrame(tx, g_su.txEncoded);
-    SlaveLink_DmaSend(g_su.txEncoded, (unsigned)n);
+    SlaveUart_DmaSend(g_su.txEncoded, (unsigned)n);
     g_su.timerMs   = timeoutMs;
     g_su.state     = ST_WAIT_REPLY;
     g_su.expectCmd = (uint8_t)(tx->data[0] + 1);
@@ -289,7 +288,7 @@ static void SlaveLink_Timeout(void)
 /* 0x08011EFA */
 void SlaveUpdate_Process(int elapsedMs)
 {
-    extern volatile uint8_t g_slaveRestartReq;   /* 0x2000xxxx */
+    extern volatile uint8_t g_slaveRestartReq;
     extern volatile uint8_t g_slaveBusyFlag;
     link_tx_t *tx = &g_slaveTx;
     uint8_t dst = (uint8_t)LINK_ADDR_SLAVE(g_su.slaveIdx);

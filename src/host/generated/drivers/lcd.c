@@ -1,230 +1,206 @@
 /*
- * generated/drivers/lcd.c
+ * drivers/lcd.c
  *
- * Ghidra 12.2 decompiler output (not original source). Function names were
- * assigned during analysis; FUN_xxxxxxxx are still unidentified. DAT_xxxxxxxx
- * are literal-pool constants in flash; see analysis/host/functions.tsv.
- * Address range: 0x08010f00 .. 0x080113e4
+ * Ghidra 12.2 decompiler output (not original source), grouped by function
+ * name. Names were assigned during analysis (see analysis/host/); DAT_xxxxxxxx
+ * are literal-pool constants in flash. Compiler-outlined fragments are named
+ * <owner>_frag_<addr> and placed with their owner.
  */
 #include "ghidra_types.h"
 
-// ===== 08010f7c WM_GetClientRect
+// ===== 00018e9c Lcd_WriteData_frag_00018e9c
 
-/* emWin */
+/* compiler fragment; callers: Lcd_WriteData */
 
-void WM_GetClientRect(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+void Lcd_WriteData_frag_00018e9c(undefined4 param_1)
 
 {
-  int iVar1;
-  undefined4 local_10;
-  
-  local_10 = param_4;
-  GUI_Lock();
-  iVar1 = *DAT_08010fbc;
-  if (iVar1 == 0) {
-    iVar1 = *(int *)(*DAT_08010fc0 + 0x48);
-  }
-  GUI_Lock();
-  if (iVar1 != 0 && param_1 != 0) {
-    local_10 = GUI_ALLOC_LockH();
-    Rect_ToClient(local_10,param_1);
-    GUI_ALLOC_UnlockH(&local_10);
-  }
-  GUI_Unlock();
-  GUI_Unlock();
+  do {
+  } while (-1 < (int)(DAT_00019290[5] << 0x1a));
+  *DAT_00019290 = param_1;
   return;
 }
 
-// ===== 08010fc4 Lcd_Init
+// ===== 00018e9e Lcd_SpiWrite
 
-/* SPI1 LCD controller init */
+/* wait TX empty, write SPI data register */
 
-void Lcd_Init(void)
+void Lcd_SpiWrite(undefined4 param_1)
+
+{
+  do {
+  } while (-1 < (int)(DAT_00019290[5] << 0x1a));
+  *DAT_00019290 = param_1;
+  return;
+}
+
+// ===== 00018ea0 frag_00018ea0
+
+/* compiler fragment; callers:  */
+
+void frag_00018ea0(undefined4 param_1)
+
+{
+  do {
+  } while (-1 < (int)(DAT_00019290[5] << 0x1a));
+  *DAT_00019290 = param_1;
+  return;
+}
+
+// ===== 00018eb2 Lcd_SpiWaitIdle
+
+void Lcd_SpiWaitIdle(void)
+
+{
+  do {
+  } while (*DAT_00019294 << 0x1e < 0);
+  return;
+}
+
+// ===== 00018ec2 Lcd_GpioInit
+
+void Lcd_GpioInit(void)
 
 {
   undefined4 uVar1;
-  uint *puVar2;
-  int iVar3;
-  undefined2 local_28;
-  undefined1 local_26;
-  undefined1 local_25;
-  undefined2 local_24;
-  undefined2 local_22;
-  undefined4 local_20;
+  ushort *puVar2;
+  undefined4 local_30;
+  uint uStack_2c;
+  undefined1 auStack_28 [11];
+  undefined1 local_1d;
   undefined2 local_1c;
-  undefined2 local_1a;
-  undefined2 local_18;
-  undefined2 local_16;
+  undefined1 local_1a;
+  undefined1 local_19;
+  undefined1 local_18;
+  undefined1 local_17;
+  undefined1 local_16;
+  undefined1 local_15;
+  undefined1 local_14;
+  undefined1 local_13;
+  undefined2 local_12;
+  undefined2 local_10;
   
-  *DAT_08011390 = *DAT_08011390 | 0x1000000;
-  puVar2 = DAT_08011394;
-  DAT_08011394[1] = 0;
-  *puVar2 = *puVar2 | 1;
-  RCC_APB2PeriphClockCmd(0x3c,1);
-  RCC_APB2PeriphClockCmd(0x1000,1);
-  RCC_APB2PeriphClockCmd(1);
-  uVar1 = DAT_0801138c;
-  SPI_I2S_DeInit(DAT_0801138c);
-  GPIO_PinRemapConfig(1);
-  GPIO_PinRemapConfig(DAT_08011398,1);
-  iVar3 = DAT_0801139c;
-  local_28 = 0x28;
-  local_26 = 3;
-  local_25 = 0x18;
-  GPIO_Init(DAT_0801139c,&local_28);
-  local_28 = 0x10;
-  local_26 = 3;
-  local_25 = 0x10;
-  GPIO_Init(iVar3,&local_28);
-  local_28 = 2;
-  GPIO_Init(iVar3,&local_28);
-  local_28 = 1;
-  GPIO_Init(iVar3,&local_28);
-  *(undefined4 *)(iVar3 + 0x10) = 1;
-  *(undefined4 *)(iVar3 + 0x10) = 2;
-  SPI_StructInit(&local_24);
-  local_24 = 0xc000;
-  local_22 = 0x104;
-  local_20 = 0;
+  local_30 = 0;
+  uStack_2c = 0;
+  __aeabi_memclr(auStack_28,0x1a);
+  local_30 = CONCAT31(local_30._1_3_,1);
+  uStack_2c = uStack_2c & 0xff0000ff;
+  PORT_Init(1,0x4000,&local_30);
+  PORT_Init(1,0x2000,&local_30);
+  PORT_Init(1,4,&local_30);
+  puVar2 = DAT_00019298;
+  uVar1 = DAT_00019290;
+  *DAT_00019298 = *DAT_00019298 | 0x2000;
+  *puVar2 = *puVar2 | 0x4000;
+  PWC_Fcg1PeriphClockCmd(0x80000,1);
+  PORT_fn_L725(1,0x400,0x2c,0);
+  PORT_fn_L725(1,0x8000,0x2f,0);
+  local_1a = 1;
+  local_17 = 0;
+  local_19 = 4;
+  local_18 = 0;
   local_1c = 0;
-  local_1a = 0x200;
-  local_18 = 8;
-  local_16 = 0;
-  SPI_Init(uVar1,&local_24);
+  local_1d = 0;
+  local_16 = 1;
+  local_15 = 1;
+  local_13 = 0;
+  local_12 = 0;
+  local_10 = 0;
+  local_14 = 1;
+  SPI_Init(uVar1,auStack_28);
   SPI_Cmd(uVar1,1);
   return;
 }
 
-// ===== 080110ba Lcd_Delay
-
-void Lcd_Delay(void)
-
-{
-  int *piVar1;
-  int iVar2;
-  
-  piVar1 = DAT_080113a0;
-  iVar2 = *DAT_080113a0;
-  *DAT_080113a4 = iVar2;
-  do {
-  } while ((uint)(*piVar1 - iVar2) < 0x30);
-  return;
-}
-
-// ===== 080110cc Lcd_WriteCommand
+// ===== 00018f96 Lcd_WriteCommand
 
 void Lcd_WriteCommand(void)
 
 {
-  undefined4 *puVar1;
+  ushort *puVar1;
   
-  puVar1 = DAT_080113a8;
-  DAT_080113a8[1] = 0x10;
-  puVar1[1] = 2;
-  Lcd_SpiWrite();
-  Lcd_Delay();
-  *puVar1 = 2;
+  puVar1 = DAT_00019298;
+  DAT_00019298[1] = DAT_00019298[1] | 4;
+  puVar1[1] = puVar1[1] | 0x4000;
+  Lcd_WriteData_frag_00018e9c();
+  Lcd_SpiWaitIdle();
+  *puVar1 = *puVar1 | 0x4000;
   return;
 }
 
-// ===== 080110e6 Lcd_WriteDataBuf
+// ===== 00018fa4 Lcd_WritePixels
 
-void Lcd_WriteDataBuf(undefined1 *param_1,int param_2)
+/* repeat a 16-bit colour N times */
+
+undefined4 Lcd_WritePixels(undefined4 param_1,int param_2,undefined4 param_3,undefined4 param_4)
 
 {
-  undefined4 *puVar1;
+  ushort *puVar1;
+  uint *puVar2;
   
-  puVar1 = DAT_080113a8;
-  *DAT_080113a8 = 0x10;
-  puVar1[1] = 2;
+  puVar2 = DAT_0001929c;
+  puVar1 = DAT_00019298;
+  *DAT_0001929c = *DAT_0001929c & 0xfffff0ff | 0xc00;
+  *puVar1 = *puVar1 | 4;
+  puVar1[1] = puVar1[1] | 0x4000;
   while (param_2 != 0) {
-    Lcd_SpiWrite(*param_1);
-    param_1 = param_1 + 1;
+    Lcd_SpiWrite(param_1);
     param_2 = param_2 + -1;
   }
-  Lcd_Delay();
-  *puVar1 = 2;
-  return;
+  Lcd_SpiWaitIdle();
+  *puVar1 = *puVar1 | 0x4000;
+  *puVar2 = *puVar2 & 0xfffff0ff | 0x400;
+  return param_4;
 }
 
-// ===== 08011148 Lcd_WriteData
+// ===== 00018ff0 Lcd_WriteData
 
 void Lcd_WriteData(void)
 
 {
-  undefined4 *puVar1;
+  ushort *puVar1;
   
-  puVar1 = DAT_080113a8;
-  *DAT_080113a8 = 0x10;
-  puVar1[1] = 2;
-  Lcd_SpiWrite();
-  Lcd_Delay();
-  *puVar1 = 2;
+  puVar1 = DAT_00019298;
+  *DAT_00019298 = *DAT_00019298 | 4;
+  puVar1[1] = puVar1[1] | 0x4000;
+  Lcd_WriteData_frag_00018e9c();
+  Lcd_SpiWaitIdle();
+  *puVar1 = *puVar1 | 0x4000;
   return;
 }
 
-// ===== 08011162 Lcd_SetWindow
+// ===== 00019016 Lcd_SetWindow
 
-/* column/row address set */
+/* column/row address set (0x2A/0x2B/0x2C) */
 
-undefined8
-Lcd_SetWindow(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+void Lcd_SetWindow(undefined2 param_1,undefined2 param_2,undefined2 param_3,uint param_4)
 
 {
-  undefined1 local_10;
-  undefined1 local_f;
-  undefined1 local_e;
-  undefined1 local_d;
-  undefined1 local_c;
-  undefined1 local_b;
-  undefined1 local_a;
-  undefined1 local_9;
-  
-  local_c = (undefined1)((uint)param_1 >> 8);
-  local_b = (undefined1)param_1;
-  local_a = (undefined1)((uint)param_3 >> 8);
-  local_9 = (undefined1)param_3;
-  local_10 = (undefined1)((uint)param_2 >> 8);
-  local_f = (undefined1)param_2;
-  local_e = (undefined1)((uint)param_4 >> 8);
-  local_d = (undefined1)param_4;
   Lcd_WriteCommand(0x2a);
-  Lcd_WriteDataBuf(&local_c,4);
+  Lcd_WritePixels(param_1,1);
+  Lcd_WritePixels(param_3,1);
   Lcd_WriteCommand(0x2b);
-  Lcd_WriteDataBuf(&local_10,4);
-  Lcd_WriteCommand(0x2c);
-  return CONCAT17(local_9,CONCAT16(local_a,CONCAT15(local_b,CONCAT14(local_c,CONCAT13(local_d,
-                                                  CONCAT12(local_e,CONCAT11(local_f,local_10)))))));
-}
-
-// ===== 080111a8 Lcd_DisplayOn
-
-/* command 0x29 */
-
-void Lcd_DisplayOn(void)
-
-{
-  Lcd_WriteCommand(0x29);
+  Lcd_WritePixels(param_2,1);
+  Lcd_WritePixels(param_4 & 0xffff,1);
+  Lcd_WriteCommand(0x2c,param_4);
   return;
 }
 
-// ===== 080111b0 Lcd_InitController
+// ===== 00019058 Lcd_InitController_thunk
 
-/* sleep-out 0x11, porch 0xB2, ... (ST7789-style command set) */
+/* callgraph 0.91 from 0x0801e650 */
 
-void Lcd_InitController(void)
+void Lcd_InitController_thunk(void)
 
 {
-  undefined4 *puVar1;
+  int iVar1;
   
   vTaskDelay(10);
-  puVar1 = DAT_080113a8;
-  *DAT_080113a8 = 1;
+  iVar1 = DAT_00019298;
+  Lcd_InitController_thunk_frag_000191d8();
+  *(ushort *)(iVar1 + 2) = *(ushort *)(iVar1 + 2) | 0x2000;
   vTaskDelay(10);
-  puVar1[1] = 1;
-  vTaskDelay(10);
-  *puVar1 = 1;
-  vTaskDelay(10);
+  Lcd_InitController_thunk_frag_000191d8();
   Lcd_WriteCommand(0x11);
   vTaskDelay(0x78);
   Lcd_WriteCommand(0xb2);
@@ -266,7 +242,7 @@ void Lcd_InitController(void)
   Lcd_WriteData(0x18);
   Lcd_WriteData(0xf);
   Lcd_WriteData(0xb);
-  Lcd_WriteData(0x1f);
+  Lcd_InitController_thunk_frag_000191d4();
   Lcd_WriteData(0x22);
   Lcd_WriteCommand(0xe1);
   Lcd_WriteData(0xd0);
@@ -279,73 +255,81 @@ void Lcd_InitController(void)
   Lcd_WriteData(0x54);
   Lcd_WriteData(0x50);
   Lcd_WriteData(0x2f);
-  Lcd_WriteData(0x1f);
-  Lcd_WriteData(0x1f);
-  Lcd_WriteData(0x1f);
+  Lcd_InitController_thunk_frag_000191d4();
+  Lcd_InitController_thunk_frag_000191d4();
+  Lcd_InitController_thunk_frag_000191d4();
   Lcd_WriteData(0x23);
   Lcd_WriteCommand(0x28);
   return;
 }
 
-// ===== 0801135c Lcd_BeginWrite
+// ===== 000191d4 Lcd_InitController_thunk_frag_000191d4
 
-undefined4
-Lcd_BeginWrite(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,
-              undefined4 param_5)
+/* compiler fragment; callers: Lcd_InitController_thunk */
 
-{
-  undefined4 *puVar1;
-  
-  Lcd_SetWindow(param_2,param_3,param_4,param_5);
-  puVar1 = DAT_080113a8;
-  *DAT_080113a8 = 0x10;
-  puVar1[1] = 2;
-  return param_1;
-}
-
-// ===== 0801137a Lcd_EndWrite
-
-undefined4 Lcd_EndWrite(undefined4 param_1)
+void Lcd_InitController_thunk_frag_000191d4(void)
 
 {
-  Lcd_Delay();
-  *DAT_080113a8 = 2;
-  return param_1;
-}
-
-// ===== 080113ac Lcd_WritePixel
-
-/* RGB565 */
-
-void Lcd_WritePixel(undefined4 param_1,uint param_2)
-
-{
-  Lcd_SpiWrite(param_2 >> 8 & 0xff);
-  Lcd_SpiWrite(param_2 & 0xff);
+  Lcd_WriteData(0x1f);
   return;
 }
 
-// ===== 080113c4 Lcd_FillRect
+// ===== 000191d8 Lcd_InitController_thunk_frag_000191d8
 
-undefined4 Lcd_FillRect(int param_1,int param_2,int param_3,int param_4,uint param_5)
+/* compiler fragment; callers: Lcd_InitController_thunk */
+
+void Lcd_InitController_thunk_frag_000191d8(void)
 
 {
-  undefined4 *puVar1;
-  undefined4 extraout_r3;
-  int iVar2;
+  ushort *unaff_r4;
+  
+  *unaff_r4 = *unaff_r4 | 0x2000;
+  vTaskDelay(10);
+  return;
+}
+
+// ===== 000191fc Lcd_BeginWrite
+
+undefined4 Lcd_BeginWrite(void)
+
+{
+  ushort *puVar1;
+  undefined4 unaff_r7;
   
   Lcd_SetWindow();
-  puVar1 = DAT_080113a8;
-  *DAT_080113a8 = 0x10;
-  puVar1[1] = 2;
-  iVar2 = ((param_3 - param_1) + 1) * ((param_4 - param_2) + 1);
-  while (iVar2 != 0) {
-    Lcd_SpiWrite(param_5 >> 8 & 0xff);
-    Lcd_SpiWrite(param_5 & 0xff);
-    iVar2 = iVar2 + -1;
+  puVar1 = DAT_00019298;
+  *DAT_00019298 = *DAT_00019298 | 4;
+  puVar1[1] = puVar1[1] | 0x4000;
+  *DAT_0001929c = *DAT_0001929c & 0xfffff0ff | 0xc00;
+  return unaff_r7;
+}
+
+// ===== 0001921c Lcd_EndWrite
+
+undefined4 Lcd_EndWrite(void)
+
+{
+  undefined4 unaff_r7;
+  
+  Lcd_SpiWaitIdle();
+  *DAT_00019298 = *DAT_00019298 | 0x4000;
+  *DAT_0001929c = *DAT_0001929c & 0xfffff0ff | 0x400;
+  return unaff_r7;
+}
+
+// ===== 0001925e Lcd_FillRect
+
+int Lcd_FillRect(int param_1,int param_2,int param_3,int param_4,undefined2 param_5)
+
+{
+  int iVar1;
+  
+  if (*DAT_000192a0 == '\0') {
+    Lcd_SetWindow(param_1,param_2);
+    iVar1 = Lcd_WritePixels(param_5,((param_3 - param_1) + 1) * ((param_4 - param_2) + 1),param_4);
+    return iVar1;
   }
-  Lcd_Delay();
-  *puVar1 = 2;
-  return extraout_r3;
+  *DAT_000192a0 = '\0';
+  return param_4;
 }
 

@@ -1,0 +1,4 @@
+# final review renames
+00009818	SelfTest_Process	called every 10 ms from main
+00009cc8	SelfTest_StateMachine	
+0000a3ba	HostLink_PollRx	drain UART0 RX DMA ring (main loop, 1 ms)

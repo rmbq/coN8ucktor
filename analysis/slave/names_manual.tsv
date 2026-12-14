@@ -1,0 +1,145 @@
+# hand-assigned names for NXSLAVEP 1.2.0.7 slave (HC32F030, HDSC DDL "Peripherals/src")
+000038d0	Flash_GetLockStatus	
+000038ee	Flash_LockSet	
+00003934	Flash_UnlockSet	
+0000397e	Flash_Init	wait states by HCLK (1..12 MHz steps)
+00003b40	Flash_WriteWord	address < 0x10000, word aligned
+00003bb8	Flash_WriteByte	
+00003c3c	Flash_SectorErase	
+00003cca	Meter_Reset	
+00003cf2	Meter_Integrate	
+00003dd4	Channel_AutoStartCheck	
+000040f8	Channel_DischargeChargeStep	
+00004184	Channel_ChargeDischargeStep	
+00004368	Channel_Process	
+0000440c	Channel_RequestMode0	job mode 0 (charge)
+00004444	Channel_RequestMode4	job mode 4
+0000447e	Channel_RequestMode1	job mode 1 (discharge)
+000044b4	Channel_RequestMode3	job mode 3
+000044ee	Channel_RequestMode2	job mode 2
+00004598	Charge_Run	0 = Li CC/CV, 1 = Ni algorithm
+000049d6	Channel_BeginCharge	
+00004a02	Charge_AutoChemistry	
+00004e42	Discharge_ComputeLimits	
+000050d8	Channel_BeginDischarge	
+00005214	PowerStage_TryStartDischarge	skips if no battery
+000052b8	PowerStage_SetCommand	
+0000513c	__aeabi_idivmod	
+00005142	__aeabi_uidivmod	
+000052d4	Chem_GetCurrentStep	
+00005310	Chem_VoltageToPercent	
+00005528	ChemDetect_Decide	
+000055b8	memcpy	
+00005614	PowerHw_Init	
+0000564c	PowerHw_StopAll	
+000056b2	PowerStage_ReadHw	
+00005724	PowerHw_RegulateCharge	
+00005d38	PowerHw_Task10ms	
+00005f38	PowerHw_SetChargePwm	
+00005f9e	PowerHw_SetDischargePwm	
+00006010	PowerHw_PwmInit	
+000064ca	Calib_Defaults	
+000064ee	CalibFlash_ProgramWord	
+0000650e	Calib_Save	
+0000657a	Calib_ClampGains	
+000065c4	Calib_Load	
+000065f0	Calib_Checksum	
+0000660a	Settings_Checksum	
+0000664c	Settings_Defaults	
+0000667e	Settings_Load	
+000066e0	Adc_FiltersInit	
+000068ea	Adc_ReadSequence	
+0000690e	Adc_Init	ADC scan with DMA
+00006a1e	Adc_ChannelVoltage	
+00006a74	Adc_ChannelCurrent	
+00006c78	AnalogMux_Select	
+00006cfe	Board_UpdateOutputs	
+00006eae	Out_PA6_Set	
+00006ed2	Out_PD1_Set	main power enable
+00006f04	Board_GpioInit	
+00007068	Led_ShowSystemState	
+000070e8	Led_ShowChannelState	
+000071a8	Leds_Tick	
+000075ac	ChannelGroup_UpdateIndicators	
+00007912	memcmp	
+0000793c	Bt_fn_L154	bt.c line 154
+000079ac	Bt_IrqDispatch	bt.c
+000079fc	Bt_Mode0_Init	bt.c (inferred)
+00007c34	Bt_fn_L1056	bt.c line 1056
+00007c84	Bt_fn_7c84	bt.c
+00007cbc	Bt_fn_L1120	bt.c line 1120
+00007d08	Bt_fn_7d08	bt.c
+00007d48	Bt_M23_CCR_Set	bt.c line 1184 (PWM compare value)
+00007db4	Bt_fn_7db4	bt.c
+00007e9c	Bt_fn_7e9c	bt.c
+00007ee4	Adc_Disable	
+00007fa2	Adc_Init_Ddl	
+0000804a	Adc_SetRef	
+0000807a	Adc_ConfigDma	
+0000809a	Adc_SetSqrChannel	
+0000812c	Adc_ConfigSequence	
+000083e6	NVIC_SetPriority	CMSIS
+0000841a	Dma_IrqChannel	
+00008514	Dma_InitChannel_App	
+00008718	Dma_SetMode	
+000087a8	Dma_EnableChannel	
+000087e4	Dma_SetAddress	
+00008836	delay1ms	
+0000885c	Sysctrl_ClkSourceEnable	
+0000893e	Sysctrl_SetDivider	
+000089a2	Sysctrl_SysClkSwitch	
+000089c4	Sysctrl_GetHClkFreq	
+00008ae0	Sysctrl_ClkInit	
+00008b52	Sysctrl_GetTrim	
+00008bb8	Sysctrl_SetPLL	
+00008cb8	Sysctrl_SetPeripheralGate	
+00008d10	Gpio_Init	
+00008dba	Gpio_WriteOutputIO	
+00008e34	Flash_ClearLocks	
+00008ec4	SystemClock_Init	PLL setup
+00008f14	Wdt_Setup	
+00008f40	Board_Init	
+00009020	Bt_IrqHandler	
+000090b6	Bt_RegisterCallbacks	
+00009118	Adc_ConfigBasic	
+000091b0	Adc_ConfigTrigger	
+00009228	Adc_SqrModeCfg	
+00009340	Adc_GetSqrResult	
+00009394	EnableNvic	
+00009508	__aeabi_lmul	
+0000953a	__aeabi_ldivmod	
+00009578	__aeabi_uldivmod	
+000095e4	Ntc_AdcToCelsius	
+00009818	SelfTest_Sample	
+000099c8	SelfTest_ChannelTest	
+00009b50	SelfTest_CalibStep	
+00009c2c	SelfTest_AllPassed	
+00009c6a	SelfTest_CheckChargeCurrent	
+00009cc8	SelfTest_Process	
+0000a1fc	DDL_AssertHook	semihosting BKPT 0xAB
+0000a264	__aeabi_memclr	
+0000a26c	SystemCoreClockUpdate	
+0000a2ac	Wdt_Init	wdt.c line 93
+0000a370	SysTick_Config	
+0000a3ba	HostLink_RxRing	
+0000a3f6	HostLink_DmaInit	DMA channels on UART0
+0000a496	HostUart_Init	
+0000a5a0	Dma_InitChannel	dmac.c line 261
+0000a8d0	Dma_Enable	dmac.c
+0000a928	Dma_GetStat	dmac.c
+0000aa5e	NVIC_SetPriority2	
+0000aa92	Uart_GetInstance	uart.c
+0000aab4	Uart_SetMode	uart.c line 238
+0000ab94	Uart_SetMultiMode	uart.c line 260
+0000abf4	Uart_SetClkDiv	uart.c line 372
+0000ac38	Uart_SetMMDOrCk	uart.c line 397
+0000ac74	Uart_CalScnt	uart.c line 416
+0000acdc	Uart_SetBaud	uart.c line 463
+0000ad0c	Uart_EnableIrq	uart.c line 532
+0000ad90	Uart_EnableFunc	uart.c
+0000aef4	Uart_IrqHandler	uart.c
+0000af78	Uart_Init	uart.c line 872
+0000b0f8	Dma_IrqHandler	
+0000b140	Irq_CallbackFrag	
+0000b19a	Link_EncodeFrame	
+0000b90c	__scatterload_zeroinit	Keil

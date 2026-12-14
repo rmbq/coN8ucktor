@@ -1,0 +1,75 @@
+# auto-named compiler fragments
+000038c0	IRQ30_Handler_frag_000038c0	compiler fragment; callers: IRQ30_Handler
+0000454a	ChannelGroup_frag_0000454a	compiler fragment; callers: ChannelGroup_UpdateIndicators,Channel_FillStatus
+000049ca	Channel_BeginCharge_frag_000049ca	compiler fragment; callers: Channel_BeginCharge
+000050b4	Discharge_Regulate_frag_000050b4	compiler fragment; callers: Discharge_Regulate
+000050c6	Channel_BeginDischarge_frag_000050c6	compiler fragment; callers: Channel_BeginDischarge
+0000524c	Channel_SetChargeCurrent_frag_0000524c	compiler fragment; callers: Channel_SetChargeCurrent
+000052a2	PowerStage_Update_frag_000052a2	compiler fragment; callers: PowerStage_Update
+000052b2	Channel_frag_000052b2	compiler fragment; callers: Channel_ChargeStep,Channel_DischargeStep,Charge_AutoChemistry
+000052c4	PowerStage_Update_frag_000052c4	compiler fragment; callers: PowerStage_Update
+000052f0	Channel_frag_000052f0	compiler fragment; callers: Channel_BeginCharge,Channel_DischargeStep,Channel_SetPowerBudget,Charge_AutoChemistry,Charge_CCCV
+00005300	Charge_frag_00005300	compiler fragment; callers: Channel_BeginCharge,Channel_BeginDischarge,Charge_Algorithm,Charge_AutoChemistry
+000054a4	Adc_FiltersInit_frag_000054a4	compiler fragment; callers: Adc_FiltersInit
+000054b0	Channel_ctor_frag_000054b0	compiler fragment; callers: Channel_ctor
+000054bc	Adc_frag_000054bc	compiler fragment; callers: Adc_ChannelDischargeCurrent,Adc_Process,Filter_Update,PowerHw_ChannelStateMachine
+000054f6	Charge_frag_000054f6	compiler fragment; callers: Adc_ResetFilters,Charge_Setup,Discharge_Setup,PowerHw_ChannelStateMachine
+000054fc	Adc_frag_000054fc	compiler fragment; callers: Adc_ChannelCurrent,Adc_ChannelVoltage
+0000550c	frag_0000550c	compiler fragment; callers: 
+000055b4	nop_000055b4	compiler fragment; callers: __aeabi_uidivmod
+0000567a	PowerStage_SetCommand_frag_0000567a	compiler fragment; callers: PowerStage_SetCommand
+000064b8	Calib_frag_000064b8	compiler fragment; callers: Calib_Load,Settings_Load
+0000655e	SelfTest_frag_0000655e	compiler fragment; callers: HostLink_HandleFrame,SelfTest_ChannelTest
+0000656a	SelfTest_frag_0000656a	compiler fragment; callers: HostLink_HandleFrame,SelfTest_ChannelTest
+00006624	frag_00006624	compiler fragment; callers: 
+00006638	Settings_frag_00006638	compiler fragment; callers: HostLink_HandleFrame,SelfTest_Process,Settings_Load
+000066aa	PowerHw_ChannelStateMachine_frag_000066aa	compiler fragment; callers: PowerHw_ChannelStateMachine
+00006a0a	Board_Init_frag_00006a0a	compiler fragment; callers: Board_Init
+00006ea8	Led_Tick_frag_00006ea8	compiler fragment; callers: Led_Tick
+00006ef8	PowerHw_Task10ms_frag_00006ef8	compiler fragment; callers: PowerHw_Task10ms
+00007f84	frag_00007f84	compiler fragment; callers: 
+00007f92	frag_00007f92	compiler fragment; callers: 
+00008078	PowerHw_PwmInit_frag_00008078	compiler fragment; callers: PowerHw_PwmInit
+00008098	PowerHw_PwmInit_frag_00008098	compiler fragment; callers: PowerHw_PwmInit
+000083bc	PowerHw_PwmInit_frag_000083bc	compiler fragment; callers: PowerHw_PwmInit
+000083d4	Dma_SetMode_frag_000083d4	compiler fragment; callers: Dma_SetMode
+000087c8	PowerHw_PwmInit_frag_000087c8	compiler fragment; callers: PowerHw_PwmInit
+00008824	Wdt_frag_00008824	compiler fragment; callers: Adc_Init,Board_GpioInit,HostLink_DmaInit,HostUart_Init,PowerHw_PwmInit,SystemClock_Init,Wdt_Setup
+0000892a	Sysctrl_ClkInit_frag_0000892a	compiler fragment; callers: Sysctrl_ClkInit
+00008962	Sysctrl_ClkInit_frag_00008962	compiler fragment; callers: Sysctrl_ClkInit
+00008966	Sysctrl_ClkInit_frag_00008966	compiler fragment; callers: Sysctrl_ClkInit
+00008976	Sysctrl_ClkInit_frag_00008976	compiler fragment; callers: Sysctrl_ClkInit
+0000898a	Sysctrl_ClkInit_frag_0000898a	compiler fragment; callers: Sysctrl_ClkInit
+00008ac8	HostUart_Init_frag_00008ac8	compiler fragment; callers: HostUart_Init
+00008c82	Sysctrl_ClkInit_frag_00008c82	compiler fragment; callers: Sysctrl_ClkInit
+00008ca0	Sysctrl_ClkInit_frag_00008ca0	compiler fragment; callers: Sysctrl_ClkInit
+00008db6	HostLink_HandleFrame_frag_00008db6	compiler fragment; callers: HostLink_HandleFrame
+00008dd6	Out_frag_00008dd6	compiler fragment; callers: Out_PA6_Set,Out_PD1_Set
+00008df4	Adc_Init_frag_00008df4	compiler fragment; callers: Adc_Init
+00008df8	HostUart_frag_00008df8	compiler fragment; callers: HostUart_Init,PowerHw_PwmInit
+00008e62	Board_Init_frag_00008e62	compiler fragment; callers: Board_Init
+00009110	Adc_Init_frag_00009110	compiler fragment; callers: Adc_Init
+0000919c	Adc_frag_0000919c	compiler fragment; callers: Adc_Init,Adc_Process,DMA_Channel0_IRQHandler
+000091a8	Adc_Init_frag_000091a8	compiler fragment; callers: Adc_Init
+00009380	Adc_Init_frag_00009380	compiler fragment; callers: Adc_Init
+00009698	SelfTest_Sample_frag_00009698	compiler fragment; callers: SelfTest_Sample
+000099a4	SelfTest_frag_000099a4	compiler fragment; callers: SelfTest_ChannelTest,SelfTest_Process
+000099ac	SelfTest_frag_000099ac	compiler fragment; callers: SelfTest_ChannelTest,SelfTest_Process
+00009c4a	SelfTest_frag_00009c4a	compiler fragment; callers: SelfTest_CheckDischargeCurrent,SelfTest_Process
+00009c52	SelfTest_Process_frag_00009c52	compiler fragment; callers: SelfTest_Process
+0000a268	Sysctrl_frag_0000a268	compiler fragment; callers: Sysctrl_SysClkSwitch,SystemClock_Init
+0000a298	Wdt_Init_frag_0000a298	compiler fragment; callers: Wdt_Init
+0000a2fa	Wdt_Setup_frag_0000a2fa	compiler fragment; callers: Wdt_Setup
+0000a308	SysTick_frag_0000a308	compiler fragment; callers: SysTick_Handler,Wdt_Setup
+0000a482	frag_0000a482	compiler fragment; callers: 
+0000a488	frag_0000a488	compiler fragment; callers: 
+0000a888	HostLink_DmaInit_frag_0000a888	compiler fragment; callers: HostLink_DmaInit
+0000aa4c	Uart_Init_frag_0000aa4c	compiler fragment; callers: Uart_Init
+0000b0dc	IRQ_frag_0000b0dc	compiler fragment; callers: IRQ12_Handler,IRQ13_Handler
+0000b164	nop_0000b164	compiler fragment; callers: __aeabi_uldivmod
+0000b166	DDL_AssertHook_frag_0000b166	compiler fragment; callers: DDL_AssertHook
+0000b170	frag_0000b170	compiler fragment; callers: 
+0000b298	frag_0000b298	compiler fragment; callers: 
+0000b2a4	HostLink_HandleFrame_frag_0000b2a4	compiler fragment; callers: HostLink_HandleFrame
+0000ba6e	__rt_entry_frag_0000ba6e	compiler fragment; callers: __rt_entry
+0000ba78	frag_0000ba78	compiler fragment; callers: 

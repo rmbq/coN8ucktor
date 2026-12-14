@@ -15,12 +15,24 @@ public class PrepCortexM extends GhidraScript {
         AddressSpace sp = currentProgram.getAddressFactory().getDefaultAddressSpace();
         long[][] blocks = {{0x20000000L,0x10000L},{0x40000000L,0x30000L},{0x48000000L,0x2000L},{0xE0000000L,0x100000L},{0x1FFFF000L,0x1000L}};
         String[] names = {"RAM","PERIPH","AHB2_GPIO","PPB","SYSMEM"};
+        // Optional script args after the vector count: NAME:BASE:SIZE (hex) replace the default map.
+        String[] sa = getScriptArgs();
+        if (sa.length > 1) {
+            blocks = new long[sa.length - 1][2];
+            names = new String[sa.length - 1];
+            for (int k = 1; k < sa.length; k++) {
+                String[] f = sa[k].split(":");
+                names[k - 1] = f[0];
+                blocks[k - 1][0] = Long.parseLong(f[1].replace("0x", ""), 16);
+                blocks[k - 1][1] = Long.parseLong(f[2].replace("0x", ""), 16);
+            }
+        }
         for (int i=0;i<blocks.length;i++) {
             Address a = sp.getAddress(blocks[i][0]);
             if (mem.getBlock(a)!=null) continue;
             MemoryBlock b = mem.createUninitializedBlock(names[i], a, blocks[i][1], false);
             b.setRead(true); b.setWrite(true); b.setExecute(false);
-            if (i>0) b.setVolatile(true);
+            if (!names[i].startsWith("RAM") && !names[i].startsWith("SRAM")) b.setVolatile(true);
         }
         Address base = currentProgram.getMinAddress();
         int n = (getScriptArgs().length>0?Integer.parseInt(getScriptArgs()[0]):64);

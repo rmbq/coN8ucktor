@@ -1,105 +1,76 @@
 /*
- * adc_task.c - host analog measurement path.
+ * adc_task.c - host input-voltage measurement and input power limit,
+ * NXHOSTP 2.2.0.4 (HC32F460).
  *
  * Reconstructed from:
- *   ADC_DMA_Init             0x0802354A
- *   DMA1_Channel1_IRQHandler 0x08023506
- *   ADC_Task                 0x0802355A
+ *   Adc_Init          0x0002613E  queue, Timer0 trigger, DMA
+ *   Adc_HwInit        0x00025F2A  ADC1, one analog input (port A pin 3, DDL pin mask 0x0008)
+ *   Adc_DmaInit       0x00026032  DMA channel 3, 0x1C0 transfers
+ *   Adc_DmaIrqHandler 0x00025FDE  averages 4 blocks, posts to the queue
+ *   ADC_Task          0x000261B8
  *
- * ADC1 scans 7 channels (sample time 239.5 cycles), triggered by TIM8 TRGO
- * (ADC_ExternalTrigConv_Ext_IT11_TIM8_TRGO). DMA1 channel 1 runs in circular
- * mode over 14 half-words (2 scans), with half- and full-transfer interrupts.
- * The ISR accumulates 10 scans, averages them and posts a pointer to the
- * averages to a FreeRTOS queue. ADC_Task converts them to engineering units.
+ * Compared with 1.0.0.12 the host no longer measures several channels or its
+ * own temperature here: it measures only the input voltage and uses it once,
+ * after start-up, to pick the input power budget shared by the slave boards.
+ * Thresholds below are exact; the role of port A pin 15 is inferred (it sits
+ * next to the CH224K USB-PD sink controller on the screen board).
  */
 #include <stdint.h>
-#include <string.h>
 #include "FreeRTOS.h"
 #include "queue.h"
-#include "stm32f10x.h"
 
-enum {                     /* scan order (ADC_RegularChannelConfig rank 1..7) */
-    AIN_CH0 = 0,           /* ADC_Channel_0  (PA0)  - input voltage, 4.3:1 divider */
-    AIN_CH4,               /* ADC_Channel_4  (PA4)                                */
-    AIN_CH5,               /* ADC_Channel_5  (PA5)                                */
-    AIN_CH10,              /* ADC_Channel_10 (PC0)  - read elsewhere              */
-    AIN_CH11,              /* ADC_Channel_11 (PC1)  - read elsewhere              */
-    AIN_TEMP,              /* ADC_Channel_16 internal temperature sensor          */
-    AIN_VREF,              /* ADC_Channel_17 internal Vrefint (1.20 V)            */
-    AIN_COUNT
-};
+extern void     Filter_Update(void *f, uint16_t sample);   /* 0x00020C04 */
+extern int32_t  Filter_Get(void *f);                       /* 0x00020BF8 */
+extern uint8_t  Board_IsSingle(void);                      /* flag read via 0x0001A65A */
+extern uint32_t g_startTicks;                              /* StartTask 10 ms counter */
+extern void     PORT_SetBits(int port, uint16_t pins);     /* 0x00020F6C */
+extern uint8_t  Settings_Option7(void);                    /* settings byte +7 */
+extern volatile uint32_t g_inputPowerLimit_mW;             /* used by Charger_GetStatus */
 
-#define ADC_AVG_SCANS  10u
-#define VREFINT_x4095  4914000u   /* 1200 mV * 4095 */
+typedef struct {
+    uint8_t       decided;       /* +0x00 */
+    uint16_t      avg;           /* +0x04 average of 4 DMA blocks */
+    QueueHandle_t queue;         /* +0x0C */
+    uint32_t      vin_mV;        /* +0x10 */
+    uint32_t      ticksAtDecide; /* +0x14 */
+    uint8_t       filter[16];    /* +0x6C exponential filter */
+} HostAdc_t;
+extern HostAdc_t g_hadc;
 
-typedef struct {                       /* RAM at 0x20000A14 */
-    int8_t        mcuTempC;            /* +0x00 */
-    uint32_t      avg[AIN_COUNT];      /* +0x04 averages posted to the queue */
-    uint32_t      scans;               /* +0x20 number of scans averaged */
-    uint32_t      vinMv;               /* +0x24 */
-    uint32_t      ch4Mv;               /* +0x28 */
-    uint32_t      ch5Mv;               /* +0x2C */
-    uint32_t      vddaMv;              /* +0x30 */
-    QueueHandle_t queue;               /* +0x34 */
-    uint32_t      acc[AIN_COUNT];      /* +0x38 running sums */
-    uint32_t      nScans;              /* +0x54 */
-} AdcState_t;
+#define PORT_A      0
+#define PIN_PD_REQ  0x8000u      /* port A pin 15 */
 
-extern AdcState_t g_adc;
-extern volatile uint16_t g_adcDmaBuf[2 * AIN_COUNT];
-
-/* 0x08023506 */
-void DMA1_Channel1_IRQHandler(void)
-{
-    const volatile uint16_t *half;
-    BaseType_t woken = pdFALSE;
-    uint32_t *msg;
-
-    uint32_t isr = DMA1->ISR;                 /* read before clearing */
-    DMA_ClearITPendingBit(DMA1_IT_GL1);
-    if (isr & DMA1_IT_HT1)
-        half = &g_adcDmaBuf[0];               /* first half complete  */
-    else if (isr & DMA1_IT_TC1)
-        half = &g_adcDmaBuf[AIN_COUNT];       /* second half complete */
-    else
-        return;
-
-    g_adc.nScans++;
-    for (unsigned i = 0; i < AIN_COUNT; i++)
-        g_adc.acc[i] += half[i];
-
-    if (g_adc.nScans >= ADC_AVG_SCANS) {
-        g_adc.scans = g_adc.nScans;
-        for (unsigned i = 0; i < AIN_COUNT; i++) {
-            g_adc.avg[i] = g_adc.acc[i] / g_adc.nScans;
-            g_adc.acc[i] = 0;
-        }
-        g_adc.nScans = 0;
-        msg = g_adc.avg;
-        xQueueSendFromISR(g_adc.queue, &msg, &woken);
-        portYIELD_FROM_ISR(woken);
-    }
-}
-
-/* 0x0802355A */
+/* 0x000261B8 */
 void ADC_Task(void *arg)
 {
-    uint32_t *msg;
-    uint32_t s[AIN_COUNT + 1];
+    void *msg;
     (void)arg;
-
     for (;;) {
-        while (xQueueReceive(g_adc.queue, &msg, portMAX_DELAY) != pdTRUE) { }
-        memcpy(s, msg, sizeof s);                     /* __aeabi_memcpy4 */
+        while (xQueueReceive(g_hadc.queue, &msg, portMAX_DELAY) != pdTRUE) { }
+        Filter_Update(g_hadc.filter, g_hadc.avg);
+        /* 3.3 V reference, 12-bit ADC, 4.3:1 divider, result in mV (rounded) */
+        uint64_t v = ((uint64_t)Filter_Get(g_hadc.filter) * 33000u >> 12) * 43u / 10u;
+        g_hadc.vin_mV = (uint32_t)((v + 5u) / 10u);
 
-        if (s[AIN_VREF] != 0)
-            g_adc.vddaMv = VREFINT_x4095 / s[AIN_VREF];
+        if (Board_IsSingle() == 0) {          /* multi-board units: always request */
+            PORT_SetBits(PORT_A, PIN_PD_REQ);
+            continue;
+        }
+        if (g_hadc.decided)
+            continue;
+        g_hadc.ticksAtDecide = g_startTicks;
+        if (g_hadc.ticksAtDecide <= 4000 && g_hadc.vin_mV <= 7000)
+            continue;                          /* wait up to 40 s for the input to rise */
+        g_hadc.decided = 1;
+        if (g_hadc.vin_mV <= 7000)
+            PORT_SetBits(PORT_A, PIN_PD_REQ);
 
-        /* STM32F1 sensor: T = (1.42 V - Vsense) / 4.3 mV/C + 25 */
-        g_adc.mcuTempC = (int8_t)((14200u - ((s[AIN_TEMP] * 33000u) >> 12)) / 43u + 25u);
-
-        g_adc.vinMv = (g_adc.vddaMv * s[AIN_CH0] * 43u) / 10u >> 12;
-        g_adc.ch4Mv = (g_adc.vddaMv * s[AIN_CH4]) >> 12;
-        g_adc.ch5Mv = (g_adc.vddaMv * s[AIN_CH5]) >> 12;
+        uint32_t v_mV = g_hadc.vin_mV;
+        if (v_mV >= 6001 && v_mV <= 9999)
+            g_inputPowerLimit_mW = 18000;
+        else if (v_mV >= 10001 && v_mV <= 12999)
+            g_inputPowerLimit_mW = (Settings_Option7() != 1) ? 36000 : 18000;
+        else
+            g_inputPowerLimit_mW = 10000;
     }
 }

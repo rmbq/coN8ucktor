@@ -1,0 +1,3 @@
+# fragment names refreshed after corrections
+0001fef2	prvAddNewTaskToReadyList_frag_0001fef2	compiler fragment; callers: prvAddNewTaskToReadyList
+00021828	ADC_Task_frag_00021828	compiler fragment; callers: ADC_Task

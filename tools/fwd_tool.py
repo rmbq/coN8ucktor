@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ISDT N8/N16/N24 ".fwd" firmware container tool.
+"""ISDT N Series (N8/N16/N24) ".fwd" firmware container tool.
 
 Format (reconstructed from ISD Go SCU/Form_Update.cs, SmartLink.cs and the
 firmware itself):
@@ -7,7 +7,7 @@ firmware itself):
     struct TFileHeadInfo {          // 32 bytes, little-endian, never encrypted
         uint32 EncryptionKey;       // Key1
         uint32 FileCheckSum;        // Key2 (initial XOR key)
-        uint32 AppStorageOffset;    // flash address of the app (0x08004000)
+        uint32 AppStorageOffset;    // flash address of the app (0x6000 or 0x08004000)
         uint32 DataStorageOffset;   // external-flash address of the data part
         uint32 AppSize;             // bytes of app image
         uint32 DataSize;            // bytes of data image
@@ -21,10 +21,13 @@ Decryption of each 32-bit word w at file offset >= 32:
 
 The scheme is symmetric, so "encrypt" is the same operation.
 
-The decrypted app holds two images, each tagged with a 0xAA55CC33 info table:
-    host  "NXHOST"  linked at 0x08004000 (STM32F10x, Cortex-M3)
-    slave "NXSLAVE" linked at 0x08002800, stored at host address 0x08036800
-          (the host flashes it into the charger slave MCU over USART3).
+The decrypted app holds two images, each tagged with a 0xAA55CC33 info table.
+The embedded slave image is found from its own vector table, whose reserved
+slot 7 points at the slave info table. Known files:
+    nxxp 2.2.0.4: host "NXHOSTP" at 0x00006000 (HC32F460),
+                  slave "NXSLAVEP" linked 0x00003800 (HC32F030), stored at 0x0003A000
+    nx 1.0.0.12:  host "NXHOST" at 0x08004000 (GD32F30x-class),
+                  slave "NXSLAVE" linked 0x08002800 (GD32F3x0), stored at 0x08036800
 """
 import argparse
 import struct
@@ -33,7 +36,20 @@ from pathlib import Path
 
 HEAD = struct.Struct("<8I")
 INFO_MAGIC = 0xAA55CC33
-SLAVE_OFFSET_IN_APP = 0x08036800 - 0x08004000
+
+
+def find_slave_offset(app: bytes, base: int):
+    """Offset of the embedded slave image inside the app, or None."""
+    tables = list(find_info_tables(app, base))
+    if len(tables) < 2:
+        return None
+    tbl_addr, _, _, _, s_start, _ = tables[1]
+    tbl_off = tbl_addr - base
+    for off in range(0, tbl_off, 0x100):
+        slot7 = struct.unpack_from("<I", app, off + 28)[0]
+        if slot7 == s_start + (tbl_off - off):
+            return off
+    return None
 
 
 def xor_stream(buf: bytearray, key1: int, key2: int, start: int, end: int) -> None:
@@ -85,14 +101,21 @@ def cmd_split(args):
     buf = Path(args.input).read_bytes()
     h = parse_head(buf)
     app = buf[HEAD.size:HEAD.size + h["app_size"]]
+    base = h["app_offset"]
     out = Path(args.outdir)
     out.mkdir(parents=True, exist_ok=True)
-    (out / ("app_0x%08X.bin" % h["app_offset"])).write_bytes(app)
-    (out / ("host_0x%08X.bin" % h["app_offset"])).write_bytes(app[:SLAVE_OFFSET_IN_APP])
-    (out / "slave_0x08002800.bin").write_bytes(app[SLAVE_OFFSET_IN_APP:])
-    for addr, name, hw, sw, start, size in find_info_tables(app, h["app_offset"]):
+    (out / ("app_0x%08X.bin" % base)).write_bytes(app)
+    tables = list(find_info_tables(app, base))
+    for addr, name, hw, sw, start, size in tables:
         print(f"info @0x{addr:08X}: {name:8s} hw {'.'.join(map(str, hw))} "
               f"sw {'.'.join(map(str, sw))} start 0x{start:08X} size 0x{size:X}")
+    off = find_slave_offset(app, base)
+    if off is not None:
+        host_name = tables[0][1]
+        slave_name, slave_start = tables[1][1], tables[1][4]
+        (out / ("%s_host_0x%08X.bin" % (host_name, base))).write_bytes(app[:off])
+        (out / ("%s_slave_0x%08X.bin" % (slave_name, slave_start))).write_bytes(app[off:])
+        print(f"slave image at app offset 0x{off:X} (host address 0x{base + off:08X})")
     print(f"split into {out}")
 
 

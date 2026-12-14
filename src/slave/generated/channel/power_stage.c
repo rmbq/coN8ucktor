@@ -1,16 +1,16 @@
 /*
- * generated/channel/power_stage.c
+ * channel/power_stage.c
  *
- * Ghidra 12.2 decompiler output (not original source). Function names were
- * assigned during analysis; FUN_xxxxxxxx are still unidentified. DAT_xxxxxxxx
- * are literal-pool constants in flash; see analysis/slave/functions.tsv.
- * Address range: 0x08003e6c .. 0x08003f4c
+ * Ghidra 12.2 decompiler output (not original source), grouped by function
+ * name. Names were assigned during analysis (see analysis/slave/); DAT_xxxxxxxx
+ * are literal-pool constants in flash. Compiler-outlined fragments are named
+ * <owner>_frag_<addr> and placed with their owner.
  */
 #include "ghidra_types.h"
 
-// ===== 08003e6c PowerStage_Init
+// ===== 000051f0 PowerStage_Init
 
-/* stage[1] = channel index */
+/* fuzzy 1.00 from 0x08003e6c */
 
 void PowerStage_Init(undefined1 *param_1,undefined1 param_2)
 
@@ -21,9 +21,9 @@ void PowerStage_Init(undefined1 *param_1,undefined1 param_2)
   return;
 }
 
-// ===== 08003e78 PowerStage_StartCharge
+// ===== 000051fc PowerStage_StartCharge
 
-/* command charge with current */
+/* exact 1.00 from 0x08003e78 */
 
 undefined4 PowerStage_StartCharge(char *param_1,undefined4 param_2)
 
@@ -36,21 +36,38 @@ undefined4 PowerStage_StartCharge(char *param_1,undefined4 param_2)
   return 1;
 }
 
-// ===== 08003ebe PowerStage_Off
+// ===== 00005214 PowerStage_TryStartDischarge
 
-/* command off */
+/* skips if no battery */
+
+longlong PowerStage_TryStartDischarge
+                   (char *param_1,undefined4 param_2,undefined4 param_3,uint param_4)
+
+{
+  if (*param_1 == '\x02') {
+    return (ulonglong)param_4 << 0x20;
+  }
+  PowerStage_SetCommand(param_1,2,param_2);
+  param_1[2] = '\x02';
+  *(undefined4 *)(param_1 + 0x1c) = param_2;
+  return CONCAT44(param_4,1);
+}
+
+// ===== 0000523a PowerStage_Off
+
+/* callgraph 0.96 from 0x08003ebe */
 
 void PowerStage_Off(int param_1)
 
 {
-  PowerStage_SetCommand(param_1,0);
+  PowerStage_SetCommand(param_1,0,0);
   *(undefined1 *)(param_1 + 2) = 0;
   return;
 }
 
-// ===== 08003ee2 PowerStage_StartDischarge
+// ===== 0000525e PowerStage_StartDischarge
 
-/* command discharge with current */
+/* exact 1.00 from 0x08003ee2 */
 
 undefined8
 PowerStage_StartDischarge(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
@@ -62,9 +79,9 @@ PowerStage_StartDischarge(int param_1,undefined4 param_2,undefined4 param_3,unde
   return CONCAT44(param_4,1);
 }
 
-// ===== 08003efa PowerStage_BatteryState
+// ===== 00005276 PowerStage_BatteryState
 
-/* 4 = no battery, 1 = battery present */
+/* exact 1.00 from 0x08003efa */
 
 undefined4 PowerStage_BatteryState(char *param_1)
 
@@ -75,81 +92,144 @@ undefined4 PowerStage_BatteryState(char *param_1)
   return 1;
 }
 
-// ===== 08003f0a PowerStage_Update
+// ===== 00005286 PowerStage_Update
 
-/* copy filtered measurements, detect battery presence */
+/* callgraph 0.68 from 0x08003f0a */
 
-void PowerStage_Update(undefined1 *param_1)
+void PowerStage_Update(int param_1)
 
 {
   memcpy(param_1 + 0x10,param_1 + 4,0xc);
-  PowerStage_ReadHw(param_1);
-  if (param_1[0xf] == '\0') {
-    *param_1 = 2;
-    return;
-  }
-  *param_1 = 0;
+  PowerStage_Update_frag_000052c4(param_1);
+  PowerStage_Update_frag_000052a2(param_1);
   return;
 }
 
-// ===== 08003f38 PowerStage_SetCommand
+// ===== 000052a2 PowerStage_Update_frag_000052a2
 
-/* command table {mode, current} for the control loop */
+/* compiler fragment; callers: PowerStage_Update */
 
-undefined4 PowerStage_SetCommand(int param_1,undefined1 param_2,undefined2 param_3)
+void PowerStage_Update_frag_000052a2(undefined1 *param_1)
 
 {
-  int iVar1;
-  int iVar2;
+  undefined1 uVar1;
   
-  iVar1 = DAT_08004c7c;
-  iVar2 = (int)*(char *)(param_1 + 1);
-  if (iVar2 < 8) {
-    *(undefined1 *)(DAT_08004c7c + iVar2 * 4) = param_2;
-    *(undefined2 *)(iVar1 + iVar2 * 4 + 2) = param_3;
+  if (param_1[0xf] == '\0') {
+    uVar1 = 2;
+  }
+  else {
+    uVar1 = 0;
+  }
+  *param_1 = uVar1;
+  return;
+}
+
+// ===== 000052b8 PowerStage_SetCommand
+
+undefined4 PowerStage_SetCommand(int param_1)
+
+{
+  undefined4 unaff_r7;
+  
+  PowerStage_SetCommand_frag_0000567a((int)*(char *)(param_1 + 1));
+  return unaff_r7;
+}
+
+// ===== 000052c4 PowerStage_Update_frag_000052c4
+
+/* compiler fragment; callers: PowerStage_Update */
+
+undefined4 PowerStage_Update_frag_000052c4(int param_1)
+
+{
+  undefined4 unaff_r7;
+  
+  PowerStage_ReadHw((int)*(char *)(param_1 + 1),param_1 + 4);
+  return unaff_r7;
+}
+
+// ===== 0000567a PowerStage_SetCommand_frag_0000567a
+
+/* compiler fragment; callers: PowerStage_SetCommand */
+
+undefined4 PowerStage_SetCommand_frag_0000567a(int param_1,undefined1 param_2,undefined2 param_3)
+
+{
+  undefined1 *puVar1;
+  
+  if (param_1 < 8) {
+    puVar1 = (undefined1 *)(DAT_000057d8 + param_1 * 4);
+    *puVar1 = param_2;
+    *(undefined2 *)(puVar1 + 2) = param_3;
     return 0;
   }
   return 1;
 }
 
-// ===== 08003f40 PowerStage_ReadHw
+// ===== 000056b2 PowerStage_ReadHw
 
-/* voltage/current/temperature from the ADC tables */
-
-void PowerStage_ReadHw(int param_1)
+void PowerStage_ReadHw(int param_1,undefined2 *param_2)
 
 {
   int iVar1;
   int iVar2;
+  char *pcVar3;
+  char *pcVar4;
   
-  iVar1 = (int)*(char *)(param_1 + 1);
-  if (7 < iVar1) {
+  if (7 < param_1) {
     return;
   }
-  iVar2 = DAT_08004c78 + iVar1 * 0x34;
-  if (*(char *)(DAT_08004c78 + iVar1 * 0x34) == '\0') {
-    *(undefined4 *)(iVar2 + 0xc) = 0;
+  pcVar3 = (char *)(DAT_000057dc + param_1 * 0x34);
+  pcVar4 = pcVar3 + 0xc;
+  if (*pcVar3 == '\0') {
+    pcVar4[0] = '\0';
+    pcVar4[1] = '\0';
+    pcVar4[2] = '\0';
+    pcVar4[3] = '\0';
   }
-  *(undefined2 *)(param_1 + 6) = *(undefined2 *)(iVar2 + 0x22);
-  *(undefined2 *)(param_1 + 8) = *(undefined2 *)(iVar2 + 0x24);
-  *(short *)(param_1 + 4) = (short)*(undefined4 *)(iVar2 + 0xc);
-  *(undefined2 *)(param_1 + 10) = *(undefined2 *)(iVar2 + 0x2e);
-  if ((iVar1 == 0) || (iVar1 == 1)) {
-    *(undefined1 *)(param_1 + 0xc) = DAT_08004c84[3];
+  param_2[1] = *(undefined2 *)(pcVar3 + 0x22);
+  param_2[2] = *(undefined2 *)(pcVar3 + 0x24);
+  *param_2 = (short)*(undefined4 *)pcVar4;
+  param_2[3] = *(undefined2 *)(pcVar3 + 0x2e);
+  iVar1 = DAT_000057e0;
+  if ((param_1 == 0) || (param_1 == 1)) {
+    iVar2 = 3;
   }
-  else if ((iVar1 == 2) || (iVar1 == 3)) {
-    *(undefined1 *)(param_1 + 0xc) = DAT_08004c84[2];
+  else if ((param_1 == 2) || (param_1 == 3)) {
+    iVar2 = 2;
   }
-  else if ((iVar1 == 4) || (iVar1 == 5)) {
-    *(undefined1 *)(param_1 + 0xc) = DAT_08004c84[1];
+  else if ((param_1 == 4) || (param_1 == 5)) {
+    iVar2 = 1;
   }
   else {
-    *(undefined1 *)(param_1 + 0xc) = *DAT_08004c84;
+    iVar2 = 0;
   }
-  *(undefined1 *)(param_1 + 0xd) = DAT_08004c84[4];
-  *(undefined1 *)(param_1 + 0xe) = *(undefined1 *)(iVar2 + 0x33);
-  *(undefined1 *)(param_1 + 0xf) = *(undefined1 *)(iVar2 + 0x32);
-  *(undefined1 *)(iVar2 + 0x33) = 0;
+  *(undefined1 *)(param_2 + 4) = *(undefined1 *)(DAT_000057e0 + iVar2);
+  *(undefined1 *)((int)param_2 + 9) = *(undefined1 *)(iVar1 + 4);
+  *(char *)(param_2 + 5) = pcVar3[0x33];
+  *(char *)((int)param_2 + 0xb) = pcVar3[0x32];
+  pcVar3[0x33] = '\0';
+  return;
+}
+
+// ===== 0000740e PowerStage_UpdateAll
+
+/* exact 1.00 from 0x0800676c */
+
+void PowerStage_UpdateAll(void)
+
+{
+  int iVar1;
+  
+  iVar1 = DAT_00007578;
+  PowerStage_Update(DAT_00007578);
+  PowerStage_Update(iVar1 + 0x20);
+  PowerStage_Update(iVar1 + 0x40);
+  PowerStage_Update(iVar1 + 0x60);
+  PowerStage_Update(iVar1 + 0x80);
+  PowerStage_Update(iVar1 + 0xa0);
+  PowerStage_Update(iVar1 + 0xc0);
+  PowerStage_Update(iVar1 + 0xe0);
   return;
 }
 

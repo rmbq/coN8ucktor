@@ -1,292 +1,186 @@
 /*
- * generated/app/main.c
+ * app/main.c
  *
- * Ghidra 12.2 decompiler output (not original source). Function names were
- * assigned during analysis; FUN_xxxxxxxx are still unidentified. DAT_xxxxxxxx
- * are literal-pool constants in flash; see analysis/slave/functions.tsv.
- * Address range: 0x08009c28 .. 0x08009dbc
+ * Ghidra 12.2 decompiler output (not original source), grouped by function
+ * name. Names were assigned during analysis (see analysis/slave/); DAT_xxxxxxxx
+ * are literal-pool constants in flash. Compiler-outlined fragments are named
+ * <owner>_frag_<addr> and placed with their owner.
  */
 #include "ghidra_types.h"
 
-// ===== 08009c28 NVIC_SetPriority
+// ===== 00007364 App_InitChannels
 
-/* CMSIS */
+/* fuzzy 0.99 from 0x080066c0 */
 
-void NVIC_SetPriority(uint param_1,char param_2)
-
-{
-  if ((int)param_1 < 0) {
-    *(char *)(DAT_08009d98 + (param_1 & 0xf) + -4) = param_2 << 4;
-    return;
-  }
-  *(char *)(DAT_08009d9c + param_1) = param_2 << 4;
-  return;
-}
-
-// ===== 08009c42 SysTick_Config
-
-/* CMSIS */
-
-undefined4 SysTick_Config(int param_1)
+undefined4 App_InitChannels(void)
 
 {
-  undefined4 *puVar1;
+  int iVar1;
+  undefined4 in_r3;
+  int iVar2;
   
-  puVar1 = DAT_08009da0;
-  if (param_1 - 1U < 0x1000000) {
-    DAT_08009da0[1] = param_1 - 1U;
-    NVIC_SetPriority(0xffffffff,0xf);
-    puVar1[2] = 0;
-    *puVar1 = 7;
-    return 0;
-  }
-  return 1;
+  iVar1 = DAT_00007578;
+  PowerStage_Off(DAT_00007578);
+  PowerStage_Off(iVar1 + 0x20);
+  PowerStage_Off(iVar1 + 0x40);
+  PowerStage_Off(iVar1 + 0x60);
+  PowerStage_Off(iVar1 + 0x80);
+  PowerStage_Off(iVar1 + 0xa0);
+  PowerStage_Off(iVar1 + 0xc0);
+  PowerStage_Off(iVar1 + 0xe0);
+  iVar2 = iVar1 + 0x880;
+  ChannelGroup_Add(iVar2,iVar1 + 0x1c0);
+  ChannelGroup_Add(iVar2,iVar1 + 0x298);
+  ChannelGroup_Add(iVar2,iVar1 + 0x370);
+  ChannelGroup_Add(iVar2,iVar1 + 0x448);
+  ChannelGroup_Add(iVar2,iVar1 + 0x520);
+  ChannelGroup_Add(iVar2,iVar1 + 0x5f8);
+  ChannelGroup_Add(iVar2,iVar1 + 0x6d0);
+  ChannelGroup_Add(iVar2,iVar1 + 0x7a8);
+  return in_r3;
 }
 
-// ===== 08009c6a SysTick_Handler
+// ===== 00008836 delay1ms
 
-/* 1 ms tick: 10/100/1000 ms flags, LED patterns, output pins */
-
-void SysTick_Handler(void)
+void delay1ms(int param_1)
 
 {
-  byte bVar1;
-  undefined4 *puVar2;
-  undefined4 *puVar3;
-  byte *pbVar4;
-  undefined4 *puVar5;
-  undefined1 *puVar6;
-  uint extraout_r2;
-  uint uVar7;
-  undefined4 extraout_r3;
-  undefined4 uVar8;
-  int iVar9;
-  undefined4 uVar10;
+  uint uVar1;
+  int iVar2;
   
-  puVar6 = DAT_08009da4;
-  *(int *)(DAT_08009da4 + 4) = *(int *)(DAT_08009da4 + 4) + 1;
-  puVar6[3] = 1;
-  if (*(uint *)(puVar6 + 4) == (*(uint *)(puVar6 + 4) / 10) * 10) {
-    puVar6[2] = 1;
-  }
-  if (*(uint *)(puVar6 + 4) % 100 == 0) {
-    puVar6[1] = 1;
-  }
-  uVar7 = *(uint *)(puVar6 + 4) / 1000;
-  uVar8 = 1000;
-  if (*(uint *)(puVar6 + 4) % 1000 == 0) {
-    *puVar6 = 1;
-  }
-  uVar10 = 1000;
-  for (iVar9 = 0; puVar2 = DAT_080064c8, iVar9 < 8; iVar9 = iVar9 + 1) {
-    Led_Tick(iVar9,1,uVar7,uVar8,uVar10);
-    uVar7 = extraout_r2;
-    uVar8 = extraout_r3;
-  }
-  DAT_080064c8[4] = 4;
-  puVar2[4] = 0x1000;
-  puVar2[4] = 0x200;
-  puVar3 = DAT_080064cc;
-  DAT_080064cc[4] = 0x8000;
-  puVar5 = DAT_080064d4;
-  pbVar4 = DAT_080064d0;
-  bVar1 = DAT_080064d0[8];
-  if (bVar1 == 0) {
-    if ((int)((uint)*DAT_080064d0 << 0x1f) < 0) {
-      puVar3[4] = 0x10;
-    }
-    else {
-      *puVar3 = 0x10;
-    }
-    if ((int)((uint)*pbVar4 << 0x1e) < 0) {
-      puVar3[4] = 0x20;
-    }
-    else {
-      *puVar3 = 0x20;
-    }
-    puVar2 = DAT_080064d4;
-    if ((int)((uint)pbVar4[1] << 0x1f) < 0) {
-      DAT_080064d4[4] = 0x40;
-    }
-    else {
-      *DAT_080064d4 = 0x40;
-    }
-    if ((int)((uint)pbVar4[1] << 0x1e) < 0) {
-      puVar2[4] = 0x80;
-    }
-    else {
-      *puVar2 = 0x80;
-    }
-    *puVar3 = 0x8000;
-  }
-  else if (bVar1 == 1) {
-    if ((int)((uint)DAT_080064d0[2] << 0x1f) < 0) {
-      puVar3[4] = 0x10;
-    }
-    else {
-      *puVar3 = 0x10;
-    }
-    if ((int)((uint)pbVar4[2] << 0x1e) < 0) {
-      puVar3[4] = 0x20;
-    }
-    else {
-      *puVar3 = 0x20;
-    }
-    puVar3 = DAT_080064d4;
-    if ((int)((uint)pbVar4[3] << 0x1f) < 0) {
-      DAT_080064d4[4] = 0x40;
-    }
-    else {
-      *DAT_080064d4 = 0x40;
-    }
-    if ((int)((uint)pbVar4[3] << 0x1e) < 0) {
-      puVar3[4] = 0x80;
-    }
-    else {
-      *puVar3 = 0x80;
-    }
-    *puVar2 = 0x200;
-  }
-  else if (bVar1 == 2) {
-    if ((int)((uint)DAT_080064d0[4] << 0x1f) < 0) {
-      puVar3[4] = 0x10;
-    }
-    else {
-      *puVar3 = 0x10;
-    }
-    if ((int)((uint)pbVar4[4] << 0x1e) < 0) {
-      puVar3[4] = 0x20;
-    }
-    else {
-      *puVar3 = 0x20;
-    }
-    puVar3 = DAT_080064d4;
-    if ((int)((uint)pbVar4[5] << 0x1f) < 0) {
-      DAT_080064d4[4] = 0x40;
-    }
-    else {
-      *DAT_080064d4 = 0x40;
-    }
-    if ((int)((uint)pbVar4[5] << 0x1e) < 0) {
-      puVar3[4] = 0x80;
-    }
-    else {
-      *puVar3 = 0x80;
-    }
-    *puVar2 = 0x1000;
-  }
-  else {
-    if ((int)((uint)DAT_080064d0[6] << 0x1f) < 0) {
-      DAT_080064d4[4] = 0x40;
-    }
-    else {
-      *DAT_080064d4 = 0x40;
-    }
-    if ((int)((uint)pbVar4[6] << 0x1e) < 0) {
-      puVar5[4] = 0x80;
-    }
-    else {
-      *puVar5 = 0x80;
-    }
-    if ((int)((uint)pbVar4[7] << 0x1f) < 0) {
-      puVar3[4] = 0x10;
-    }
-    else {
-      *puVar3 = 0x10;
-    }
-    if ((int)((uint)pbVar4[7] << 0x1e) < 0) {
-      puVar3[4] = 0x20;
-    }
-    else {
-      *puVar3 = 0x20;
-    }
-    *puVar2 = 4;
-  }
-  pbVar4[8] = bVar1 + 1;
-  if (3 < (byte)(bVar1 + 1)) {
-    pbVar4[8] = 0;
+  while (iVar2 = param_1 + -1, param_1 != 0) {
+    uVar1 = __aeabi_uidivmod(*DAT_00008858,1000);
+    uVar1 = uVar1 >> 1;
+    do {
+      uVar1 = uVar1 - 1;
+      param_1 = iVar2;
+    } while (uVar1 != 0);
   }
   return;
 }
 
-// ===== 08009cc2 Watchdog_Init
+// ===== 00008e74 SysTick_Handler
 
-/* IRC40K, FWDGT reload 0x753, prescaler /64 */
-
-void Watchdog_Init(void)
+undefined4 SysTick_Handler(void)
 
 {
-  rcu_osci_on(0x900);
-  rcu_osci_stab_wait(0x900);
-  *DAT_08009da8 = 0x5555;
-  fwdgt_config(0x753,4);
-  fwdgt_counter_reload();
-  *DAT_08009e20 = 0xcccc;
-  return;
+  char *pcVar1;
+  int extraout_r1;
+  int extraout_r1_00;
+  int extraout_r1_01;
+  undefined4 in_r3;
+  
+  pcVar1 = DAT_00009004;
+  *(int *)(DAT_00009004 + 4) = *(int *)(DAT_00009004 + 4) + 1;
+  pcVar1[3] = '\x01';
+  __aeabi_uidivmod(*(undefined4 *)(pcVar1 + 4),10);
+  if (extraout_r1 == 0) {
+    pcVar1[2] = '\x01';
+  }
+  __aeabi_uidivmod(*(undefined4 *)(pcVar1 + 4),100);
+  if (extraout_r1_00 == 0) {
+    pcVar1[1] = '\x01';
+  }
+  __aeabi_uidivmod(*(undefined4 *)(pcVar1 + 4),1000);
+  if (extraout_r1_01 == 0) {
+    *pcVar1 = '\x01';
+  }
+  Leds_Tick(1);
+  if (*pcVar1 != '\0') {
+    *pcVar1 = '\0';
+    Wdt_Feed();
+  }
+  return in_r3;
 }
 
-// ===== 08009cf2 Board_Init
+// ===== 00008ec4 SystemClock_Init
 
-void Board_Init(void)
+/* PLL setup */
+
+undefined8 SystemClock_Init(void)
 
 {
-  Watchdog_Init();
-  PowerHw_PwmInit();
-  Calib_Load();
-  Board_GpioInit();
-  Adc_Init();
-  HostLink_Init();
-  rcu_periph_clock_enable(0x80f);
-  rcu_periph_clock_enable(0x71c);
-  *DAT_08009aa0 = *DAT_08009aa0 | 0x100;
-  return;
+  undefined1 local_18;
+  undefined1 local_17;
+  undefined1 local_16;
+  undefined1 local_15;
+  undefined1 local_14;
+  undefined1 local_13;
+  undefined1 local_12;
+  undefined1 uStack_11;
+  
+  Wdt_frag_00008824(&local_14,3);
+  Wdt_frag_00008824(&local_18,4);
+  Sysctrl_SetPeripheralGate(0x1f,1);
+  Flash_SectorErase(1);
+  Sysctrl_GetTrim(0);
+  local_18 = 0;
+  local_17 = 4;
+  local_16 = 3;
+  local_15 = 0xc;
+  Sysctrl_SetPLL();
+  local_14 = 4;
+  local_13 = 0;
+  local_12 = 0;
+  Sysctrl_ClkInit();
+  Sysctrl_frag_0000a268();
+  return CONCAT17(uStack_11,
+                  CONCAT16(local_12,CONCAT15(local_13,CONCAT14(local_14,CONCAT13(local_15,CONCAT12(
+                                                  local_16,CONCAT11(local_17,local_18)))))));
 }
 
-// ===== 08009d14 main
+// ===== 00008f68 main
 
-/* bare-metal super-loop */
+/* callgraph 0.77 from 0x08009d14 */
 
 void main(void)
 
 {
   bool bVar1;
-  int iVar2;
+  undefined4 *puVar2;
   int iVar3;
+  int iVar4;
   
   bVar1 = (bool)isCurrentModePrivileged();
   if (bVar1) {
-    setMainStackPointer(DAT_08009dac);
+    setMainStackPointer(DAT_00009008);
   }
-  Board_Init(DAT_08009dac);
+  Board_Init(DAT_00009008);
   App_InitChannels();
   PowerHw_Init();
-  SysTick_Config(*DAT_08009db0 / 1000);
-  iVar2 = DAT_08009da4;
+  iVar3 = __aeabi_uidivmod(*DAT_0000900c,1000);
+  puVar2 = DAT_00009010;
+  if (iVar3 - 1U < 0x1000000) {
+    DAT_00009010[1] = iVar3 - 1U;
+    *DAT_00009014 = *DAT_00009014 & 0xffffff | 0xc0000000;
+    puVar2[2] = 0;
+    *puVar2 = 7;
+  }
   do {
-    if (*DAT_08009db4 != '\0') {
-      *DAT_08009db4 = '\0';
+    if (*DAT_00009018 != '\0') {
+      *DAT_00009018 = '\0';
       Adc_Process();
     }
-    if (*(char *)(iVar2 + 3) != '\0') {
-      *(undefined1 *)(iVar2 + 3) = 0;
+    iVar3 = DAT_00009004;
+    if (*(char *)(DAT_00009004 + 3) != '\0') {
+      *(undefined1 *)(DAT_00009004 + 3) = 0;
       HostLink_PollRx();
     }
-    if (*(char *)(iVar2 + 2) != '\0') {
-      *(undefined1 *)(iVar2 + 2) = 0;
-      iVar3 = SelfTest_IsActive();
-      if (iVar3 == 0) {
+    if (*(char *)(iVar3 + 2) != '\0') {
+      *(undefined1 *)(iVar3 + 2) = 0;
+      iVar4 = SelfTest_IsActive();
+      if (iVar4 == 0) {
         PowerHw_Task10ms(10);
       }
       SelfTest_Process(10);
     }
-    if (*(char *)(iVar2 + 1) != '\0') {
-      *(undefined1 *)(iVar2 + 1) = 0;
+    if (*(char *)(iVar3 + 1) != '\0') {
+      *(undefined1 *)(iVar3 + 1) = 0;
       iVar3 = SelfTest_IsActive();
       if (iVar3 == 0) {
-        ChannelGroup_Process100ms(DAT_08009db8,100);
+        ChannelGroup_Process100ms(DAT_0000901c,100);
       }
     }
-    fwdgt_counter_reload();
   } while( true );
 }
 

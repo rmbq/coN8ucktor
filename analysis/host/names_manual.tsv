@@ -1,0 +1,285 @@
+# hand-assigned names for NXHOSTP 2.2.0.4 host (HC32F460)
+0001480c	Ui_DrawGradientTextEx	
+0001487c	Ui_LogoWin_Callback	
+00014972	Ui_DrawElapsedTime	
+0001523e	Ui_SyncChannelLayout	
+000155b8	Ui_DrawPercentText2	
+00015600	Ui_DrawBatteryGauge	
+00015ab2	Ui_DrawRowBars	
+00016ac4	Ui_ClearFooter	
+00017e38	Job_FirstBusyChannel	
+0001805a	Job_ModeFromSelection	
+000183d8	Job_UpdateRunFlags	
+00018a7e	Ui_ShowBootScreen	
+00018ad0	Ui_MainWin_Callback	
+00018dd0	Ui_ShowMainScreen	
+00018e9e	Lcd_SpiWrite	wait TX empty, write SPI data register
+00018eb2	Lcd_SpiWaitIdle	
+00018ec2	Lcd_GpioInit	
+00018f96	Lcd_WriteCommand	
+00018fa4	Lcd_WritePixels	repeat a 16-bit colour N times
+00018ff0	Lcd_WriteData	
+00019016	Lcd_SetWindow	column/row address set (0x2A/0x2B/0x2C)
+000191fc	Lcd_BeginWrite	
+0001921c	Lcd_EndWrite	
+0001925e	Lcd_FillRect	
+0001942a	_printf_pad	
+000199cc	SlaveUpdate_Evaluate	
+00019b20	SlaveLink_HandleReply	
+00019c9a	SlaveUpdate_Process	
+0001a2aa	Boot_CheckMagic	
+0001a50c	PcCmd_AppUpdateReset	
+0001a622	Charger_GetMode	
+0001a660	Device_GetInfo	
+0001a7bc	Charger_GetStatus	
+0001a800	Charger_SetInputPowerLimit	
+0001a900	Menu_FmtMode	
+0001a92a	Menu_FmtBatteryType	
+0001a9ec	Menu_GetItem	
+0001ab44	Menu_FormatValue	
+0001abd4	Menu_SetValue	
+0001acd8	Menu_OnSelect	
+0001aec0	Settings_CommitIfChanged	
+0001aefc	Settings_LoadToEdit	
+0001ba28	Ui_FmtBatteryType	
+0001bac8	Ui_FmtChannelState	
+0001bd18	Ui_DrawDetailGrid	
+0001c1ae	Detail_DrawState	
+0001c26a	Detail_DrawEnergyAuto	
+0001c2c8	Detail_GetChannel	
+0001c2f0	Detail_DrawChargeEnergy	
+0001c60e	Detail_DrawCapacity	
+0001c77a	Detail_DrawElapsed	
+0001c820	Detail_Paint	
+0001cb12	Detail_DrawEnergy	
+0001cb3a	Detail_DrawEnergyPower	
+0001cb7c	Detail_PaintCycle	
+0001cef6	Detail_DrawEnergyPair	
+0001cf26	Detail_DrawDischargeEnergy	
+0001cf3e	Detail_DrawCapacityPair	
+0001cf6e	Detail_DrawChemistry	
+0001d066	Detail_DrawVoltCurrent	
+0001d0c2	Detail_Callback	
+0001d150	Ui_ShowDetailScreen	
+0001d3d4	Ui_ShowMessageScreen	
+0001d442	Msg_Callback	
+0001d73a	Menu_IsChecked	
+0001d772	Menu_RedrawAll	
+0001d832	Menu_IsRedraw	
+0001d852	Menu_DrawItem	
+0001daea	Menu_OnKey	
+0001e0dc	Menu_IsChanged	
+0001e25a	List_IsSelected	
+0001e2b0	List_IsMarked	
+0001e62c	List_Callback	
+0001e8ba	Value_OnKey	
+0001eace	Value_Callback	
+0001ef1c	Ui_ShowAboutScreen	
+0001f1a6	Unlock_OnKey	
+0001f474	Ui_ShowUnlockScreen	
+0001f5b0	Ui_FactoryWin_Callback	
+0001f8bc	Ui_ShowSelfCheckScreen	
+0001fc20	Key_GetEvent	
+0001fd04	Key_SetRepeatRate	
+0001fd1c	Key_Scan	
+0001fd6c	xTaskCreateStatic	FreeRTOS (with configASSERT)
+0001ff0c	vTaskDelay	FreeRTOS
+0001ff44	prvAddTaskToReadyList_frag	
+00020136	vTaskSwitchContext	FreeRTOS
+00020188	vTaskPlaceOnEventList	FreeRTOS
+000201c4	xTaskRemoveFromEventList	FreeRTOS
+00020222	xTaskCheckForTimeOut	FreeRTOS
+000202e4	xTaskPriorityInherit	FreeRTOS (mutexes in use)
+00020376	xTaskPriorityDisinherit	FreeRTOS
+000204a0	Board_GpioInit	
+00020630	Backlight_SetDuty	Timer A channel 7 compare
+00020676	Led_Breathe	
+00020744	pxPortInitialiseStack	FreeRTOS port (ARM_CM4F)
+00020794	xPortStartScheduler	FreeRTOS port
+0002083a	vPortEnterCritical	FreeRTOS port
+0002086c	vPortExitCritical	FreeRTOS port
+000208bc	vPortValidateInterruptPriority	FreeRTOS port
+00020924	vPortSetupTimerInterrupt	SysTick = SystemCoreClock/1000
+00020cd0	PORT_Init	hc32f46x_gpio.c line 278
+00020e72	PORT_DebugPortSetting	hc32f46x_gpio.c line 400
+00020eca	PORT_SetFunc	hc32f46x_gpio.c line 509 (inferred)
+00020f6c	PORT_SetBits	hc32f46x_gpio.c line 612 (inferred)
+00020fa8	PORT_ResetBits	hc32f46x_gpio.c line 636 (inferred)
+00020fd6	PORT_fn_L725	hc32f46x_gpio.c line 725
+00021176	PWC_Fcg0PeriphClockCmd	hc32f46x_pwc.c line 655
+000211c0	PWC_Fcg1PeriphClockCmd	hc32f46x_pwc.c line 712
+000211fa	PWC_Fcg2PeriphClockCmd	hc32f46x_pwc.c line 761
+00021244	PWC_Fcg3PeriphClockCmd	hc32f46x_pwc.c line 799
+000212e0	SPI_Init	hc32f46x_spi.c
+00021764	SPI_Cmd	hc32f46x_spi.c (inferred)
+0002182e	Buzzer_Tick	key scan and beeper sequencer
+00021844	Buzzer_TimInit	Timer A PWM for the buzzer
+0002198c	User_Task	FreeRTOS task: PC UART link, slave update, watchdog
+00021a26	Board_Init	
+00021ac6	StartTask	
+000220b2	PcUart_RxIrq	byte into 128-byte ring
+000220d2	PcUart_ErrIrq	
+00022100	PcUart_Init	
+000221dc	PcUart_DmaSend	
+00022206	PcUart_ReadRing	
+0002223a	SlaveUart_RxIrq	byte into 256-byte ring
+0002225a	SlaveUart_ErrIrq	
+000222d6	USART_ClearStatus	
+000222f0	SlaveUart_Init	
+000223f2	NVIC_SetPriority_frag	
+00022410	NVIC_EnableIRQ_frag	
+00022416	NVIC_ClearPendingIRQ_frag	
+00022434	Uart_ConfigCommon	
+0002243e	Uart_ConfigCommon_frag1	
+0002244e	Uart_ConfigCommon_frag2	
+0002247c	SlaveUart_DmaSend	
+000224b8	SlaveUart_ReadRing	
+0002250c	Settings_Defaults	
+00022556	Settings_ValidateChannelMask	
+0002258a	Settings_Clamp	
+000225e4	Buzzer_SetVolume	
+00022602	Settings_Apply	
+0002263c	Device_Rename	
+00022660	Option_Set	
+00022684	Settings_CountEnabledChannels	
+000226b4	Settings_SaveIfDirty	
+00022700	Settings_LoadFromFlash	scan 0x40-byte slots from 0x7C000
+0002279e	Key_GpioInit	also frees JTAG pins (PORT_DebugPortSetting 0x1F)
+000227e8	ChainOut_Enable	set port 1 pin 5 after slave handshake
+00022830	TIMERA_BaseInit	hc32f46x_timera.c
+00022930	TIMERA_Cmd	hc32f46x_timera.c (inferred)
+0002297e	TIMERA_IrqCmd	hc32f46x_timera.c (inferred)
+000229d4	TIMERA_CompareInit	hc32f46x_timera.c
+00022bb6	TIMERA_SetCompareValue	hc32f46x_timera.c
+00022c34	TIMERA_CompareCmd	hc32f46x_timera.c
+00022d14	TIMERA_fn_22d14	hc32f46x_timera.c
+00023026	Settings_ErasePageIfNeeded	flash 0x7A000
+00024f88	prvPortStartFirstTask	FreeRTOS port
+00025330	CLK_XtalCmd	hc32f46x_clk.c line 539 (inferred)
+000253d0	CLK_HrcCmd	hc32f46x_clk.c line 678 (inferred)
+000253f4	CLK_MpllConfig	hc32f46x_clk.c line 705
+000254da	CLK_MpllCmd	hc32f46x_clk.c line 748
+00025546	CLK_UpllConfig	hc32f46x_clk.c line 783
+0002564e	CLK_UpllCmd	hc32f46x_clk.c line 827
+0002569e	CLK_SetSysClkSource	hc32f46x_clk.c line 868
+000256fe	CLK_SysClkConfig	hc32f46x_clk.c line 955 (bus dividers)
+00025820	CLK_GetClockFreq	hc32f46x_clk.c line 1027
+000258f4	CLK_SetUsbClkSource	hc32f46x_clk.c
+000259ac	CLK_SetPeriClkSource	hc32f46x_clk.c line 1261
+00025a20	CLK_GetFlagStatus	hc32f46x_clk.c
+00025aec	SRAM_SetWait	
+00025b08	EFM_Unlock	keys 0x0123 / 0x3210
+00025b38	EFM_SingleProgram	
+00025b86	EFM_ProgramBuffer	
+00025c42	EFM_WaitReady	
+00025ca0	SRAM_Init	hc32f46x_sram.c line 243
+00025f2a	Usb_BoardInit	
+00025fde	Usb_IrqFrag	
+00026032	Usb_Init	USB FS device core configuration
+00026128	UsbHid_SendReport	
+0002613e	PcLink_Init	
+000261b8	PcLink_RxLoop	
+000262fc	UsbHid_ReadReport	
+00026360	PcLink_HandleFrame	
+00026476	PcLink_Poll	
+00026a0c	USART_FuncCmd	hc32f46x_usart.c (inferred)
+00026c6e	USART_RecData	hc32f46x_usart.c
+00026d88	USART_SetBaudrate	hc32f46x_usart.c
+00026e98	USART_UART_Init	hc32f46x_usart.c
+00026f84	USART_GetStatus	hc32f46x_usart.c
+00026ffc	DMA_fn_26ffc	hc32f46x_dmac.c
+0002705c	DMA_ChannelCmd	hc32f46x_dmac.c line 605 (inferred)
+000270ee	DMA_SetSrcAddress	hc32f46x_dmac.c line 661 (inferred)
+00027202	DMA_SetTransferCnt	hc32f46x_dmac.c line 1409 (inferred)
+000273dc	DMA_InitChannel	hc32f46x_dmac.c line 1533
+00027570	enIrqRegistration	hc32f46x_interrupts.c
+00025320	DDL_AssertHandler	assert_failed(file, line)
+0001a622	PcUart_Poll	PC commands on the 128-byte UART ring
+0002ac28	ADC_Init	hc32f46x_adc.c
+0002ad8c	ADC_AddAdcChannel	hc32f46x_adc.c
+0002b246	ADC_ChannelCmd	hc32f46x_adc.c (inferred)
+0002b2a2	ADC_ConfigChannel	hc32f46x_adc.c (inferred)
+0002b314	ADC_StartConvert	hc32f46x_adc.c (inferred)
+0002b36a	ADC_fn_L899	hc32f46x_adc.c line 899
+0002b454	ADC_fn_L1849	hc32f46x_adc.c line 1849
+0002b53c	ADC_fn_2b53c	hc32f46x_adc.c
+0002b6e4	xQueueGenericCreateStatic	FreeRTOS
+0002b768	xQueueGenericSendFromISR	FreeRTOS
+0002b7f6	xQueueReceive	FreeRTOS
+0002b9e0	TIMER0_BaseInit	hc32f46x_timer0.c
+0002ba5a	TIMER0_Cmd	hc32f46x_timer0.c (inferred)
+0002bbd0	__aeabi_uldivmod	
+0002bcc0	USBD_Init	USB device library
+0002bcf8	USBD_SetupStage	USB device library
+0002bd44	USBD_DataOutStage	USB device library
+0002bdbe	USBD_DataInStage	USB device library
+0002be68	USBD_Reset	USB device library
+0002be96	USBD_Suspend	USB device library
+0002beb4	USBD_Resume	USB device library
+0002bf38	USBD_DevDisconnected	USB device library
+0002bf5e	DCD_Init	USB device library
+0002bff4	DCD_EP_Open	USB device library
+0002c05c	DCD_EP_PrepareRx	USB device library
+0002c09a	DCD_EP_Tx	USB device library
+0002c158	DCD_SetEPStatus	USB device library
+0002c394	__aeabi_ui2d	
+0002c3b0	__aeabi_dmul	
+0002c554	__aeabi_ddiv	
+0002c7ac	__aeabi_d2f	
+0002c83c	__aeabi_dadd	
+0002d5b6	USB_OTG_BSP_Init	USB pins and clock
+0002d6a0	USBD_StdDevReq	USB device library
+0002d810	USBD_StdItfReq	USB device library
+0002d864	USBD_StdEPReq	USB device library
+0002d92c	USBD_GetDescriptor	USB device library
+0002da06	USBD_GetStatus	USB device library
+0002da44	USBD_ParseSetupRequest	USB device library
+0002da7e	USBD_CtlError	USB device library
+0002da9c	USBD_GetString	USB device library
+0002db30	USB_OTG_CoreReset	USB core driver
+0002db82	USB_OTG_WritePacket	USB core driver
+0002dbac	USB_OTG_ReadPacket	USB core driver
+0002dbd0	USB_OTG_GetDeviceSpeed	USB core driver
+0002dc1c	USB_OTG_SelectCore	USB core driver
+0002dce8	USB_OTG_CoreInit	USB core driver
+0002dd5a	USB_OTG_FlushTxFifo	USB core driver
+0002dd8a	USB_OTG_FlushRxFifo	USB core driver
+0002ddc6	USB_OTG_SetCurrentMode	USB core driver
+0002ddec	USB_OTG_CoreInitDev	USB core driver
+0002debe	USB_OTG_EnableDevInt	USB core driver
+0002def4	USB_OTG_EP0Activate	USB core driver
+0002df28	USB_OTG_EPActivate	USB core driver
+0002df8a	USB_OTG_EPDeactivate	USB core driver
+0002dfb6	USB_OTG_EPStartXfer	USB core driver
+0002e0de	USB_OTG_EP0StartXfer	USB core driver
+0002e1be	USB_OTG_EPSetStall	USB core driver
+0002e1e6	USB_OTG_EPClearStall	USB core driver
+0002e236	USB_OTG_EP0_OutStart	USB core driver
+0002ec26	DCD_HandleInEP_ISR	USB device interrupt
+0002ece8	DCD_HandleOutEP_ISR	USB device interrupt
+0002edc0	DCD_WriteEmptyTxFifo	USB device interrupt
+00031f94	Drv_DrawBitLine2BPP	
+0003200e	Drv_DrawBitLine4BPP	
+00032108	Drv_SetPixelIndex	
+00032110	Drv_DrawBitLine16BPP	
+0003212e	Drv_DrawBitLine32BPP	
+000329a0	GUI__DrawCharAA	
+00032cf8	LCD__GetDevFunc	
+000333a4	__decompress_getbyte	Keil
+000333ca	__decompress_refill	Keil
+0003340a	__decompress	Keil LZ decompressor
+00034738	GUI_DEVICE__Update	
+00034790	USBD_HID_Init	EP 0x81/0x01, 64 bytes
+00034880	USBD_HID_DataOut	re-arm OUT endpoint
+00035a84	GUI__InitColorConv	
+00035b24	LCD_GetBitsPerPixelMax	
+00035d34	GUI__ConvertBuffer	
+0003689e	__scatterload_zeroinit	Keil
+00036af0	GUI__GetMemdevRect	
+00036b20	GUI__GetMemdevRect2	
+00036c00	GUI__DrawCharAA_thunk	
+00036d38	GUI__ReleaseResources	
+00036d5c	SystemInit	enables FPU (CPACR)
+00036e30	GUI__TickFrag	
+00025dcc	Wdt_Feed	write 0x0123 / 0x3210 refresh keys
+0002b30a	ADC_SetSeqChannels	sequence A/B channel mask update
