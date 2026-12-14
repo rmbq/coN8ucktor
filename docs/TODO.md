@@ -20,6 +20,7 @@ Checklist for bringing up your own firmware on the hardware described in `docs/h
 - [ ] **Fast over-current trip.** Cut main power (`SBSP_MainPower(0)`) from an interrupt on over-current, as the vendor does in `DMA_Channel0_IRQHandler`. The 10 ms control loop alone is too slow for a buck stage.
 - [ ] **Closed-loop charging only.** Never run a fixed charge duty: regulate on measured current and voltage, as `PowerHw_RegulateCharge` and `PowerHw_ChannelStateMachine` do.
 - [ ] **Keep the vendor bootloader.** Link the app at `0x3800` and never write `0x0000`–`0x37FF`. The host can then reflash the slave over the link.
+- [ ] **Keep the factory calibration.** Back up the slave flash over SWD and decode it with `tools/calib_decode.py`. Never chip-erase; keep the app below `0xFC00`; load gains with `slave_calib.h`. See `docs/calibration_readout.md`.
 - [ ] **Fix DDL names in `src/bsp/slave/bsp_slave.c`** against the HC32F030 DDL; check the timer output-polarity settings on the board.
 
 ## Packaging and update

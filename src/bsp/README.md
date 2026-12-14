@@ -9,6 +9,7 @@ This folder gives you the hardware layer of the charger, taken from the vendor f
 | `host/bsp_host.[ch]` | Clock, GPIO, SPI4, Timer A (backlight, LED, buzzer), USART1/USART2, USB pins, input-voltage ADC, boot request, watchdog feed | HDSC hc32f46x DDL |
 | `slave/board_slave.h` | Power board (HC32F030): pins, PWM slot map with pins, mux, LED matrix, memory map | none |
 | `slave/slave_measure.h` | Measurement math: battery voltage, signed current, input voltage, NTC temperature, internal resistance, charge/discharge regulation steps (see `docs/measurement_and_control.md`) | none |
+| `slave/slave_calib.h` | Factory calibration block at flash `0xFC00`: layout, checksum, clamp, loader (see `docs/calibration_readout.md`) | none |
 | `slave/bsp_slave.[ch]` | Clock, safe power-off state, GPIO, slot LED matrix scan, 16 PWM outputs, UART0, ADC pins | HDSC HC32F030 DDL |
 
 ## What is exact and what you must check

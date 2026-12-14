@@ -248,9 +248,11 @@ Types 4 and 6 are not reachable from the menu; `Charge_AutoChemistry` selects th
 | 0x02 | gain (Q14), purpose not traced (input voltage, inferred) |
 | 0x04 + n*2 | `gainV[n]`, voltage gain slot n (Q14, 0x4000 = 1.0) |
 | 0x14 + n*2 | `gainI[n]`, current gain slot n (Q14) |
-| 0x24 | u32, 0x28 u16: cleared by defaults |
+| 0x24..0x29 | 6 id bytes, written by host command `AC` (unit id, inferred); cleared by defaults |
+| 0x2A..0x2D | unused |
 | 0x2E | marker `0xAA55` |
 
 - Gains outside 1.0 ± 0x0CCD (±20 %) are reset to 1.0 (`Calib_ClampGains`).
 - Bad marker or checksum → all gains 1.0.
-- The factory self-test (host command `FE`) writes this block.
+- The factory calibration (host command `FE 10`, then per-slot steps) writes this block. Host command `AC` rewrites it with new id bytes.
+- No stock command reads the gains back. Backup, readout and reuse: `docs/calibration_readout.md`, `src/bsp/slave/slave_calib.h`, `tools/calib_decode.py`.
