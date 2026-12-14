@@ -19,6 +19,10 @@ This is a reconstruction of `Firmware.fwd`, the ISDT N8/N16/N24 charger firmware
   - `SetSysClock` programs HSE/2 × 16, and SysTick reloads 95999. That gives 96 MHz with a 12 MHz crystal, which is above the STM32F103's 72 MHz limit.
   - `RCC_CFGR` bits 22–23 are set to `11`, which is the GD32 USB prescaler /2 (48 MHz USB).
 - This conclusion is inferred, not confirmed.
+- On the actual screen board the only MCU is marked `DT52048 DD02` (LQFP48), a custom marking. The image's needs point to a GD32F303CC or a compatible part:
+  - about 250 KB of flash (bootloader plus `0x3A800` app); the GD32F303CC has 256 KB;
+  - about 46 KB of RAM (globals up to `0x2000B6C4`); it has 48 KB, while an STM32F103C8/CB has only 20 KB;
+  - USB, DAC, 96 MHz and the GD32F30x USB prescaler bits all fit.
 
 ### Slave MCU
 
@@ -30,12 +34,33 @@ This is a reconstruction of `Firmware.fwd`, the ISDT N8/N16/N24 charger firmware
 - Clock: IRC8M/2 × 12 = 48 MHz.
 - Flash: 10 KiB bootloader, app at `0x08002800`.
 
-### HC32F030 on the board
+## Hardware identified from board photos
 
-- The HDSC HC32F030 in the board photo does not run either image:
-  - it is a Cortex-M0+ (Thumb-1 only, no `sdiv`);
-  - its flash starts at `0x00000000`, not `0x08xxxxxx`.
-- It is a third controller whose firmware is not in this file.
+The firmware file is the official one from `https://www.isdt.co/down/firmwares/nx/Firmware.fwd`. The unit examined has two boards, connected by a 7-wire cable.
+
+| Board | Silkscreen | MCU | Other chips |
+|---|---|---|---|
+| Screen + USB | `NxHost V1.0.0.6`, `B20211104`, `NO:307NXHGS0.5` | `DT52048 DD02` (LQFP48), likely a relabelled GD32F303CC; runs `NXHOST` | WCH CH224K (USB-PD sink), WCH CH442E (analog switch, likely USB data lines), EG393 (dual comparator, likely input detection), SS54 + 4.7 µH buck input supply, 3 white backlight LEDs, buzzer, USB-C, 4-pin and 5-pin headers |
+| Power (8 channels) | `NXSla…`, `B2021090B`, `307NXSLA063` | HDSC HC32F030J8TA (Cortex-M0+, LQFP48, 64 KB flash, 8 KB RAM), date code `241116` | Runic RS2251 (8:1 analog mux), UTC LM224 (quad op-amp), 0.1 Ω shunts (`R100`), 4.7 µH inductors per channel, 5-pin header next to the MCU |
+
+### The power board does not match the NXSLAVE image
+
+The `NXSLAVE` image cannot run on the HC32F030:
+
+- it uses Cortex-M3/M4 instructions (`sdiv`, 32-bit `ldr.w`), which the Cortex-M0+ does not have;
+- it is linked at `0x08002800` and uses GD32F3x0 peripheral addresses (GPIO `0x48000000`); the HC32F030 has flash at `0x00000000` and GPIO at `0x40020C00`.
+
+The board design still matches what the slave code drives: 8 channels, an 8:1 mux on 3 select lines (`AnalogMux_Select`), op-amp current sensing and per-channel buck PWM.
+
+The most likely explanation (inferred) is a later cost-down revision: the board layout dates from 2021, while the HC32F030 date code points to late 2024. ISDT would run ported HC32 firmware on these boards, while the downloadable file still carries the GD32 slave image for earlier units.
+
+How the host treats such a board (from `SlaveUpdate_Evaluate`, not tested):
+
+- It reflashes a slave only when the slave reports bootloader mode or a software version different from the embedded 1.0.0.8. It never checks the chip type.
+- An HC32 slave reporting 1.0.0.8 is left alone, so the official update would work on these units.
+- An HC32 slave reporting another version would receive the GD32 image. Its bootloader would most likely refuse the erase at `0x08002800`, and the host would cycle between "updating" and re-discovery.
+
+The HC32F030 firmware is not in this file. It can only be obtained by reading the chip over SWD (likely the 5-pin header), if read protection is off.
 
 ## Software architecture (host)
 
