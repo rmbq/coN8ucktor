@@ -8,6 +8,7 @@ This folder gives you the hardware layer of the charger, taken from the vendor f
 | `host/lcd_st7789.[ch]` | LCD driver: reset, the vendor init sequence, window, fill, pixel streaming over SPI4 | `board_host.h`, a `lcd_delay_ms()` you provide |
 | `host/bsp_host.[ch]` | Clock, GPIO, SPI4, Timer A (backlight, LED, buzzer), USART1/USART2, USB pins, input-voltage ADC, boot request, watchdog feed | HDSC hc32f46x DDL |
 | `slave/board_slave.h` | Power board (HC32F030): pins, PWM slot map with pins, mux, LED matrix, memory map | none |
+| `slave/slave_measure.h` | Measurement math: battery voltage, signed current, input voltage, NTC temperature, internal resistance, charge/discharge regulation steps (see `docs/measurement_and_control.md`) | none |
 | `slave/bsp_slave.[ch]` | Clock, safe power-off state, GPIO, slot LED matrix scan, 16 PWM outputs, UART0, ADC pins | HDSC HC32F030 DDL |
 
 ## What is exact and what you must check

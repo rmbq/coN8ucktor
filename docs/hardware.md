@@ -210,7 +210,7 @@ Values written (both setters clamp to 0..4800):
 - ADC (`0x40002400`) sequence of 3 channels: PA1, PA2, PA3. Interrupt on IRQ 24; trigger configured by `Adc_ConfigTrigger(…, 3, 0)`.
 - External RS2251 8:1 mux selected by PC13/PC14/PC15 (`AnalogMux_Select(n)`, n = 0..7). 3 inputs × 8 positions = 24 readings per scan.
 - **Inferred:** per slot, one battery voltage, one charge current and one discharge current (functions `Adc_ChannelVoltage`, `Adc_ChannelCurrent`).
-- Filters, NTC table and scaling are in `src/slave/generated/adc/adc.c`.
+- Full measurement math (scaling, filters, NTC table, current zero, internal resistance) and the regulation loops: `docs/measurement_and_control.md`.
 
 ### 2.5 Slot LEDs: 4 × 4 multiplexed matrix (`Board_UpdateOutputs` 0x6CFE, called every 1 ms) — certain
 
