@@ -7,8 +7,8 @@ This folder gives you the hardware layer of the charger, taken from the vendor f
 | `host/board_host.h` | Screen/USB board (HC32F460): every pin, peripheral base, PWM period, memory map | none |
 | `host/lcd_st7789.[ch]` | LCD driver: reset, the vendor init sequence, window, fill, pixel streaming over SPI4 | `board_host.h`, a `lcd_delay_ms()` you provide |
 | `host/bsp_host.[ch]` | Clock, GPIO, SPI4, Timer A (backlight, LED, buzzer), USART1/USART2, USB pins, input-voltage ADC, boot request, watchdog feed | HDSC hc32f46x DDL |
-| `slave/board_slave.h` | Power board (HC32F030): pins, PWM slot map, mux, indicators, memory map | none |
-| `slave/bsp_slave.[ch]` | Clock, safe power-off state, GPIO, 16 PWM outputs, UART0, ADC pins | HDSC HC32F030 DDL |
+| `slave/board_slave.h` | Power board (HC32F030): pins, PWM slot map with pins, mux, LED matrix, memory map | none |
+| `slave/bsp_slave.[ch]` | Clock, safe power-off state, GPIO, slot LED matrix scan, 16 PWM outputs, UART0, ADC pins | HDSC HC32F030 DDL |
 
 ## What is exact and what you must check
 
@@ -25,11 +25,10 @@ This folder gives you the hardware layer of the charger, taken from the vendor f
   - some output-polarity settings for the timers.
 
   These files were **not compiled**: the HDSC DDL headers were not available here. Expect to fix names against your DDL version. The values are what matter.
-- **Open:**
-  - which pin carries which timer output inside each group (HC32F460 PB1/PB3/PB12; HC32F030 PWM groups);
-  - the roles of a few outputs.
-
-  See `docs/hardware.md` section 4. The HDSC datasheets' pin-function tables resolve the first point.
+- **Resolved from the HDSC datasheets** (and cross-checked against the code):
+  - every PWM pin on both boards (backlight PB12, status LED PB3, buzzer PB1; full slot table in `docs/hardware.md` 2.3);
+  - the slot LEDs: a 4 × 4 scanned matrix, driven by `SBSP_LedSet()` / `SBSP_LedScan()`.
+- **Still open** (`docs/hardware.md` section 4): host PA15 role, power-board PA6 role, which LED colour is bit 0/bit 1, host crystal frequency.
 
 `lcd_st7789.c` does not use the DDL at all: it writes the same SPI4 and port B registers the vendor code writes. It is the most direct starting point for your GUI.
 

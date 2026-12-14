@@ -10,7 +10,8 @@ void SBSP_PowerSafeState(void);
 void SBSP_MainPower(int on);            /* PD1, active low */
 void SBSP_AuxOutput(int on);            /* PA6 */
 void SBSP_GpioInit(void);
-void SBSP_Indicator(unsigned i, int level);
+void SBSP_LedSet(unsigned slot, uint8_t bits);   /* bit0/bit1 = two LED colours */
+void SBSP_LedScan(void);                         /* call every 1 ms */
 int  SBSP_ChainIn(void);
 void SBSP_ChainOut(int level);
 void SBSP_MuxSelect(unsigned n);        /* 0..7 */

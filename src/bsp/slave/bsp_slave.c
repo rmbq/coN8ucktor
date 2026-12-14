@@ -89,9 +89,10 @@ void SBSP_GpioInit(void)
 {
     stc_gpio_config_t c;
 
-    for (unsigned i = 0; i < 8u; i++)
-        io_out(SBRD_INDICATORS[i].port, SBRD_INDICATORS[i].pin,
-               SBRD_INDICATORS[i].open_drain, SBRD_INDICATORS[i].init);
+    for (unsigned i = 0; i < 4u; i++) {
+        io_out(SBRD_LED_COLS[i].port, SBRD_LED_COLS[i].pin, 0, 0);   /* column off */
+        io_out(SBRD_LED_ROWS[i].port, SBRD_LED_ROWS[i].pin, 1, 1);   /* row off (open-drain high) */
+    }
 
     io_out(SBRD_CHAIN_OUT_PORT, SBRD_CHAIN_OUT_PIN, 0, 0);
     io_out(SBRD_MUX_PORT, SBRD_MUX_A_PIN, 0, 0);
@@ -104,11 +105,28 @@ void SBSP_GpioInit(void)
     Gpio_Init((en_gpio_port_t)SBRD_CHAIN_IN_PORT, (en_gpio_pin_t)SBRD_CHAIN_IN_PIN, &c);
 }
 
-void SBSP_Indicator(unsigned i, int level)
+/* LED state per slot: bit 0 and bit 1 = the two LED colours (lit when set). */
+static volatile uint8_t s_led[8];
+static uint8_t s_ledCol;
+
+void SBSP_LedSet(unsigned slot, uint8_t bits)
 {
-    if (i < 8u)
-        Gpio_WriteOutputIO((en_gpio_port_t)SBRD_INDICATORS[i].port,
-                           (en_gpio_pin_t)SBRD_INDICATORS[i].pin, level ? TRUE : FALSE);
+    if (slot < 8u) s_led[slot] = bits & 3u;
+}
+
+/* Call every 1 ms (vendor: from SysTick). Mirrors Board_UpdateOutputs. */
+void SBSP_LedScan(void)
+{
+    unsigned c = s_ledCol, i;
+    for (i = 0; i < 4u; i++)
+        Gpio_WriteOutputIO((en_gpio_port_t)SBRD_LED_COLS[i].port, (en_gpio_pin_t)SBRD_LED_COLS[i].pin, FALSE);
+    for (i = 0; i < 4u; i++) {
+        uint8_t bits = s_led[SBRD_LED_SLOT[c][i >> 1]];
+        int lit = (bits >> (i & 1u)) & 1u;
+        Gpio_WriteOutputIO((en_gpio_port_t)SBRD_LED_ROWS[i].port, (en_gpio_pin_t)SBRD_LED_ROWS[i].pin, lit ? FALSE : TRUE);
+    }
+    Gpio_WriteOutputIO((en_gpio_port_t)SBRD_LED_COLS[c].port, (en_gpio_pin_t)SBRD_LED_COLS[c].pin, TRUE);
+    s_ledCol = (uint8_t)((c + 1u) & 3u);
 }
 
 int SBSP_ChainIn(void)

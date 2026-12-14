@@ -44,23 +44,22 @@
 #define BRD_TMRA2_BASE         0x40015400u
 #define BRD_TMRA3_BASE         0x40015800u
 #define BRD_BACKLIGHT_TMRA     BRD_TMRA1_BASE
-#define BRD_BACKLIGHT_CH       7u              /* compare channel 7 */
+#define BRD_BACKLIGHT_CH       8u              /* TIMA_1_PWM8 (DDL index 7) */
 #define BRD_LED_TMRA           BRD_TMRA2_BASE
-#define BRD_LED_CH             1u
+#define BRD_LED_CH             2u              /* TIMA_2_PWM2 (DDL index 1) */
 #define BRD_BUZZER_TMRA        BRD_TMRA3_BASE
-#define BRD_BUZZER_CH          3u
+#define BRD_BUZZER_CH          4u              /* TIMA_3_PWM4 (DDL index 3) */
 #define BRD_PWM_PERIOD         4200u           /* TMRA1/2: PCLK1/1, ~19 kHz */
 #define BRD_LED_ON_COMPARE     1600u           /* stock "solid" LED level */
 #define BRD_BUZZER_PERIOD      525u            /* TMRA3: PCLK1/64 */
-/* Timer A output pins. Which of PB3/PB12 is TMRA1 ch7 and which TMRA2 ch1 is
- * not resolved yet (docs/hardware.md, open point 1). */
-#define BRD_TMRA_PIN_A_PORT    BRD_PORTB
-#define BRD_TMRA_PIN_A         BRD_PIN(3)      /* func 4 */
-#define BRD_TMRA_PIN_B_PORT    BRD_PORTB
-#define BRD_TMRA_PIN_B         BRD_PIN(12)     /* func 4 */
-#define BRD_TMRA_PIN_AB_FUNC   4u
-#define BRD_BUZZER_PIN_PORT    BRD_PORTB
-#define BRD_BUZZER_PIN         BRD_PIN(1)      /* func 5 */
+#define BRD_BACKLIGHT_PORT     BRD_PORTB       /* PB12, LQFP48 pin 25 */
+#define BRD_BACKLIGHT_PIN      BRD_PIN(12)
+#define BRD_BACKLIGHT_FUNC     4u
+#define BRD_LED_PORT           BRD_PORTB       /* PB3, LQFP48 pin 39 */
+#define BRD_LED_PIN            BRD_PIN(3)
+#define BRD_LED_FUNC           4u
+#define BRD_BUZZER_PIN_PORT    BRD_PORTB       /* PB1, LQFP48 pin 19 */
+#define BRD_BUZZER_PIN         BRD_PIN(1)
 #define BRD_BUZZER_PIN_FUNC    5u
 
 /* ---- Button ------------------------------------------------------------- */
@@ -70,7 +69,7 @@
 /* ---- Misc outputs -------------------------------------------------------- */
 #define BRD_CHAIN_OUT_PORT     BRD_PORTB       /* high: start slave address chain */
 #define BRD_CHAIN_OUT_PIN      BRD_PIN(5)
-#define BRD_PD_REQ_PORT        BRD_PORTA       /* role inferred (CH224K side) */
+#define BRD_PD_REQ_PORT        BRD_PORTA       /* PA15, pin 38; role open: likely CH224K request */
 #define BRD_PD_REQ_PIN         BRD_PIN(15)
 
 /* ---- Input voltage sense ------------------------------------------------- */

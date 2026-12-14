@@ -1,23 +1,23 @@
 # N Series hardware reference (from firmware 2.2.0.4)
 
-Everything below was read out of the vendor firmware (`NXHOSTP` 2.2.0.4 host, `NXSLAVEP` 1.2.0.7 slave) by static analysis. Each item names the function it comes from (addresses are in `analysis/*/functions.tsv`).
+Everything below was read out of the vendor firmware (`NXHOSTP` 2.2.0.4 host, `NXSLAVEP` 1.2.0.7 slave) by static analysis. Each item names the function it comes from (addresses are in `analysis/*/functions.tsv`). Pin-function names come from the HDSC datasheets: HC32F460 (ZLG copy, Table 2-1/2-2) and HC32F030 Rev1.4 (PSEL table, two independent copies agree).
 
 Confidence marks:
-- **certain**: the value is an argument or register write in the code, checked in the disassembly.
+- **certain**: the value is an argument or register write in the code, checked in the disassembly, and the datasheet agrees.
 - **inferred**: the role or meaning is deduced from how the code uses it.
 - **open**: not resolved yet; see "Open points" at the end.
 
-Pin numbers below are port + pin (`PB14` = port B pin 14). Neither MCU datasheet was available for this work, so physical package pin numbers are not listed.
+Pins are given as port + pin (`PB14`) and as the LQFP48 package pin (both MCUs are LQFP48 on this unit).
 
 ---
 
-## 1. Host board (screen + USB): HDSC HC32F460 (marked DT52048)
+## 1. Host board (screen + USB): HDSC HC32F460 (marked DT52048, LQFP48)
 
 ### 1.1 Clocks (`SystemClock_Init` 0x21844) — certain
 
 | Item | Value |
 |---|---|
-| XTAL | enabled and waited for (`CLK_XtalCmd(1)`); frequency not used by the PLL settings below |
+| XTAL | enabled and waited for (`CLK_XtalCmd(1)`); its frequency does not enter the PLL settings below |
 | HRC | enabled; frequency set by ICG1 bit 0 in flash at `0x00000404` (bootloader area): 0 = 20 MHz, 1 = 16 MHz |
 | MPLL | HRC 20 MHz: M=2, N=32, P=Q=R=2 → **160 MHz**; HRC 16 MHz: M=1, N=21, P=Q=R=2 → **168 MHz** |
 | UPLL | HRC 20 MHz: M=2, N=24, P=Q=R=5; HRC 16 MHz: M=2, N=36, P=Q=R=6 → **48 MHz** USB clock (`CLK_SetUsbClkSource(0xB)`) |
@@ -26,30 +26,32 @@ Pin numbers below are port + pin (`PB14` = port B pin 14). Neither MCU datasheet
 | Flash / SRAM wait | `SRAM_SetWait(5)` + EFM wait set before the PLL switch; `SRAM_Init` all blocks |
 | Enabled RAM clocks | FCG0: SRAMH, SRAM12, SRAM3, SRAMRET |
 
-**Inferred:** the PLL source is HRC, not XTAL. Only HRC gives a 48 MHz UPLL with these factors. The code that selects the PLL source was not seen; check `CMU_PLLCFGR.PLLSRC` on the hardware.
+**Inferred:** the PLL source is HRC, not XTAL. Only HRC gives a 48 MHz UPLL with these factors. The BSP selects HRC explicitly.
 
 ### 1.2 Pin map — certain unless marked
 
-| Pin | Mode | Function | Source |
-|---|---|---|---|
-| PA3 | analog | input-voltage sense, ADC1 channel (PA3) | `Adc_HwInit` |
-| PA8 | func 37 (`0x25`) | **USART2 RX** — link to the power board | `SlaveUart_Init` |
-| PA10 | func 36 (`0x24`) | **USART2 TX** — link to the power board | `SlaveUart_Init` |
-| PA11 | func 10 | USB FS D− | `USB_OTG_BSP_Init` |
-| PA12 | func 10 | USB FS D+ | `USB_OTG_BSP_Init` |
-| PA13 | func 32 (`0x20`) | **USART1 TX** — PC serial link (this is also SWDIO) | `PcUart_Init` |
-| PA14 | func 33 (`0x21`) | **USART1 RX** — PC serial link (this is also SWCLK) | `PcUart_Init` |
-| PA15 | output push-pull, starts low | driven high by `ADC_Task` (role inferred: input-voltage / USB-PD request, next to the CH224K) | `Key_GpioInit`, `ADC_Task` |
-| PB1 | func 5 | Timer A PWM (buzzer, see 1.4; unit inferred) | `Board_GpioInit` |
-| PB2 | output push-pull | LCD **D/C** (low = command, high = data) | `Lcd_GpioInit`, `Lcd_WriteCommand` |
-| PB3 | func 4 | Timer A PWM (backlight or status LED, see 1.4) | `Board_GpioInit` |
-| PB4 | input, pull-up | **push button** (read by `Key_Scan`) | `Key_GpioInit` |
-| PB5 | output push-pull | **slave chain start**: set high after the slave handshake | `ChainOut_Enable` |
-| PB10 | func 44 (`0x2C`) | **SPI4 MOSI** (LCD) | `Lcd_GpioInit` |
-| PB12 | func 4 | Timer A PWM (backlight or status LED, see 1.4) | `Board_GpioInit` |
-| PB13 | output push-pull | LCD **RESET** (active low) | `Lcd_InitController` |
-| PB14 | output push-pull | LCD **CS** (active low) | `Lcd_WriteCommand` |
-| PB15 | func 47 (`0x2F`) | **SPI4 SCK** (LCD) | `Lcd_GpioInit` |
+Port functions 32–63 depend on the pin's group: group 1 pins get USART1/USART2/SPI1/SPI2, group 2 pins get USART3/USART4/SPI3/SPI4 (HC32F460 Table 2-2).
+
+| Pin | LQFP48 | Mode | Function | Source |
+|---|---|---|---|---|
+| PA3 | 13 | analog | input-voltage sense, ADC1 channel 3 | `Adc_HwInit` |
+| PA8 | 29 | func 37, group 1 | **USART2 RX**, link to the power board | `SlaveUart_Init` |
+| PA10 | 31 | func 36, group 1 | **USART2 TX**, link to the power board | `SlaveUart_Init` |
+| PA11 | 32 | func 10 | USBFS_DM | `USB_OTG_BSP_Init` |
+| PA12 | 33 | func 10 | USBFS_DP | `USB_OTG_BSP_Init` |
+| PA13 | 34 | func 32, group 1 | **USART1 TX**, PC serial link (also SWDIO) | `PcUart_Init` |
+| PA14 | 37 | func 33, group 1 | **USART1 RX**, PC serial link (also SWCLK) | `PcUart_Init` |
+| PA15 | 38 | output push-pull, starts low | driven high by `ADC_Task` (role open, see 4) | `Key_GpioInit`, `ADC_Task` |
+| PB1 | 19 | func 5 | **buzzer**: TIMA_3_PWM4 | `Board_GpioInit` |
+| PB2 | 20 | output push-pull | LCD **D/C** (low = command, high = data) | `Lcd_GpioInit`, `Lcd_WriteCommand` |
+| PB3 | 39 | func 4 | **status LED**: TIMA_2_PWM2 | `Board_GpioInit` |
+| PB4 | 40 | input, pull-up | **push button** (read by `Key_Scan`) | `Key_GpioInit` |
+| PB5 | 41 | output push-pull | **slave chain start**: set high after the slave handshake | `ChainOut_Enable` |
+| PB10 | 21 | func 44, group 2 | **SPI4 MOSI** (LCD) | `Lcd_GpioInit` |
+| PB12 | 25 | func 4 | **LCD backlight**: TIMA_1_PWM8 | `Board_GpioInit` |
+| PB13 | 26 | output push-pull | LCD **RESET** (active low) | `Lcd_InitController` |
+| PB14 | 27 | output push-pull | LCD **CS** (active low) | `Lcd_WriteCommand` |
+| PB15 | 28 | func 47, group 2 | **SPI4 SCK** (LCD) | `Lcd_GpioInit` |
 
 **Debug port.** Two calls release the debug pins:
 - `Reset_Handler` frees TDO (PB3), TDI (PA15) and TRST (PB4) with `PORT_DebugPortSetting(0x1C, Disable)`.
@@ -88,16 +90,20 @@ E1 D0 00 05 0D 10 2B 3D 54 50 2F 1F 1F 1F 23   negative gamma
 
 Drawing (`Lcd_SetWindow` 0x19016): `2A x0 x1`, `2B y0 y1` (each value one 16-bit frame), then `2C` and the pixel stream (16-bit frames).
 
-### 1.4 Timers, backlight, LED, buzzer
+### 1.4 Timers, backlight, LED, buzzer — certain
 
-| Timer | Setup | Use | Source |
-|---|---|---|---|
-| TMRA1 (`0x40015000`) | PCLK1/1, period 4200 (≈19 kHz), compare ch 7 | **LCD backlight** PWM (`Backlight_SetDuty`, 6 levels in `Backlight_SetLevel`) | `Board_GpioInit` |
-| TMRA2 (`0x40015400`) | PCLK1/1, period 4200, compare ch 1 | **status LED**: solid at compare 1600, breathing ramp up to 1400 (`Led_Breathe`) | `StartTask` |
-| TMRA3 (`0x40015800`) | PCLK1/64, period 525, compare ch 3; port control register toggled | **buzzer** tone (`Buzzer_Tick` changes period and compare) | `Board_GpioInit`, `Buzzer_Tick` |
-| TMR0 unit 2 (`0x40024400`) | period PCLK-derived (`CLK_GetClockFreq` / 0x1900) | ADC trigger | `Adc_Init` |
+The DDL channel argument is 0-based (`TimeraCh1` = 0): the vendor's `TIMERA_*(unit, 7, …)` is channel 8.
 
-**Open:** pins PB1 (func 5), PB3 (func 4) and PB12 (func 4) are the three Timer A outputs. The PB1 → TMRA3 assignment rests on func 5 being the "Timer A 3–6" group, which is from memory, not the datasheet. Which of PB3/PB12 is TMRA1 ch7 (backlight) and which is TMRA2 ch1 (LED) needs the HC32F460 pin-function table.
+| Timer | Setup | Pin | Use | Source |
+|---|---|---|---|---|
+| TMRA1 (`0x40015000`) | PCLK1/1, period 4200 (≈19 kHz), channel 8 | PB12 | **LCD backlight** PWM (`Backlight_SetDuty`, 6 levels in `Backlight_SetLevel`) | `Board_GpioInit` |
+| TMRA2 (`0x40015400`) | PCLK1/1, period 4200, channel 2 | PB3 | **status LED**: solid at compare 1600, breathing ramp up to 1400 (`Led_Breathe`) | `StartTask` |
+| TMRA3 (`0x40015800`) | PCLK1/64, period 525, channel 4 | PB1 | **buzzer** tone (`Buzzer_Tick` changes period and compare) | `Board_GpioInit`, `Buzzer_Tick` |
+| TMR0 unit 2 (`0x40024400`) | period PCLK-derived (`CLK_GetClockFreq` / 0x1900) | – | ADC trigger | `Adc_Init` |
+
+Cross-checks for the pin assignment:
+- The datasheet lists PB12 func 4 = TIMA_1_PWM8, PB3 func 4 = TIMA_2_PWM2 and PB1 func 5 = TIMA_3_PWM4 (func 4 on PB1 would be TIMA_1_PWM7).
+- The Klipper HC32F460 PWM table (func 4) gives the same result.
 
 ### 1.5 Communication
 
@@ -128,7 +134,7 @@ The frame format on all three is in `src/README.md` (link protocol).
 
 ---
 
-## 2. Power board (8 channels): HDSC HC32F030J8TA
+## 2. Power board (8 channels): HDSC HC32F030J8TA (LQFP48)
 
 Ports are coded as in the HC32F030 DDL: `GpioPortA = 0x00`, `B = 0x40`, `C = 0x80`, `D = 0xC0`.
 
@@ -140,69 +146,64 @@ Ports are coded as in the HC32F030 DDL: `GpioPortA = 0x00`, `B = 0x40`, `C = 0x8
 
 ### 2.2 Pin map — certain unless marked
 
-| Pin | Mode | Function | Source |
-|---|---|---|---|
-| PA0 | AF7 | PWM (base timer group, see 2.3) | `PowerHw_PwmInit` |
-| PA1, PA2, PA3 | analog | ADC inputs AIN1..AIN3, fed through the 8:1 mux | `Adc_Init` |
-| PA4 | AF5 | PWM (advanced timer group) | `PowerHw_PwmInit` |
-| PA5 | output open-drain, starts high | indicator output (role inferred: slot LED) | `Board_GpioInit`, `Board_UpdateOutputs` |
-| PA6 | output push-pull, starts low | auxiliary power output (`Out_PA6_Set`; role inferred: fan or power path) | `Board_GpioInit` |
-| PA7 | output push-pull, starts low | **chain out** to the next board: low on cmd `D0`, high after taking an address with `D2` | `Board_GpioInit`, `HostLink_HandleFrame` |
-| PA8 | AF6 | PWM (advanced timer group) | `PowerHw_PwmInit` |
-| PA9 | AF1 output | **UART0 TX** to the host | `HostUart_Init` |
-| PA10 | AF1 input | **UART0 RX** from the host | `HostUart_Init` |
-| PA11 | AF7 | PWM (advanced timer group) | `PowerHw_PwmInit` |
-| PA12 | input, pull-up | **chain in** from the previous board / host PB5 | `Board_GpioInit` |
-| PA15 | output push-pull, starts low | indicator output (role inferred) | `Board_GpioInit` |
-| PB0, PB1 | AF4 | PWM (advanced timer group) | `PowerHw_PwmInit` |
-| PB2 | output push-pull, starts low | indicator output (role inferred) | `Board_GpioInit` |
-| PB3 | AF4 | PWM (TIM3 group) | `PowerHw_PwmInit` |
-| PB4 | AF6 | PWM (TIM3 group) | `PowerHw_PwmInit` |
-| PB5 | output open-drain, starts high | indicator output (role inferred) | `Board_GpioInit` |
-| PB6, PB7 | AF3 | PWM (base timer group) | `PowerHw_PwmInit` |
-| PB8 | AF4 | PWM (base timer group) | `PowerHw_PwmInit` |
-| PB9 | output push-pull, starts low | indicator output (role inferred) | `Board_GpioInit` |
-| PB10 | AF5 | PWM (TIM3 group) | `PowerHw_PwmInit` |
-| PB11 | AF5 | PWM (advanced timer group) | `PowerHw_PwmInit` |
-| PB12 | output push-pull, starts low | indicator output (role inferred) | `Board_GpioInit` |
-| PB13 | AF5 | PWM (base timer group) | `PowerHw_PwmInit` |
-| PB14 | AF3 | PWM (TIM3 group) | `PowerHw_PwmInit` |
-| PB15 | AF3 | PWM (base timer group) | `PowerHw_PwmInit` |
-| PC13 | output | **mux select A** (bit 0) | `AnalogMux_Select` |
-| PC14 | output | **mux select B** (bit 1) | `AnalogMux_Select` |
-| PC15 | output | **mux select C** (bit 2) | `AnalogMux_Select` |
-| PD1 | output push-pull, starts high | **main power enable, active low** (`Out_PD1_Set(on)` writes `!on`) | `Board_GpioInit` |
-| PD6, PD7 | output open-drain, starts high | indicator outputs (role inferred) | `Board_GpioInit` |
+| Pin | LQFP48 | Mode | Function | Source |
+|---|---|---|---|---|
+| PA0 | 10 | AF7 | TIM0_CHA: slot 4 charge | `PowerHw_PwmInit` |
+| PA1, PA2, PA3 | 11, 12, 13 | analog | ADC inputs (AIN1..AIN3), fed through the 8:1 mux | `Adc_Init` |
+| PA4 | 14 | AF5 | TIM5_CHA: slot 5 discharge | `PowerHw_PwmInit` |
+| PA5 | 15 | output open-drain, starts high | LED matrix row data (see 2.5) | `Board_GpioInit`, `Board_UpdateOutputs` |
+| PA6 | 16 | output push-pull, starts low | self-test / calibration output (role open, see 4) | `Board_GpioInit` |
+| PA7 | 17 | output push-pull, starts low | **chain out** to the next board: low on cmd `D0`, high after taking an address with `D2` | `Board_GpioInit`, `HostLink_HandleFrame` |
+| PA8 | 29 | AF6 | TIM4_CHA: slot 0 charge | `PowerHw_PwmInit` |
+| PA9 | 30 | AF1 output | **UART0_TXD** to the host | `HostUart_Init` |
+| PA10 | 31 | AF1 input | **UART0_RXD** from the host | `HostUart_Init` |
+| PA11 | 32 | AF7 | TIM4_CHB: slot 3 charge | `PowerHw_PwmInit` |
+| PA12 | 33 | input, pull-up | **chain in** from the previous board / host PB5 | `Board_GpioInit` |
+| PA15 | 38 | output push-pull, starts low | LED matrix column, slots 0–1 | `Board_GpioInit` |
+| PB0 | 18 | AF4 | TIM5_CHB: slot 6 discharge | `PowerHw_PwmInit` |
+| PB1 | 19 | AF4 | TIM6_CHB: slot 7 discharge | `PowerHw_PwmInit` |
+| PB2 | 20 | output push-pull, starts low | LED matrix column, slots 6–7 | `Board_GpioInit` |
+| PB3 | 39 | AF4 | TIM3_CH0A: slot 5 charge | `PowerHw_PwmInit` |
+| PB4 | 40 | AF6 | TIM3_CH0B: slot 4 discharge | `PowerHw_PwmInit` |
+| PB5 | 41 | output open-drain, starts high | LED matrix row data (see 2.5) | `Board_GpioInit` |
+| PB6 | 42 | AF3 | TIM1_CHB: slot 2 charge | `PowerHw_PwmInit` |
+| PB7 | 43 | AF3 | TIM2_CHB: slot 1 discharge | `PowerHw_PwmInit` |
+| PB8 | 45 | AF4 | TIM2_CHA: slot 2 discharge | `PowerHw_PwmInit` |
+| PB9 | 46 | output push-pull, starts low | LED matrix column, slots 2–3 | `Board_GpioInit` |
+| PB10 | 21 | AF5 | TIM3_CH1A: slot 6 charge | `PowerHw_PwmInit` |
+| PB11 | 22 | AF5 | TIM6_CHA: slot 7 charge | `PowerHw_PwmInit` |
+| PB12 | 25 | output push-pull, starts low | LED matrix column, slots 4–5 | `Board_GpioInit` |
+| PB13 | 26 | AF5 | TIM1_CHA: slot 0 discharge | `PowerHw_PwmInit` |
+| PB14 | 27 | AF3 | TIM3_CH1B: slot 1 charge | `PowerHw_PwmInit` |
+| PB15 | 28 | AF3 | TIM0_CHB: slot 3 discharge | `PowerHw_PwmInit` |
+| PC13 | 2 | output | **mux select A** (bit 0) | `AnalogMux_Select` |
+| PC14 | 3 | output | **mux select B** (bit 1) | `AnalogMux_Select` |
+| PC15 | 4 | output | **mux select C** (bit 2) | `AnalogMux_Select` |
+| PD1 | 6 | output push-pull, starts high | **main power enable, active low** (`Out_PD1_Set(on)` writes `!on`) | `Board_GpioInit` |
+| PD6 | 35 | output open-drain, starts high | LED matrix row data (see 2.5) | `Board_GpioInit` |
+| PD7 | 36 | output open-drain, starts high | LED matrix row data (see 2.5) | `Board_GpioInit` |
 
 ### 2.3 Power stage PWM (`PowerHw_PwmInit` 0x6010, `PowerHw_SetChargePwm` 0x5F38, `PowerHw_SetDischargePwm` 0x5F9E) — certain
 
-All 16 outputs run at **10 kHz**: period 4800 counts at 48 MHz, PWM mode 2/3, buffered.
+All 16 outputs run at **10 kHz**: period 4800 counts at 48 MHz, PWM mode 2, buffered. The TIM3 and base-timer outputs start at compare 2000, the advanced-timer outputs at 1000. All are forced to "off" right after the timers start (see below).
 
-| Timer group | Units | Pins (with AF) | Compare at start |
-|---|---|---|---|
-| TIM3 | TIM3 CH0A, CH0B, CH1A, CH1B | PB3 AF4, PB4 AF6, PB10 AF5, PB14 AF3 | 2000 |
-| Base timers | TIM0, TIM1, TIM2 (CHA, CHB each) | PA0 AF7, PB15 AF3, PB13 AF5, PB6 AF3, PB7 AF3, PB8 AF4 | 2000 |
-| Advanced timers | TIM4, TIM5, TIM6 (A, B each) | PA4 AF5, PA8 AF6, PA11 AF7, PB0 AF4, PB1 AF4, PB11 AF5 | 1000 |
+| Slot | Charge PWM | Pin | Discharge PWM | Pin |
+|---|---|---|---|---|
+| 0 | TIM4_CHA | PA8 | TIM1_CHA | PB13 |
+| 1 | TIM3_CH1B | PB14 | TIM2_CHB | PB7 |
+| 2 | TIM1_CHB | PB6 | TIM2_CHA | PB8 |
+| 3 | TIM4_CHB | PA11 | TIM0_CHB | PB15 |
+| 4 | TIM0_CHA | PA0 | TIM3_CH0B | PB4 |
+| 5 | TIM3_CH0A | PB3 | TIM5_CHA | PA4 |
+| 6 | TIM3_CH1A | PB10 | TIM5_CHB | PB0 |
+| 7 | TIM6_CHA | PB11 | TIM6_CHB | PB1 |
 
-Logical channel → timer output (exact, from the disassembly):
-
-| Slot | Charge PWM | Discharge PWM |
-|---|---|---|
-| 0 | TIM4 A | TIM1 A |
-| 1 | TIM3 CH1B | TIM2 B |
-| 2 | TIM1 B | TIM2 A |
-| 3 | TIM4 B | TIM0 B |
-| 4 | TIM0 A | TIM3 CH0B |
-| 5 | TIM3 CH0A | TIM5 A |
-| 6 | TIM3 CH1A | TIM5 B |
-| 7 | TIM6 A | TIM6 B |
+The slot → timer mapping comes from the setter code. The pin column comes from the datasheet PSEL table at the AF numbers the code sets. The 16 pins land on exactly the 16 distinct timer outputs the code uses, which cross-checks both.
 
 Values written (both setters clamp to 0..4800):
 - **Charge** is inverted: **4800 = stage off**. `PowerHw_Init` and `PowerHw_StopChannel` write 4800. The regulation loop lowers the value to deliver current.
 - **Discharge**: **0 = off**.
 - At the end of `PowerHw_PwmInit` every slot is set to charge 4800 and discharge 0.
-
-**Open:** which pin carries which timer output inside each group needs the HC32F030 alternate-function table.
 
 ### 2.4 Measurement — certain unless marked
 
@@ -211,7 +212,25 @@ Values written (both setters clamp to 0..4800):
 - **Inferred:** per slot, one battery voltage, one charge current and one discharge current (functions `Adc_ChannelVoltage`, `Adc_ChannelCurrent`).
 - Filters, NTC table and scaling are in `src/slave/generated/adc/adc.c`.
 
-### 2.5 Communication and misc
+### 2.5 Slot LEDs: 4 × 4 multiplexed matrix (`Board_UpdateOutputs` 0x6CFE, called every 1 ms) — certain
+
+The 8 "indicator" outputs form a scanned matrix with two LED bits per slot:
+- **Columns** (push-pull, active high, one at a time): PA15 = slots 0–1, PB9 = slots 2–3, PB12 = slots 4–5, PB2 = slots 6–7.
+- **Rows** (open-drain, active low): the LED bit is lit when the pin is driven low.
+- Each 1 ms step turns all columns off, sets the four rows, turns one column on, then advances the column (4 ms full frame, 250 Hz).
+
+| Column | PB5 | PA5 | PD6 | PD7 |
+|---|---|---|---|---|
+| PA15 | slot 0 bit 0 | slot 0 bit 1 | slot 1 bit 0 | slot 1 bit 1 |
+| PB9 | slot 2 bit 0 | slot 2 bit 1 | slot 3 bit 0 | slot 3 bit 1 |
+| PB12 | slot 4 bit 0 | slot 4 bit 1 | slot 5 bit 0 | slot 5 bit 1 |
+| PB2 | slot 7 bit 0 | slot 7 bit 1 | slot 6 bit 0 | slot 6 bit 1 |
+
+Note the swap in the last column: slot 7 is on PB5/PA5 and slot 6 on PD6/PD7.
+
+The state byte for each slot is at RAM `0x2000172C + slot`; bits 0 and 1 are the two LED colours. Which colour is bit 0 and which is bit 1 is open (see 4).
+
+### 2.6 Communication and misc
 
 | Item | Value |
 |---|---|
@@ -226,22 +245,23 @@ Values written (both setters clamp to 0..4800):
 
 ## 3. Safety notes for your own firmware
 
-- **Power board defaults.** Before anything else, drive:
-  - PD1 high (main power off);
-  - every charge compare to 4800 and every discharge compare to 0, before the timers start;
-  - PA6 low.
-
-  The stock firmware does exactly this in `Board_GpioInit` and `PowerHw_PwmInit`.
-- **Fast trip.** The stock slave cuts PD1 from an interrupt handler on over-current: `DMA_Channel0_IRQHandler` calls `Out_PD1_Set(0)`. `PowerHw_Task10ms` also cuts it on low input voltage. Keep an equivalent interrupt-speed trip; the 10 ms control loop alone is too slow for a buck stage.
-- **Charge regulation.** It is a closed loop on measured current and voltage (`PowerHw_RegulateCharge`, `PowerHw_ChannelStateMachine`). Writing a fixed charge compare without that loop can over-charge a cell.
-- **Host SWD.** Do not reuse PA13/PA14 for USART1 while you need SWD.
-- **Recovery.** Keep the vendor bootloaders (host `0x0000`–`0x5FFF`, slave `0x0000`–`0x37FF`) untouched. With them in place a bad app can still be replaced over USB (host) and over the host link (slave).
+The bring-up checklist is in `docs/TODO.md`. In short:
+- **Main power:** PD1 high means off.
+- **Stage "off" values:** charge compare 4800, discharge compare 0. Set them before the timers start.
+- **Fast trip:** cut main power from an interrupt on over-current, as `DMA_Channel0_IRQHandler` does.
+- **Charging:** closed-loop only.
+- **Host SWD:** keep it on during development.
+- **Bootloaders:** never overwrite them.
 
 ## 4. Open points
 
-1. HC32F460: pin ↔ Timer A unit/channel for PB1, PB3, PB12 (needs the datasheet pin-function table).
-2. HC32F030: pin ↔ timer output inside each PWM group (needs the datasheet AF table).
-3. HC32F460: PLL source register value (HRC expected); XTAL frequency.
-4. Roles of the 8 slave indicator outputs and of host PA15 / slave PA6 (check on the board).
+Resolved since the first version (datasheets):
+- Host Timer A pins: backlight PB12, status LED PB3, buzzer PB1.
+- Power board PWM pins: complete table in 2.3.
+- Power board "indicator" outputs: a 4 × 4 slot-LED matrix (2.5).
 
-The HDSC datasheets (HC32F460 and HC32F030, "pin function" / "alternate function" tables) resolve 1 and 2 directly. They were not reachable from this environment.
+Still open (need a look at the board):
+1. **Host PA15 (LQFP48 pin 38).** It starts low. `ADC_Task` drives it high on multi-board units, or on single-board units when the input stays at or below 7 V. **Inferred:** a request line to the CH224K USB-PD sink (asks for a higher PD voltage). Needs a continuity check.
+2. **Power board PA6 (LQFP48 pin 16).** Switched only by the self-test/calibration code (`SelfTest_*`) and cleared by `Safety_AllOff`; never used during normal charging. Needs the trace followed.
+3. **Slot LED colours.** Which colour is bit 0 and which is bit 1 of a slot's LED byte.
+4. **Host XTAL frequency** (crystal marking). The PLL does not use it, but the BSP enables it as the vendor does; a missing or different crystal would hang `CLK_XtalCmd`.

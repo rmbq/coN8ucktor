@@ -165,8 +165,8 @@ void BSP_PwmInit(void)
     PWC_Fcg0PeriphClockCmd(PWC_FCG0_PERIPH_PTDIS, Enable);   /* AOS, FCG0 bit 17 */
 
     PORT_SetFunc((en_port_t)BRD_BUZZER_PIN_PORT, BRD_BUZZER_PIN, (en_port_func_t)BRD_BUZZER_PIN_FUNC, Disable);
-    PORT_SetFunc((en_port_t)BRD_TMRA_PIN_A_PORT, BRD_TMRA_PIN_A, (en_port_func_t)BRD_TMRA_PIN_AB_FUNC, Disable);
-    PORT_SetFunc((en_port_t)BRD_TMRA_PIN_B_PORT, BRD_TMRA_PIN_B, (en_port_func_t)BRD_TMRA_PIN_AB_FUNC, Disable);
+    PORT_SetFunc((en_port_t)BRD_LED_PORT, BRD_LED_PIN, (en_port_func_t)BRD_LED_FUNC, Disable);
+    PORT_SetFunc((en_port_t)BRD_BACKLIGHT_PORT, BRD_BACKLIGHT_PIN, (en_port_func_t)BRD_BACKLIGHT_FUNC, Disable);
 
     b.enClkDiv     = TimeraPclkDiv1;
     b.enCntMode    = TimeraCountModeSawtoothWave;
