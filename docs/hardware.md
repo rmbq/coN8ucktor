@@ -17,7 +17,7 @@ Pins are given as port + pin (`PB14`) and as the LQFP48 package pin (both MCUs a
 
 | Item | Value |
 |---|---|
-| XTAL | enabled and waited for (`CLK_XtalCmd(1)`); its frequency does not enter the PLL settings below |
+| XTAL | `CLK_XtalCmd(1)` is called, but the wait loop after it polls flag 0 = HRC stable (`CMU_OSCSTBSR` bit 0), not XTAL ready. **No crystal found** on the board (PH0/PH1 = pins 5/6); the XTAL is never used, so none is needed |
 | HRC | enabled; frequency set by ICG1 bit 0 in flash at `0x00000404` (bootloader area): 0 = 20 MHz, 1 = 16 MHz |
 | MPLL | HRC 20 MHz: M=2, N=32, P=Q=R=2 → **160 MHz**; HRC 16 MHz: M=1, N=21, P=Q=R=2 → **168 MHz** |
 | UPLL | HRC 20 MHz: M=2, N=24, P=Q=R=5; HRC 16 MHz: M=2, N=36, P=Q=R=6 → **48 MHz** USB clock (`CLK_SetUsbClkSource(0xB)`) |
@@ -282,6 +282,7 @@ Routing:
 - For your firmware: drive PA15 high to use the USB device (HID) interface. While PA15 is low the PC cannot see the device.
 
 Resolved since the first version:
+- Host crystal: none found on the board, and none needed. The vendor clock setup runs from HRC only; the BSP no longer enables or waits for the XTAL.
 - Host PA15 (pin 38): drives `IN` (pin 1) of a WCH CH442E (MSOP-10, marked "442EE52"), next to the CH224K. Board check, see "USB data switch" below.
 - Host Timer A pins: backlight PB12, status LED PB3, buzzer PB1.
 - Power board PWM pins: complete table in 2.3.
@@ -303,4 +304,3 @@ Resolved since the first version:
 
 Still open (need a look at the board):
 1. **Slot LED colours.** Red/green pair (yellow = both). bit 1 = green, bit 0 = red is inferred; confirm with one test write (2.5).
-2. **Host XTAL frequency** (crystal marking). The PLL does not use it, but the BSP enables it as the vendor does; a missing or different crystal would hang `CLK_XtalCmd`.

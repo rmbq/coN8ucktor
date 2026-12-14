@@ -33,12 +33,14 @@ void BSP_ClockInit(void)
     CLK_SysClkConfig(&sys);
     CLK_SetPeriClkSource(ClkPeriSrcPclk);
 
-    CLK_XtalCmd(Enable);
-    while (CLK_GetFlagStatus(ClkFlagXTALRdy) != Set) { }
+    /* No crystal found on the board (PH0/PH1, pins 5/6). The vendor calls
+     * CLK_XtalCmd(Enable) but then waits on flag 0 = HRC stable, never on
+     * XTAL ready; the XTAL is left unused here. */
+    CLK_HrcCmd(Enable);
+    while (CLK_GetFlagStatus(ClkFlagHRCRdy) != Set) { }
 
     /* PLL source: HRC (see docs/hardware.md 1.1). Select it explicitly so the
      * result does not depend on what the bootloader left in CMU_PLLCFGR. */
-    CLK_HrcCmd(Enable);
     CLK_SetPllSource(ClkPllSrcHRC);
 
     mpll.pllmDiv = hrc16 ? 1u : 2u;
