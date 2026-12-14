@@ -152,7 +152,7 @@ Ports are coded as in the HC32F030 DDL: `GpioPortA = 0x00`, `B = 0x40`, `C = 0x8
 | PA1, PA2, PA3 | 11, 12, 13 | analog | ADC inputs (AIN1..AIN3), fed through the 8:1 mux | `Adc_Init` |
 | PA4 | 14 | AF5 | TIM5_CHA: slot 5 discharge | `PowerHw_PwmInit` |
 | PA5 | 15 | output open-drain, starts high | LED matrix row data (see 2.5) | `Board_GpioInit`, `Board_UpdateOutputs` |
-| PA6 | 16 | output push-pull, starts low | self-test / calibration output (role open, see 4) | `Board_GpioInit` |
+| PA6 | 16 | output push-pull, starts low | self-test / calibration switch: resistor divider to a SOT-23 transistor marked "13t" (see 4) | `Board_GpioInit` |
 | PA7 | 17 | output push-pull, starts low | **chain out** to the next board: low on cmd `D0`, high after taking an address with `D2` | `Board_GpioInit`, `HostLink_HandleFrame` |
 | PA8 | 29 | AF6 | TIM4_CHA: slot 0 charge | `PowerHw_PwmInit` |
 | PA9 | 30 | AF1 output | **UART0_TXD** to the host | `HostUart_Init` |
@@ -287,7 +287,20 @@ Resolved since the first version:
 - Power board PWM pins: complete table in 2.3.
 - Power board "indicator" outputs: a 4 × 4 slot-LED matrix (2.5).
 
+### Calibration switch (power board PA6)
+
+**Board check:** PA6 goes through a two-resistor divider (series resistor and pull-down) to a SOT-23 part marked "13t", near the LM224. The marking is not in the usual SMD code lists. The divider-to-SOT-23 layout is the usual drive for a small transistor or MOSFET switch (inferred). What the switch connects has not been traced.
+
+**Firmware use** (`src/slave/generated/app/self_test.c`), never during normal charging:
+- `SelfTest_Begin` sets PA6 high and stops all slots.
+- The calibration states set PA6 high with main power on, while they drive the discharge stages.
+- After the current gain `gainI[n]` of a slot is computed and stored, PA6 goes low.
+- The calibration entry state sets PA6 high before it loads default gains.
+- A host test command sets PA6 to a host-supplied value together with raw PWM values.
+- `Safety_AllOff` sets it low.
+
+**Inferred:** PA6 switches a reference path that the factory current calibration needs. Keep it low in your firmware unless you reproduce the calibration.
+
 Still open (need a look at the board):
-1. **Power board PA6 (LQFP48 pin 16).** Switched only by the self-test/calibration code (`SelfTest_*`) and cleared by `Safety_AllOff`; never used during normal charging. Needs the trace followed.
-2. **Slot LED colours.** Red/green pair (yellow = both). bit 1 = green, bit 0 = red is inferred; confirm with one test write (2.5).
-3. **Host XTAL frequency** (crystal marking). The PLL does not use it, but the BSP enables it as the vendor does; a missing or different crystal would hang `CLK_XtalCmd`.
+1. **Slot LED colours.** Red/green pair (yellow = both). bit 1 = green, bit 0 = red is inferred; confirm with one test write (2.5).
+2. **Host XTAL frequency** (crystal marking). The PLL does not use it, but the BSP enables it as the vendor does; a missing or different crystal would hang `CLK_XtalCmd`.

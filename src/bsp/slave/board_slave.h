@@ -24,7 +24,7 @@
 /* ---- Main power, auxiliary output -------------------------------------- */
 #define SBRD_MAIN_PWR_PORT    SBRD_PD     /* PD1, ACTIVE LOW: 0 = power on */
 #define SBRD_MAIN_PWR_PIN     1u
-#define SBRD_AUX_PORT         SBRD_PA     /* PA6, pin 16: used only by self-test (role open) */
+#define SBRD_AUX_PORT         SBRD_PA     /* PA6, pin 16: calibration switch (SOT-23 "13t"), self-test only; keep low */
 #define SBRD_AUX_PIN          6u
 
 /* ---- Host link and daisy chain ------------------------------------------ */
