@@ -1,0 +1,9 @@
+{
+  "name": "bsp_host",
+  "version": "0.1.0",
+  "description": "Board support for the ISDT N Series screen board (DT52048, HC32F460-compatible)",
+  "frameworks": "ddl",
+  "build": {
+    "srcFilter": ["+<*.c>"]
+  }
+}

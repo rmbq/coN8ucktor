@@ -8,7 +8,8 @@ Checklist for bringing up your own firmware on the hardware described in `docs/h
   - Call `BSP_GpioInit(1)` (keep SWD).
   - Do not call `BSP_PcUartInit()` while you need the debugger.
 - [ ] **Keep the vendor bootloader.** Link the app at `0x6000` and never write `0x0000`–`0x5FFF`. This keeps USB recovery through ISD Go possible.
-- [ ] **Fix DDL names in `src/bsp/host/bsp_host.c`** against the HC32F460 DDL you install (the DT52048 is HC32F460-compatible, see `docs/hardware.md` section 1) (struct fields and enum names were written from memory; values are exact).
+- [x] **DDL names in `src/bsp/host/bsp_host.c`** fixed: the host BSP builds against HC32F460 DDL 2.2.1 in the PlatformIO project `screen_fw/`.
+- [ ] **First flash of `screen_fw/`** on the board: back up the flash first, then check the items in `screen_fw/README.md` (whether the bootloader starts the image, HRC/PLL, LCD colours, VIN).
 
 ## Power board (HC32F030)
 

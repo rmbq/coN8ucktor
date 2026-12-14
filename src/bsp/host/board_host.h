@@ -20,7 +20,14 @@
 /* ICG1 bit 0 (flash 0x404, in the bootloader) selects the HRC frequency:
  * 0 = 20 MHz -> MPLL 160 MHz, 1 = 16 MHz -> MPLL 168 MHz. USB is 48 MHz in both. */
 #define BRD_ICG1_ADDR          0x00000404u
-#define BRD_HRC_IS_16MHZ()     ((*(volatile const uint32_t *)BRD_ICG1_ADDR) & 1u)
+/* Read through inline asm: GCC flags plain pointer reads below 4 KiB */
+static inline uint32_t brd_read_low32(uint32_t addr)
+{
+    uint32_t v;
+    __asm volatile ("ldr %0, [%1]" : "=r"(v) : "r"(addr) : "memory");
+    return v;
+}
+#define BRD_HRC_IS_16MHZ()     (brd_read_low32(BRD_ICG1_ADDR) & 1u)
 
 /* ---- LCD (ST7789-type, 240x320, RGB565) on SPI4 ------------------------- */
 #define BRD_LCD_SPI_BASE       0x40020400u     /* SPI4 */

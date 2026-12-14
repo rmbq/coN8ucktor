@@ -3,8 +3,8 @@
  * written on the HDSC hc32f46x DDL the vendor firmware uses.
  *
  * Every argument value mirrors a call in NXHOSTP 2.2.0.4 (docs/hardware.md).
- * Struct field names follow hc32f46x_ddl v1.x; if your DDL version names a
- * field differently, keep the value and adapt the name.
+ * Builds against the HC32F460 DDL 2.2.1 (PlatformIO framework-hc32f46x-ddl,
+ * see screen_fw/). Enum values were checked against the vendor binary.
  *
  * Not included (stays your code): GUI, the slave link protocol, USB class.
  */
@@ -50,10 +50,19 @@ void BSP_ClockInit(void)
     mpll.PllrDiv = 2u;
     CLK_MpllConfig(&mpll);
 
+    /* Flash and SRAM wait states before the clock goes up (vendor order) */
     EFM_Unlock();
     EFM_SetLatency(EFM_LATENCY_5);
     EFM_Lock();
-    SRAM_SetWait(5);                  /* as in the vendor code; check against your DDL */
+    PWC_Fcg0PeriphClockCmd(PWC_FCG0_PERIPH_SRAMH | PWC_FCG0_PERIPH_SRAM12 |
+                           PWC_FCG0_PERIPH_SRAM3 | PWC_FCG0_PERIPH_SRAMRET, Enable);
+    sram.u8SramIdx     = 0x0Fu;       /* all blocks */
+    sram.enSramRC      = SramCycle5;  /* binary: {0x0F, 4, 5, 0, 0} */
+    sram.enSramWC      = SramCycle6;
+    sram.enSramEccMode = EccMode0;
+    sram.enSramEccOp   = SramNmi;
+    sram.enSramPyOp    = SramNmi;
+    SRAM_Init(&sram);
 
     CLK_MpllCmd(Enable);
     while (CLK_GetFlagStatus(ClkFlagMPLLRdy) != Set) { }
@@ -67,16 +76,7 @@ void BSP_ClockInit(void)
     CLK_UpllConfig(&upll);
     CLK_UpllCmd(Enable);
     while (CLK_GetFlagStatus(ClkFlagUPLLRdy) != Set) { }
-    CLK_SetUsbClkSource(ClkUsbSrcUpllq);       /* value 0x0B in the binary: 48 MHz */
-
-    PWC_Fcg0PeriphClockCmd(PWC_FCG0_PERIPH_RAMHS | PWC_FCG0_PERIPH_RAM0 |
-                           PWC_FCG0_PERIPH_ECCRAM | PWC_FCG0_PERIPH_RetRAM, Enable);
-    sram.u8SramIdx     = 0x0Fu;    /* all blocks */
-    sram.enSramRC      = SramCycle5;
-    sram.enSramWC      = SramCycle5;  /* binary: {0x0F, 4, 5, 0, 0}; verify enum values */
-    sram.enSramEccMode = EccMode0;
-    sram.enSramEccOp   = SramNmi;
-    SRAM_Init(&sram);
+    CLK_SetUsbClkSource(ClkUsbSrcUpllp);       /* value 0x0B in the binary: UPLLP, 48 MHz */
 }
 
 /* ------------------------------------------------------------------------- */
@@ -164,7 +164,7 @@ void BSP_PwmInit(void)
     stc_timera_compare_init_t c = {0};
 
     PWC_Fcg2PeriphClockCmd(PWC_FCG2_PERIPH_TIMA1 | PWC_FCG2_PERIPH_TIMA2 | PWC_FCG2_PERIPH_TIMA3, Enable);
-    PWC_Fcg0PeriphClockCmd(PWC_FCG0_PERIPH_PTDIS, Enable);   /* AOS, FCG0 bit 17 */
+    PWC_Fcg0PeriphClockCmd(PWC_FCG0_PERIPH_AOS, Enable);     /* FCG0 bit 17 */
 
     PORT_SetFunc((en_port_t)BRD_BUZZER_PIN_PORT, BRD_BUZZER_PIN, (en_port_func_t)BRD_BUZZER_PIN_FUNC, Disable);
     PORT_SetFunc((en_port_t)BRD_LED_PORT, BRD_LED_PIN, (en_port_func_t)BRD_LED_FUNC, Disable);
@@ -242,7 +242,7 @@ static void uart_init(M4_USART_TypeDef *u, uint32_t fcg1,
     c.enDirection    = UsartDataLsbFirst;
     c.enStopBit      = UsartOneStopBit;
     c.enParity       = UsartParityNone;
-    c.enSampleMode   = UsartSamleBit8;
+    c.enSampleMode   = UsartSampleBit8;
     c.enDetectMode   = UsartStartBitFallEdge;
     c.enHwFlow       = UsartRtsEnable;
     USART_UART_Init(u, &c);

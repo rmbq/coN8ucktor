@@ -6,7 +6,7 @@ This folder gives you the hardware layer of the charger, taken from the vendor f
 |---|---|---|
 | `host/board_host.h` | Screen/USB board (DT52048, HC32F460-compatible): every pin, peripheral base, PWM period, memory map | none |
 | `host/lcd_st7789.[ch]` | LCD driver: reset, the vendor init sequence, window, fill, pixel streaming over SPI4 | `board_host.h`, a `lcd_delay_ms()` you provide |
-| `host/bsp_host.[ch]` | Clock, GPIO, SPI4, Timer A (backlight, LED, buzzer), USART1/USART2, USB pins, input-voltage ADC, boot request, watchdog feed | HDSC hc32f46x DDL |
+| `host/bsp_host.[ch]` | Clock, GPIO, SPI4, Timer A (backlight, LED, buzzer), USART1/USART2, USB pins, input-voltage ADC, boot request, watchdog feed | HC32F460 DDL 2.2.1 (builds in `screen_fw/`) |
 | `slave/board_slave.h` | Power board (HC32F030): pins, PWM slot map with pins, mux, LED matrix, memory map | none |
 | `slave/slave_measure.h` | Measurement math: battery voltage, signed current, input voltage, NTC temperature, internal resistance, charge/discharge regulation steps (see `docs/measurement_and_control.md`) | none |
 | (docs) | Talking to the stock power board firmware from your screen firmware: `docs/power_board_protocol.md` (framing in `src/common/link_protocol.[ch]`) | – |
@@ -27,7 +27,7 @@ This folder gives you the hardware layer of the charger, taken from the vendor f
   - the DDL struct field names and enum names in `bsp_host.c` / `bsp_slave.c`;
   - some output-polarity settings for the timers.
 
-  These files were **not compiled**: the HDSC DDL headers were not available here. Expect to fix names against your DDL version. The values are what matter.
+  `bsp_host.c` compiles against HC32F460 DDL 2.2.1 (`screen_fw/`); it has not run on the board yet. `bsp_slave.c` was **not compiled**: expect to fix names against your HC32F030 DDL version. The values are what matter.
 - **Resolved from the HDSC datasheets** (and cross-checked against the code):
   - every PWM pin on both boards (backlight PB12, status LED PB3, buzzer PB1; full slot table in `docs/hardware.md` 2.3);
   - the slot LEDs: a 4 × 4 scanned matrix, driven by `SBSP_LedSet()` / `SBSP_LedScan()`.
@@ -37,7 +37,7 @@ This folder gives you the hardware layer of the charger, taken from the vendor f
 
 ## Getting the DDLs
 
-- Host (DT52048, HC32F460-compatible): HDSC/XHSC **HC32F460** DDL. The vendor used the early `hc32f46x_ddl` (file names `hc32f46x_*.c`).
+- Host (DT52048, HC32F460-compatible): HDSC/XHSC **HC32F460** DDL. The vendor used the early `hc32f46x_ddl` (file names `hc32f46x_*.c`). The PlatformIO project `screen_fw/` pulls DDL 2.2.1 automatically, and the host BSP compiles against it.
 - Slave: HDSC **HC32F030** DDL (`gpio.c`, `bt.c`, `adt.c`, `timer3.c`, `uart.c`, `dmac.c`, `wdt.c`).
 
 Both are published by XHSC (formerly HDSC) on its website and in the Keil device family packs (`HDSC.HC32F460`, `HDSC.HC32F030`).
