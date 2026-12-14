@@ -1,0 +1,209 @@
+# addr	name	comment
+08030130	Reset_Handler	Keil startup: SystemInit then __main
+080301e0	__main	Keil C library entry (scatter-load, then main)
+08021db4	SystemInit	CMSIS SystemInit (RCC clock setup)
+0801e502	main	SystemInit, NVIC_PriorityGroupConfig(NVIC_PriorityGroup_3), create StartTask, start scheduler
+0801e4b0	StartTask	Initial FreeRTOS task: board init, creates application tasks
+080217ce	App_CreateTasks	Creates ADC Task (prio 11), User Task (prio 10), GUI Task (prio 4)
+0802355a	ADC_Task	FreeRTOS task "ADC Task"
+080217b6	User_Task	FreeRTOS task "User Task"
+0800f3ae	GUI_Task	FreeRTOS task "GUI Task"
+08018f9c	xTaskCreateStatic	FreeRTOS
+08019138	vTaskStartScheduler	FreeRTOS
+08021f14	NVIC_PriorityGroupConfig	misc.c
+08021f48	NVIC_Init	misc.c
+0801e548	assert_failed	StdPeriph USE_FULL_ASSERT hook (infinite loop)
+08010370	Boot_ShowBootMessage	Prints "This is N8 Boot!" / "This is N16/N24 Boot!"
+08018fd2	prvInitialiseNewTask	FreeRTOS tasks.c
+08019050	prvAddNewTaskToReadyList	FreeRTOS tasks.c
+08019106	vTaskDelay	FreeRTOS tasks.c
+08019124	vPortYield	portYIELD(): set PENDSVSET in ICSR
+0801918c	ulPortRaiseBASEPRI	BASEPRI = configMAX_SYSCALL_INTERRUPT_PRIORITY (0xB0)
+0801919c	vTaskSuspendAll	FreeRTOS tasks.c
+080191a8	xTaskResumeAll	FreeRTOS tasks.c
+08019234	xTaskGetTickCount	FreeRTOS tasks.c
+0801923c	xTaskIncrementTick	FreeRTOS tasks.c
+080192f8	vTaskSwitchContext	FreeRTOS tasks.c (port-optimised task selection, CLZ)
+0801933a	vTaskPlaceOnEventList	FreeRTOS tasks.c
+08019356	xTaskRemoveFromEventList	FreeRTOS tasks.c
+080193ba	vTaskInternalSetTimeOutState	FreeRTOS tasks.c
+080193c8	xTaskCheckForTimeOut	FreeRTOS tasks.c
+0801940e	vTaskMissedYield	FreeRTOS tasks.c
+08019418	prvIdleTask	FreeRTOS tasks.c
+0801947e	prvResetNextTaskUnblockTime	FreeRTOS tasks.c
+08019498	prvAddCurrentTaskToDelayedList	FreeRTOS tasks.c
+08019980	pxPortInitialiseStack	FreeRTOS port.c (ARM_CM3)
+080199b0	xPortStartScheduler	FreeRTOS port.c
+080199d6	vPortEnterCritical	FreeRTOS port.c
+080199ee	vPortExitCritical	FreeRTOS port.c
+08019a00	xPortSysTickHandler	SysTick vector -> FreeRTOS tick
+08019a26	vPortSetupTimerInterrupt	SysTick LOAD/CTRL=7
+0801ec68	xPortPendSVHandler	PendSV vector -> context switch
+0801ecae	vPortSVCHandler	SVC vector -> start first task
+0801ecce	prvPortStartFirstTask	FreeRTOS port.c
+0801e420	vListInitialise	FreeRTOS list.c
+0801e43a	vListInitialiseItem	FreeRTOS list.c
+0801e440	vListInsertEnd	FreeRTOS list.c
+0801e458	vListInsert	FreeRTOS list.c
+0801e48a	uxListRemove	FreeRTOS list.c
+0801e4f2	vApplicationGetIdleTaskMemory	static idle task TCB/stack
+08024924	xQueueGenericReset	FreeRTOS queue.c
+08024994	xQueueGenericCreateStatic	FreeRTOS queue.c
+080249a8	prvInitialiseNewQueue	FreeRTOS queue.c
+080249cc	xQueueGenericSendFromISR	FreeRTOS queue.c
+08024a24	xQueueReceive	FreeRTOS queue.c
+08024b4a	prvCopyDataToQueue	FreeRTOS queue.c
+08024b9e	prvCopyDataFromQueue	FreeRTOS queue.c
+08024bc4	prvUnlockQueue	FreeRTOS queue.c
+08024c30	prvIsQueueEmpty	FreeRTOS queue.c
+0801155c	memcpy	__aeabi_memcpy
+0801157c	__aeabi_memcpy4	word-aligned memcpy
+080135b0	memset	__aeabi_memset
+08011756	_printf_core	vsprintf engine ("(null)" for NULL %s)
+08011884	sprintf	sprintf(buf, fmt, ...)
+08013d08	GUI_Lock	emWin GUI_LOCK()
+08013ed8	GUI_Unlock	emWin GUI_UNLOCK()
+08013db8	GUI_ALLOC_LockH	emWin handle lock
+08013ea8	GUI_ALLOC_UnlockH	emWin handle unlock
+08019a48	WM_H2P	emWin window handle to pointer
+08019a64	WM__SendMessage	emWin window message dispatch
+080114a4	WM_SetFocus	emWin (WM_SET_FOCUS=0x1E, WM_NOTIFY_CHILD_HAS_FOCUS=0x20)
+080113e4	WM_DefaultProc	emWin
+08012480	GUI_SetColor	emWin
+08012496	GUI_SetBkColor	emWin
+08012460	GUI_SetFont	emWin (returns previous font)
+0800ef56	GUI_DrawWithColor	sets color, draws, restores
+0801976c	GUI_Init	emWin init (GUI_X_Config/LCD_X_Config)
+08019844	GUI_Exec1	emWin: execute pending callbacks/redraws
+08012194	Checksum32	sum of 32-bit words (used for slave image verify)
+08011efa	SlaveUpdate_Process	Host->slave firmware update state machine (cmds 0xD0,0xD2,0xF0,0xF2,0xF4,0xF6,0xFC)
+08011b86	SlaveLink_SendFrame	frame[0]=2 (src), frame[1]=dst; encode + DMA send; set reply timeout
+08011b78	SlaveUpdate_Wait	wait timeout then go to state
+08012aa4	Charger_GetStatus	snapshot of charger status for UI
+0801ae26	Link_PutByte	byte-stuffing: 0xAA is sent twice
+0801ae38	Link_EncodeFrame	0xAA, (src<<4)|dst, len, payload, sum8
+0801aea4	Link_ParseByte	receive state machine (sync/addr/len/data/chk)
+0801aca4	PcLink_HandleFrame	dispatch PC (ISD Go) commands received over USB HID
+0801ac66	PcLink_SendReply	USB EP1 IN 64-byte report
+0801ad94	PcLink_Poll	drain USB HID RX buffer into Link_ParseByte
+08012652	PcCmd_TestLink	cmd 0x00 -> "NXHOST" id reply
+08012764	PcCmd_SetSerial	cmd 0xAC -> store 6 bytes + 0xAA55 to settings flash, reply 0xAD
+080127b0	PcCmd_Rename	cmd 0xC0 -> rename device (8 chars), reply 0xC1
+080127e2	PcCmd_SetOption	cmd 0xC2 'Z' -> option/beeper settings, reply 0xC3
+08012834	PcCmd_GetUID	cmd 0xC8 -> 96-bit unique ID, reply 0xC9
+08011a8a	PcCmd_GetChannel	cmd 0xDE -> per-channel status block (0x28 bytes/channel), reply 0xDF
+0801267a	PcCmd_QueryDevice	cmd 0xE0 -> device info ("NXHOST", versions, serial), reply 0xE1
+08012730	PcCmd_SetFactory	cmd 0xEE -> store factory word, reply 0xEF
+08012882	PcCmd_AppUpdate	cmd 0xF0 0xAC -> reply 0xF1 then reboot into bootloader (BKP magic 0x1234)
+080128b6	PcCmd_RebootToApp	cmd 0xFC 0xCA -> reply 0xFD then reboot (BKP magic 0x5678)
+0801ac8e	PcCmd_GuiQuery	cmd 0xFE -> GUI state query, reply 0xFF
+0801259e	Boot_SetMagic	write boot request magic to backup registers
+0801b1d8	SlaveLink_DmaSend	start USART3 TX DMA
+0801b272	SlaveLink_PollRx	drain USART3 RX DMA ring into parser
+08020106	SlaveLink_RxByte	feed one byte from slave link
+0801af78	PcUart_Init	USART1 + DMA init
+0801b004	SlaveUart_Init	USART3 + DMA init
+0801b090	PcUart_GpioInit	USART1 pins
+0801b134	SlaveUart_GpioInit	USART3 pins
+0802354a	ADC_DMA_Init	ADC1 + DMA1 channel 1 setup
+08023506	DMA1_Channel1_IRQHandler	ADC DMA complete -> queue to ADC_Task
+0802ffac	USB_LP_CAN1_RX0_IRQHandler	USB low-priority interrupt
+08021df2	SetSysClock	PLL configuration
+08019e14	rcc_assert	assert_failed(__FILE__ stm32f10x_rcc.c)
+08019e1c	RCC_RTCCLKCmd	stm32f10x_rcc.c line 865
+08019e34	RCC_GetClocksFreq	stm32f10x_rcc.c
+08019e9e	RCC_AHBPeriphClockCmd	stm32f10x_rcc.c line 1073
+08019ed4	RCC_APB2PeriphClockCmd	stm32f10x_rcc.c line 1104
+08019f06	RCC_APB1PeriphClockCmd	stm32f10x_rcc.c line 1135
+08019f42	RCC_APB2PeriphResetCmd	stm32f10x_rcc.c line 1194
+08019f74	RCC_APB1PeriphResetCmd	stm32f10x_rcc.c line 1225
+08019fb8	RCC_GetFlagStatus	stm32f10x_rcc.c line 1338
+0801a0d4	SPI_I2S_DeInit	stm32f10x_spi.c
+0801a13e	SPI_Init	stm32f10x_spi.c
+0801a262	SPI_Cmd	stm32f10x_spi.c
+0801a348	GPIO_Init	stm32f10x_gpio.c
+0801a488	GPIO_StructInit	stm32f10x_gpio.c
+0801a498	GPIO_ReadInputDataBit	stm32f10x_gpio.c
+0801c2de	BKP_WriteBackupRegister	stm32f10x_bkp.c
+0801c3a6	BKP_ReadBackupRegister	stm32f10x_bkp.c
+0802047a	FLASH_Unlock	stm32f10x_flash.c (KEY1 0x45670123)
+0802048e	FLASH_Lock	stm32f10x_flash.c
+0802049c	FLASH_ErasePage	stm32f10x_flash.c
+08021f14	NVIC_PriorityGroupConfig	misc.c
+08021f48	NVIC_Init	misc.c
+0802174c	IWDG_Setup	independent watchdog init
+080231f6	IWDG_ReloadCounter	stm32f10x_iwdg.c (watchdog kick)
+080121b6	Buzzer_TimInit	TIM1 PWM for buzzer
+080122dc	Buzzer_PlayMelody	select melody 0..13
+08019518	Board_GpioInit	keys, LEDs, backlight PWM pins
+08019674	Backlight_SetDuty	TIM3 compare
+080196a0	Led_Breathe	breathing LED via TIM4 compare (0..1600)
+080198a8	Key_IsPressed	read key GPIO
+080198d2	Key_GpioInit	key inputs
+08021780	Board_Init	all board peripherals
+08021d32	Board_DetectModel	read model from slave; set charge current limit
+0801ac50	Usb_Init	USB FS device init (HID)
+08012a10	Lang_GetString	language string table lookup (8 languages, 58 strings)
+08010fc4	Lcd_Init	SPI1 LCD controller init
+08018ac4	SelfCheck_Screen	"Self-Checking" UI
+08018890	SlaveUpdating_Screen	"Slave is Updating" UI
+080183bc	Menu_FactorySettings	Factory/Calibration/Debug/Input Sn menu
+08016196	Error_Screen	error code display
+0802e470	WWDG_IRQHandler	vector 16 (IRQ0)
+0802e474	PVD_IRQHandler	vector 17 (IRQ1)
+0802e478	TAMPER_IRQHandler	vector 18 (IRQ2)
+0802e47c	RTC_IRQHandler	vector 19 (IRQ3)
+0802e480	FLASH_IRQHandler	vector 20 (IRQ4)
+0802e484	RCC_IRQHandler	vector 21 (IRQ5)
+0802e488	EXTI0_IRQHandler	vector 22 (IRQ6)
+0802e48c	EXTI1_IRQHandler	vector 23 (IRQ7)
+0802e490	EXTI2_IRQHandler	vector 24 (IRQ8)
+0802e494	EXTI3_IRQHandler	vector 25 (IRQ9)
+0802e498	EXTI4_IRQHandler	vector 26 (IRQ10)
+0802e49c	DMA1_Channel2_IRQHandler	vector 28 (IRQ12)
+0802e4a0	DMA1_Channel3_IRQHandler	vector 29 (IRQ13)
+0802e4a4	DMA1_Channel4_IRQHandler	vector 30 (IRQ14)
+0802e4a8	DMA1_Channel5_IRQHandler	vector 31 (IRQ15)
+0802e4ac	DMA1_Channel6_IRQHandler	vector 32 (IRQ16)
+0802e4b0	DMA1_Channel7_IRQHandler	vector 33 (IRQ17)
+0802e4b4	ADC1_2_IRQHandler	vector 34 (IRQ18)
+0802e4b8	USB_HP_CAN1_TX_IRQHandler	vector 35 (IRQ19)
+0802e4bc	CAN1_RX1_IRQHandler	vector 37 (IRQ21)
+0802e4c0	CAN1_SCE_IRQHandler	vector 38 (IRQ22)
+0802ffb0	EXTI9_5_IRQHandler	vector 39 (IRQ23)
+0802e4c4	TIM1_BRK_IRQHandler	vector 40 (IRQ24)
+0802e4c8	TIM1_UP_IRQHandler	vector 41 (IRQ25)
+0802e4cc	TIM1_TRG_COM_IRQHandler	vector 42 (IRQ26)
+0802e4d0	TIM1_CC_IRQHandler	vector 43 (IRQ27)
+0802e4d4	TIM2_IRQHandler	vector 44 (IRQ28)
+0802e4d8	TIM3_IRQHandler	vector 45 (IRQ29)
+0802e4dc	TIM4_IRQHandler	vector 46 (IRQ30)
+0802e4e0	I2C1_EV_IRQHandler	vector 47 (IRQ31)
+0802e4e4	I2C1_ER_IRQHandler	vector 48 (IRQ32)
+0802e4e8	I2C2_EV_IRQHandler	vector 49 (IRQ33)
+0802e4ec	I2C2_ER_IRQHandler	vector 50 (IRQ34)
+0802e4f0	SPI1_IRQHandler	vector 51 (IRQ35)
+0802e4f4	SPI2_IRQHandler	vector 52 (IRQ36)
+0802e4f8	USART1_IRQHandler	vector 53 (IRQ37)
+0802e4fc	USART2_IRQHandler	vector 54 (IRQ38)
+0802e500	USART3_IRQHandler	vector 55 (IRQ39)
+0802ffb2	EXTI15_10_IRQHandler	vector 56 (IRQ40)
+0802e504	RTCAlarm_IRQHandler	vector 57 (IRQ41)
+0802ffb4	USBWakeUp_IRQHandler	vector 58 (IRQ42)
+0802e508	TIM8_BRK_IRQHandler	vector 59 (IRQ43)
+0802e50c	TIM8_UP_IRQHandler	vector 60 (IRQ44)
+0802e510	TIM8_TRG_COM_IRQHandler	vector 61 (IRQ45)
+0802e514	TIM8_CC_IRQHandler	vector 62 (IRQ46)
+0802e518	ADC3_IRQHandler	vector 63 (IRQ47)
+0802e51c	FSMC_IRQHandler	vector 64 (IRQ48)
+0802e520	SDIO_IRQHandler	vector 65 (IRQ49)
+0802e524	TIM5_IRQHandler	vector 66 (IRQ50)
+0802e528	SPI3_IRQHandler	vector 67 (IRQ51)
+0802e52c	UART4_IRQHandler	vector 68 (IRQ52)
+0802e530	UART5_IRQHandler	vector 69 (IRQ53)
+0802e534	TIM6_IRQHandler	vector 70 (IRQ54)
+0802e538	TIM7_IRQHandler	vector 71 (IRQ55)
+0802e53c	DMA2_Channel1_IRQHandler	vector 72 (IRQ56)
+0802e540	DMA2_Channel2_IRQHandler	vector 73 (IRQ57)
+0802e544	DMA2_Channel3_IRQHandler	vector 74 (IRQ58)
+0802e548	DMA2_Channel4_5_IRQHandler	vector 75 (IRQ59)

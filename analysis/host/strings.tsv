@@ -1,0 +1,272 @@
+0800bb64	0%d:0%d:0%d	0800ba90@Ui_DrawElapsedTime,
+0800bb70	0%d:0%d:%d	0800baa6@Ui_DrawElapsedTime,
+0800bb7c	0%d:%d:0%d	0800bac6@Ui_DrawElapsedTime,
+0800bb88	0%d:%d:%d	0800badc@Ui_DrawElapsedTime,
+0800bb94	%d:0%d:0%d	0800bb00@Ui_DrawElapsedTime,
+0800bba0	%d:0%d:%d	0800bb16@Ui_DrawElapsedTime,
+0800bbac	%d:%d:0%d	0800bb36@Ui_DrawElapsedTime,
+0800bbb8	%d:%d:%d	0800bb4c@Ui_DrawElapsedTime,
+0800bc74	0.0%dV	0800bbf8@Ui_DrawVoltage,
+0800bc7c	0.%d%dV	0800bc28@Ui_DrawVoltage,
+0800bc84	%d.%d%dV	0800bc5c@Ui_DrawVoltage,
+0800c1e8	0.0%dV / 0.0%dA	0800bce6@Ui_DrawVoltageCurrent,
+0800c1f8	0.0%dV / 0.%dA	0800bd14@Ui_DrawVoltageCurrent,
+0800c208	0.0%dV / %d.%dA	0800bd46@Ui_DrawVoltageCurrent,
+0800c218	0.0%dV / -0.0%dA	0800bd78@Ui_DrawVoltageCurrent,
+0800c22c	0.0%dV / -0.%dA	0800bda6@Ui_DrawVoltageCurrent,
+0800c23c	0.0%dV / -%d.%dA	0800bdd8@Ui_DrawVoltageCurrent,
+0800c250	0.%d%dV / 0.0%dA	0800be36@Ui_DrawVoltageCurrent,
+0800c264	0.%d%dV / 0.%dA	0800be7a@Ui_DrawVoltageCurrent,
+0800c274	0.%d%dV / %d.%dA	0800bed2@Ui_DrawVoltageCurrent,
+0800c288	0.%d%dV / -0.0%dA	0800bf1e@Ui_DrawVoltageCurrent,
+0800c29c	0.%d%dV / -0.%dA	0800bf62@Ui_DrawVoltageCurrent,
+0800c2b0	0.%d%dV / -%d.%dA	0800bfba@Ui_DrawVoltageCurrent,
+0800c2c4	%d.%d%dV / 0.0%dA	0800c01c@Ui_DrawVoltageCurrent,
+0800c2d8	%d.%d%dV / 0.%dA	0800c06c@Ui_DrawVoltageCurrent,
+0800c2ec	%d.%d%dV / %d.%dA	0800c0ca@Ui_DrawVoltageCurrent,
+0800c300	%d.%d%dV / -0.0%dA	0800c122@Ui_DrawVoltageCurrent,
+0800c314	%d.%d%dV / -0.%dA	0800c172@Ui_DrawVoltageCurrent,
+0800c328	%d.%d%dV / -%d.%dA	0800c1d0@Ui_DrawVoltageCurrent,
+0800e83c	%s / %d.%dA	0800def8@Ui_DrawChannelDetail,
+0800e848	%d.%dV / %d.%dW	0800df68@Ui_DrawChannelDetail,
+0800e858	%dmAh	0800e138@Ui_DrawChannelDetail,
+0800e860	%dmAh / %d%%	0800e11a@Ui_DrawChannelDetail,
+0800e870	-%dmAh / %d%%	0800e152@Ui_DrawChannelDetail,
+0800e880	%dm%s/ %d%s	0800e1de@Ui_DrawChannelDetail,
+08010f48	Error:	080105b8@Boot_ShowBootMessage,0801062e@Boot_ShowBootMessage,
+08010f50	This is N16/N24 Boot!	080105b4@Boot_ShowBootMessage,
+08010f68	This is N8 Boot!	0801062a@Boot_ShowBootMessage,
+080118a8	(null)	080117d0@_printf_core,
+08013544	Li-Ion	08012ce0@Menu_FmtBatteryType,
+0801354c	LiFePO4	08012cf0@Menu_FmtBatteryType,
+0801355c	Eneloop	08012d10@Menu_FmtBatteryType,
+08013580	%d.%d%s	08012d98@Menu_FmtCurrent,
+08013fe4	Eneloop	08013f94@Ui_FmtBatteryType,
+08013ff4	LiFePO4/Li-Ion	08013fca@Ui_FmtBatteryType,
+08014220	%dmAh	08014126@Ui_FmtCapacity,
+08014228	%d.%02dAh	0801414c@Ui_FmtCapacity,
+08014234	%d.%dAh	08014178@Ui_FmtCapacity,
+08014244	-%dmAh	080141a4@Ui_FmtCapacity,
+0801424c	-%d.%02dAh	080141ca@Ui_FmtCapacity,
+08014258	-%d.%dAh	080141f6@Ui_FmtCapacity,
+08014264	-%dAh	0801420e@Ui_FmtCapacity,
+080142d0	%02d:%02d:%02d	080142c4@Ui_FmtTimeHMS,
+080142f8	%dm%s	080142ee@Ui_FmtMinutes,
+08014354	%dm%s / %d%s	08014338@Ui_FmtMinutesPercent,
+080143d8	%d.%02dV / %d.%02dA	080143aa@Ui_FmtVoltCurrent,
+080143ec	%d.%02dV / -%d.%02dA	080143cc@Ui_FmtVoltCurrent,
+08014a0c	%dmWh / %dmW	080149f4@Detail_DrawEnergyPower,
+08014afc	%dmWh	08014a3c@Detail_DrawEnergy,08014ad4@Detail_DrawDischargeEnergy,08014a80@Detail_DrawChargeEnergy,
+08014bac	%dmWh / %dmWh	08014ae4@Detail_DrawDischargeEnergy,08014a90@Detail_DrawChargeEnergy,08014b88@Detail_DrawEnergyPair,
+08014bf4	%dmAh / %dmAh	08014bd8@Detail_DrawCapacityPair,
+08014c78	%d.%02dV	08014c36@Detail_DrawVoltageRise,08014382@Ui_FmtVoltCurrent,
+08014c84	 / -%sV	08014c48@Detail_DrawVoltageRise,
+08014c8c	 / NoRise	08014c56@Detail_DrawVoltageRise,
+08014dc0	%d / %d	08014da6@Detail_DrawCycleCount,
+08014e30	Li-Ion	08013f5e@Ui_FmtBatteryType,08014de4@Ui_FmtChemistry,
+08014e38	LiFePO4	08013f70@Ui_FmtBatteryType,08014df0@Ui_FmtChemistry,
+08014e48	NiMH !!!	08014e08@Ui_FmtChemistry,
+08014e54	Li-Ion/LiFePO4	08014e14@Ui_FmtChemistry,
+08016378	OverCapacity	0801609c@?,
+08016388	%d.%dV  <%d.%d-%d.%dV>	08016280@Error_Screen,
+080163a0	No Calibration(100)	08016292@Error_Screen,
+080163b4	Error=%04d	080162ac@Error_Screen,
+080163c0	Unlock Error!	080162be@Error_Screen,
+080163d0	H & S mismatching	080162d2@Error_Screen,
+080163e4	SelfCheck ERR	080162e4@Error_Screen,
+080163f4	Unknow Err(214)	080162f2@Error_Screen,
+0801806c	%d.%d.%d.%d	08017e20@About_Callback,08017e4e@About_Callback,08017e72@About_Callback,08017e9e@About_Callback,08017ec2@About_Callback,08017eee@About_Callback,
+08018078	%02d%02d%02d%02d%04d	08017f18@About_Callback,
+08018670	0123456789ABCDEF	08018148@Unlock_DrawCode,0801853a@Menu_FactorySettings,
+08018684	%02d%02d%02d%02d%04d-%05d	080181a8@Unlock_CheckKey,
+080186a0	Language Unlock	0801849a@Menu_FactorySettings,
+080186b0	Calibration	080184ac@Menu_FactorySettings,
+080186bc	Debug	080184be@Menu_FactorySettings,
+080186c4	Input Sn	08018512@Menu_FactorySettings,
+080186d0	Input unlock key\n%s	08018560@Menu_FactorySettings,
+08018a3f	 Slave is Updating	
+08018a54	Don't Insert Battery	080189aa@SlaveUpdating_Screen,
+08018db8	Self-Checking Ok	08018bca@SelfCheck_Screen,
+08018dcc	Err: 0x%x %x %x	08018c8e@SelfCheck_Screen,
+08018ddc	Self-Checking	08018ce6@SelfCheck_Screen,
+08018dec	Don't Insert Battery	08018d00@SelfCheck_Screen,
+0801a050	E:\ISDT_Work_New\N8_16_24\Software\Host\App\STM32F10x_StdPeriph_Lib_V3.5.0\Libraries\STM32F10x_StdPeriph_Driver\src\stm32f10x_rcc.c	08019e14@rcc_assert,
+0801a2c3	@E:\ISDT_Work_New\N8_16_24\Software\Host\App\STM32F10x_StdPeriph_Lib_V3.5.0\Libraries\STM32F10x_StdPeriph_Driver\src\stm32f10x_spi.c	
+0801a823	@E:\ISDT_Work_New\N8_16_24\Software\Host\App\STM32F10x_StdPeriph_Lib_V3.5.0\Libraries\STM32F10x_StdPeriph_Driver\src\stm32f10x_gpio.c	
+0801bfab	@E:\ISDT_Work_New\N8_16_24\Software\Host\App\STM32F10x_StdPeriph_Lib_V3.5.0\Libraries\STM32F10x_StdPeriph_Driver\src\stm32f10x_tim.c	
+0801c23b	BE:\ISDT_Work_New\N8_16_24\Software\Host\App\STM32F10x_StdPeriph_Lib_V3.5.0\Libraries\STM32F10x_StdPeriph_Driver\src\stm32f10x_pwr.c	
+0801c487	@E:\ISDT_Work_New\N8_16_24\Software\Host\App\STM32F10x_StdPeriph_Lib_V3.5.0\Libraries\STM32F10x_StdPeriph_Driver\src\stm32f10x_bkp.c	
+0801e274	Factory Setting	0801e1a8@MenuFactory_GetTitle,
+0801e284	Language Unlock	0801e1da@?,
+0801e294	Calibration	0801e1da@?,
+0801e54c	Start Task	0801e522@main,
+0801fbf4	E:\ISDT_Work_New\N8_16_24\Software\Host\App\STM32F10x_StdPeriph_Lib_V3.5.0\Libraries\STM32F10x_StdPeriph_Driver\src\stm32f10x_dma.c	0801fb26@DMA_ITConfig,0801fb3a@DMA_ITConfig,0801fb4c@DMA_ITConfig,0801fb88@dma_assert2,
+0801ff78	E:\ISDT_Work_New\N8_16_24\Software\Host\App\STM32F10x_StdPeriph_Lib_V3.5.0\Libraries\STM32F10x_StdPeriph_Driver\src\stm32f10x_usart.c	0801fca8@USART_DeInit,
+080205c8	E:\ISDT_Work_New\N8_16_24\Software\Host\App\STM32F10x_StdPeriph_Lib_V3.5.0\Libraries\STM32F10x_StdPeriph_Driver\src\stm32f10x_flash.c	0802053e@flash_assert,
+08021854	ADC Task	080217ec@App_CreateTasks,
+08021860	User Task	0802180c@App_CreateTasks,
+0802186c	GUI Task	08021830@App_CreateTasks,
+08021fe0	E:\ISDT_Work_New\N8_16_24\Software\Host\App\STM32F10x_StdPeriph_Lib_V3.5.0\Libraries\STM32F10x_StdPeriph_Driver\src\misc.c	08021f36@NVIC_PriorityGroupConfig,08021f5c@NVIC_Init,08021f6a@NVIC_Init,08021f78@NVIC_Init,
+0802297b	@E:\ISDT_Work_New\N8_16_24\Software\Host\App\STM32F10x_StdPeriph_Lib_V3.5.0\Libraries\STM32F10x_StdPeriph_Driver\src\stm32f10x_exti.c	
+08023217	@E:\ISDT_Work_New\N8_16_24\Software\Host\App\STM32F10x_StdPeriph_Lib_V3.5.0\Libraries\STM32F10x_StdPeriph_Driver\src\stm32f10x_iwdg.c	
+080237e7	@E:\ISDT_Work_New\N8_16_24\Software\Host\App\STM32F10x_StdPeriph_Lib_V3.5.0\Libraries\STM32F10x_StdPeriph_Driver\src\stm32f10x_dac.c	
+0802489f	@E:\ISDT_Work_New\N8_16_24\Software\Host\App\STM32F10x_StdPeriph_Lib_V3.5.0\Libraries\STM32F10x_StdPeriph_Driver\src\stm32f10x_adc.c	
+08026bdc	Battery Type	
+08026bec	Current	
+08026bf4	Start	
+08026c0c	Settings	
+08026c18	Backlight	
+08026c24	Buzzer	
+08026c2c	About	
+08026c34	Charging	
+08026c44	Middle	
+08026c64	Language	
+08026c70	Charge	
+08026c78	Storage	
+08026c80	Discharge	
+08026c8c	Cycle	
+08026ca4	Disable	
+08026cac	Enable	
+08026cb4	Warning	
+08026cbc	Error	
+08026cc4	Confirm	
+08026ccc	Battery type wrong!	
+08026ce0	Self-check failed!	
+08026cf4	Self-checking\nDo not connect the battery.	
+08026d20	Battery polarity connected\nwrong!	
+08026d44	Overheating protection!	
+08026d5c	Task Timeout!	
+08026d6c	Unknown Error!	
+08026d7c	System self-checking	
+08026d94	Self-checking OK	
+08026da8	Unlock Language	
+08026db8	Voltage Calibration	
+08026dcc	Factory Setting	
+08026ddc	Battery Reverse	
+08026dec	Auto Charge	
+08026df8	Activation Charge	
+08026e0c	Input Power Limit	
+08026e20	Self Check	
+08026e2c	Cycle Display	
+08026e3c	Battery capacity limit protection\ncontinue charging?	
+08026e74	Input voltage out of range	
+08026e90	Activation	
+08026e9c	Analysis	
+08026ea8	Cycles	
+08026eb4	Charge Done	
+08026ec0	Storaging	
+08026ecc	Storage Done	
+08026edc	Discharging	
+08026ee8	Dis Done	
+08027310	Unlock language	
+08027320	Voltage calibration	
+08027778	Strom Einstellung	
+0802778c	Vorgang starten	
+080277b4	Systemeinstellung	
+080277c8	LCD-Helligkeit	
+080277e4	Systeminformationen	
+08027800	Niedrig	
+08027808	Mittel	
+08027828	Sprache	
+08027830	Laden	
+08027838	Lagern	
+08027840	Entladen	
+08027860	Warnhinweis	
+0802786c	Fehler	
+0802787a	tigen	
+08027880	Falscher Akku-Typ!	
+08027894	Selbstdiagnose fehlgeschlagen!	
+080278ec	Akku ist verpolt\nangeschlossen!	
+0802790e	berhitzungsschutz!	
+0802792e	ber dem\nZeitlimit!	
+08027944	Unbekannter Fehler!	
+08027958	System-Selbstdiagnose	
+08027970	Selbstdiagnose ohne Fehler	
+0802798c	Werkseinstellung	
+080279b8	auto Laden	
+080279c4	Aktivierung	
+080279d0	Leistungsgrenze	
+080279f4	Zyklusanzeige	
+08027a15	tsbegrenzungsschutz\nLaden fortsetzen?	
+08027a51	erhalb \ndes Bereichs	
+08027a68	Analyse	
+08027a78	Laden fertig	
+08027a88	Lagerung	
+08027a94	Lagern beendet	
+08027aa4	Entladen fertig	
+08027ab4	Type d'accu	
+08027ac3	glage du courant	
+08027ad4	Commencer la tache	
+08027af4	Travail	
+08027b20	Volume	
+08027b28	Informations	
+08027b38	Chargement	
+08027b44	Faible	
+08027b64	Langue	
+08027b6c	Stockage	
+08027b7b	charge	
+08027b8c	Attention	
+08027b98	Erreur	
+08027ba0	Confirmer	
+08027bac	Mauvais type d'accumulateur!	
+08027bcc	Auto diagnostique erreur!	
+08027be8	Verification ne pas connecter\nl'accumulateur	
+08027c2a	 d'un\naccumulateur!	
+08027c40	Protection surchauffe!	
+08027c7c	Erreur inconnue!	
+08027c90	Auto-test	
+08027cb7	glage d'usine	
+08027cc8	Batterie inverse	
+08027cdc	Autocharge	
+08027ce8	Charge d'activation	
+08027cfc	limite de puissance	
+08027d18	rification	
+08027d24	Affichage du cycle	
+08027d72	 charger?	
+08027d8c	e hors plage	
+08027d9c	Activer	
+08027db8	Ch. de stockage	
+08027dc8	Stockage term.	
+08027ddb	chargement	
+08027dfc	Bateria	
+08027e04	Corriente	
+08027e18	Atras	
+08027e28	Ajustes del sistema	
+08027e3c	Retroiluminacion	
+08027e50	Volumen	
+08027e58	Informacion SO	
+08027e68	Cargando	
+08027e7c	Medio	
+08027e8c	Parar	
+08027e94	Idioma	
+08027e9c	Carga	
+08027ea4	Almacenar	
+08027eb0	Descarga	
+08027ec8	Advertencia	
+08027ed8	Problema Bateria!	
+08027eec	AutoTest fallido!	
+08027f00	AutoTest en curso NO conecte\n la bateria	
+08027f2c	Polaridad de bateria inversa!	
+08027f4c	Proteccion sobretemperatura!	
+08027f6c	Tiempo maximo de tarea\nalcanzado!	
+08027f90	Error desconocido!	
+08027fa4	AutoTest	
+08027fb0	Test realizado con Exito	
+08027fd9	brica	
+08027fe7	a inversa	
+08028023	mite de potencia	
+08028034	auto chequeo	
+08028044	Pantalla de ciclo	
+08028095	a la carga?	
+080280bc	 \nfuera de rango	
+080280e0	lisis	
+080280e8	Ciclos	
+080280f0	Carga Fin	
+08028104	Almacenam. Fin	
+08028114	Descargando	
+08028120	Descarga Fin	
+08028ac7	<0000000000<	
+0802e7a0	Li-lon	
+0802e7c8	Eneloop	
+0802f648	English	08013590@?,
+0802f67c	Deutsch	080135a0@?,

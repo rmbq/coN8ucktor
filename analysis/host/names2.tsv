@@ -1,0 +1,899 @@
+# ---- UI: main screen values / channel list (0x0800B8E8..) ----
+0800b8e8	Ui_DrawGradientText	text with 15-step colour gradient
+0800b930	Ui_LogoWin_Callback	emWin window callback of the start-up logo
+0800b9fa	Ui_ShowLogoScreen	create 240x320 window and 500 ms timer
+0800ba3a	Ui_DrawElapsedTime	h:mm:ss of a channel
+0800bbc4	Ui_DrawVoltage	animated voltage text of a channel
+0800bc90	Ui_DrawVoltageCurrent	"V / A" text of a channel
+0800c33c	Ui_AnyBoardFlagSet	
+0800c35e	Ui_CountSelectedChannels	
+0800c37e	Ui_CountActiveChannels	
+0800c3a2	Ui_RefreshChannelMasks	
+0800c3ee	Ui_ResetChannelFlags	
+0800c44e	Ui_FirstSelectedChannel	
+0800c470	Ui_FirstCursorChannel	
+0800c492	Ui_FirstActiveChannel	
+0800c4b4	Ui_LastActiveChannel	
+0800c4e6	Ui_ActiveMaskFrom	
+0800c4f6	Ui_SelectedMaskFrom	
+0800c506	Ui_ChannelToRow	
+0800c522	Ui_RowToChannel	
+0800c53e	Ui_UpdateScroll	
+0800c680	Ui_SyncChannelLayout	channel count = boards * 8
+0800ca06	Ui_PrevActiveChannel	
+0800caee	Ui_NextActiveChannel	
+0800cbe2	Ui_DrawPercentText	
+0800cc2a	Ui_DrawBatteryGauge	gauge bars at 20/45/70/95 %
+0800ccca	Ui_DrawEmptyRow	
+0800cd2a	Ui_DrawRowLabel	
+0800cd88	Ui_DrawChannelRow	
+0800ce3a	Ui_DrawRowNoBattery	
+0800ce8a	Charger_NoneRunning	1 when no channel is charging/discharging
+0800cee0	Ui_CountFinishedChannels	
+0800cf34	Ui_SelectChannel	
+0800d0b8	Ui_SelectChannel2	
+0800d232	Ui_DrawChannelList	
+0800d540	Ui_DrawChannelListCompact	
+0800d7c8	Ui_DrawCursor	
+0800d8de	Ui_DrawCursorCompact	
+0800d988	Ui_DrawHeader	
+0800da24	Ui_DrawStatusBar	
+0800dd44	Ui_ClearValueBox	
+0800dd88	Ui_DrawChannelDetail	capacity, energy, power texts
+0800e218	Ui_DrawSummaryBars	
+0800e5b2	Ui_RedrawSummary	
+0800e5ca	Ui_DrawTitle	
+0800e5fe	Ui_ClearTitle	
+0800e666	Ui_ClearFooter	
+0800e694	Ui_HasActiveAbove	
+0800e6c4	Ui_HasActiveBelow	
+0800e700	Ui_DrawScrollArrows	
+0800e77c	Ui_DrawMainScreen	
+0800e824	Ui_DrawMainScreenCompact	
+0800e894	Ui_ClearGradient	
+0800e8a0	Ui_BuildGradient	15-step palette between two colours
+0800e926	Text_GetHeight	lines * font height
+0800e956	strlen	
+0800e96c	Text_DrawInRect	
+0800eaa0	Text_DrawAligned	
+0800ed8c	Text_DrawGradientAligned	
+0800ef78	Text_DrawWrapped	
+0800f0d2	WM_RestartTimer	set period and restart an emWin timer
+0800f0d8	WM_RestartTimer2	
+0800f108	Ui_DeleteAllWindows	
+0800f134	Ui_RestorePrevScreen	
+0800f13e	Ui_GoBack	
+0800f152	Gui_ShowScreen	request screen change (id, arg)
+0800f168	Gui_Draw	perform pending screen change, create screen windows
+0800f276	Gui_KeyScan	key events -> beeps and window messages
+0800f318	Gui_UpdateProgress	slave update progress value
+0800f390	Ui_ProgressActive	
+# ---- GUI task helpers, job control, LCD (0x0800F3AE..) ----
+0800f460	absdiff	
+0800f46c	GuiRemote_Active	
+0800f486	Vin_InRange	
+0800f498	GuiRemote_GpioInit	
+0800f49e	nop_0800f49e	
+0800f4a0	GuiRemote_Query1	
+0800f4d6	Gui_Query	state snapshot for PC cmd 0xFE
+0800f50c	Gui_RemoteInit	
+0800f514	Gui_RemoteLatch	
+0800f52c	Gui_Step	GUI mode state machine
+0800f6f0	WM_DeleteWindow	emWin
+0800f6f6	WM_DeleteWindow_body	
+0800fa1e	Job_IsSingleMode	
+0800fa32	Job_UpdateChannelState	beeps when a channel finishes (melody 4) or fails (melody 6)
+0800fb32	Job_ModeFromSelection	
+0800fbd4	Job_ModeGroup	
+0800fbf6	Job_CurrentGroup	
+0800fc00	Job_AnyChannelPresent	
+0800fc2c	Job_FirstBusyChannel	
+0800fd70	Backlight_IdleTimeout	dim and switch off after inactivity
+0800fe9a	Job_StartAll	
+0800feaa	Gui_GoHome	back to the main screen (screen 3)
+0800fefc	Key_OnEvent	reset idle timer, beep
+0801021e	Job_DispatchStarts	
+080102c2	Job_UpdateRunFlags	
+08010300	Job_ResetAllChannels	24 channel slots
+08010af4	Ui_ShowBootScreen	
+08010b30	Ui_SampleBoardFlags	
+08010b42	Ui_OnKeyWake	
+08010ba4	Ui_MainWin_Callback	
+08010e64	Ui_ShowMainWindow	
+08010f7c	WM_GetClientRect	emWin
+080110ba	Lcd_Delay	
+080110cc	Lcd_WriteCommand	
+080110e6	Lcd_WriteDataBuf	
+08011148	Lcd_WriteData	
+08011162	Lcd_SetWindow	column/row address set
+080111a8	Lcd_DisplayOn	command 0x29
+080111b0	Lcd_InitController	sleep-out 0x11, porch 0xB2, ... (ST7789-style command set)
+0801135c	Lcd_BeginWrite	
+0801137a	Lcd_EndWrite	
+080113ac	Lcd_WritePixel	RGB565
+080113c4	Lcd_FillRect	
+0801142a	WM_CreateWindow	emWin (x, y, w, h, flags, callback, extra)
+08011444	WM_CreateTimer	emWin (window, id, period, mode)
+08011618	_printf_putc	
+0801162e	_printf_pad	
+080116ae	_printf_int	
+08011894	vsprintf	
+080118b0	abs	
+080118c2	NVIC_SystemReset	
+080118e0	SlaveUpdate_ProgressPercent	
+080118f8	Read16	
+0801190e	Read32	
+0801192e	SlaveUpdate_GetSlaveCount	
+08011936	Channels_StoreStatus	copy 0xD5 channel record into the channel table
+# ---- slave link helpers, boot, settings menu, emWin API (0x08011A00..) ----
+08011a06	SlaveInfo_Store	copies 0x1D bytes; index 9 written twice (firmware quirk)
+08011b5e	SlaveLink_FeedByte	
+08011b76	nop_08011b76	
+08011bbe	SlaveUpdate_Evaluate	compare slave versions, choose poll or update
+08011cee	SlaveLink_HandleReply	
+08011ed2	SlaveLink_Timeout	
+080121ac	Buzzer_Off	TIM_SetCompare1(buzzer timer, 0)
+080124ac	GUI_DispStringInRect	emWin
+08012534	Boot_InfoTable	bootloader info table via vector slot 7
+08012560	Board_IsSingle	
+08012568	Board_ReadBootFlag	
+0801257e	Bkp_Init	PWR/BKP clocks, backup access, tamper pin off
+080125c8	Boot_CheckMagic	at least 3 of 6 backup registers hold the value
+08012602	Boot_CheckRequest	magic 0x9ABC from the bootloader, then cleared
+080128e2	Device_GetInfo	
+0801291e	Device_GetSerial	
+08012942	Device_UidHash	sum of UID halves mod 10000
+080129b4	GUI_ClearRect	emWin
+08012a5e	Charger_SetHold	
+08012a74	Charger_ModeToSlaveMode	
+08012aec	Charger_SetInputPowerLimit	2500 .. 18000 mW by board count
+08012b6c	Settings_NeedsConfirm	
+08012b8c	Lang_String5	
+08012b92	Settings_GetPtr	
+08012b9c	Menu_FmtBacklight	
+08012bc4	Menu_FmtBuzzer	
+08012c1e	Menu_FmtLanguage	8 languages
+08012c4a	Menu_FmtMode	
+08012cb0	Menu_FmtBatteryType	
+08012d3e	Menu_FmtOnOff	
+08012d68	Menu_FmtValueUnit	
+08012d7c	Menu_FmtCurrent	
+08012da2	Settings_IsCharge	
+08012db4	Menu_GetItem	
+08012f38	Menu_FormatValue	
+08012fac	Menu_SetValue	
+080130e0	Menu_OnSelect	
+0801331e	Menu_IdleTimeout	60 s without keys -> home screen
+08013344	Menu_GetTable	
+08013348	Settings_CommitIfChanged	
+08013384	Settings_LoadToEdit	
+0801339e	Menu_BuildItems	
+080135ea	GUI_GetFontSizeY	emWin
+080135fe	GUI_GetStringDistX	emWin
+08013612	GUI_GetBkColor	emWin
+0801362a	GUI_SetClipRect	emWin
+08013688	GUI_GotoXY	emWin
+080136a8	GUI_GetActiveWindow	emWin
+080136b4	GUI_GetDispPosX	emWin
+080136d0	GUI_GetDispPosY	emWin
+080136ec	GUI_GetYDistOfFont	emWin
+08013708	WM_GetWindowOrgY	emWin
+08013728	WM_GetWindowOrgX	emWin
+08013748	GUI_DrawBitmapEx	emWin
+08013784	GUI_MEMDEV_Select	emWin
+080137d8	GUI_FillRect	emWin
+08013830	GUI_DispString	emWin
+08013836	GUI_DispString_body	
+0801393c	GUI_MEMDEV_CopyToLCDAt	emWin
+08013942	GUI_MEMDEV_CopyToLCDAt_body	
+08013a2c	GUI_MEMDEV_Delete	emWin
+08013a32	GUI_MEMDEV_Delete_body	
+08013a7c	GUI_DispStringInRectWrap	emWin
+08013a82	GUI_DispStringInRectWrap_body	
+08013bba	GUI_GetColor	emWin
+08013bd2	GUI_FillRectEx	emWin
+08013c14	GUI_DrawBitmap	emWin
+# ---- emWin timers, detail/menu/list screens, keys (0x08013D08..0x08018F9C) ----
+08013de4	GUI_TIMER_SetPeriod	emWin
+08013dea	GUI_TIMER_SetPeriod_body	
+08013e1c	GUI_TIMER_Restart	emWin
+08013e22	GUI_TIMER_Restart_body	
+08013eec	WM_GetDesktopWindow	emWin
+08013f04	WM_GetFirstChild	emWin
+08013f2c	Ui_FmtBatteryType	
+08014004	Ui_FmtChannelState	
+0801410c	Ui_FmtCapacity	mAh / Ah with sign
+0801426c	SplitHMS	ms -> h, m, s
+080142aa	Ui_FmtTimeHMS	
+080142e0	Ui_FmtMinutes	
+08014300	Ui_FmtMinutesPercent	
+08014364	Ui_FmtVoltCurrent	
+08014420	Ui_DrawDetailGrid	
+0801497a	Detail_DrawState	
+080149d2	Detail_DrawEnergyPower	
+08014a1c	Detail_DrawEnergy	
+08014a54	Detail_DrawChargeEnergy	
+08014aa8	Detail_DrawDischargeEnergy	
+08014b04	Detail_DrawTime	
+08014b6c	Detail_DrawEnergyPair	
+08014bbc	Detail_DrawCapacityPair	
+08014c04	Detail_DrawVoltageRise	"NoRise" when no rise detected
+08014c98	Detail_DrawStateText	
+08014d04	Detail_DrawVoltCurrent	
+08014d7c	Detail_DrawCycleCount	
+08014dc8	Ui_FmtChemistry	
+08014e64	Detail_DrawChemistry	
+08014ea0	Detail_DrawMode	
+08014f08	Detail_DrawCapacity	
+08014f54	Detail_DrawElapsed	
+08014fb8	Detail_DrawTimeAndFlag	
+08015064	Detail_DrawValuePair	
+08015110	Detail_Paint	channel detail screen
+08015758	Detail_PaintCycle	cycle/analyze detail screen
+08015e36	Ui_ShowDetailScreen	
+08015ec8	nop_08015ec8	
+08015ed2	Detail_Callback	
+08016034	nop_08016034	
+080160c8	Ui_ShowMessageScreen	
+08016178	Msg_OnClose	
+08016322	Ui_ShowErrorScreen	error melody 6
+08016404	Menu_SetDisabled	item bit in mask +0x20
+08016420	Menu_IsDisabled	
+08016444	Menu_ClrDisabled	
+08016462	Menu_SetHidden	item bit in mask +0x24
+0801647e	Menu_IsHidden	
+080164a2	Menu_ClrHidden	
+080164c0	Menu_SetChecked	id bit in mask +0x14
+080164de	Menu_IsChecked	
+08016504	Menu_ClrChecked	
+0801654c	Menu_SetChanged	id bit in mask +0x18
+0801656a	Menu_ClrChanged	
+0801658a	Menu_IsChanged	
+080165b0	Menu_SetRedraw	id bit in mask +0x1C
+080165ce	Menu_ClrRedraw	
+080165ee	Menu_IsRedraw	
+08016614	Menu_GetItemColors	
+080166a2	Menu_DrawItem	
+080168ee	Menu_OnKey	
+08016c28	Menu_DrawTitle	
+08016c8c	Menu_Callback	
+08017008	Ui_OpenMenu	
+08017020	Menu_AddItem	
+08017036	Menu_FindItem	returns index or 100
+0801705a	Ui_ShowSettingsMenu	
+08017144	List_SetSelected	
+0801715e	List_IsSelected	
+08017184	List_ClrSelected	
+080171a0	List_SetMarked	
+080171ba	List_IsMarked	
+080171e0	List_ClrMarked	
+080171fc	List_DrawItem	
+0801737a	List_OnKey	
+080175a4	List_Callback	
+08017730	Ui_ShowListScreen	
+08017798	Value_DrawItem	
+08017878	Value_OnKey	
+08017b1e	Value_Callback	
+08017cc2	Ui_ShowValueEditor	
+08017d2c	About_Close	
+08017d4a	About_Callback	device info and serial
+08017fea	Ui_ShowAboutScreen	
+08018090	Crc16_Unlock	CRC-16 (init 0xFFFF, poly 0x1121) used for unlock codes
+080180d2	Unlock_DrawCode	
+08018172	Unlock_CheckKey	serial-derived unlock key
+080182dc	Unlock_OnKey	
+080185ee	Ui_ShowUnlockScreen	
+080186e4	Ui_ShowFactoryScreen	
+08018854	Ui_ShowSlaveUpdatingScreen	
+08018a6c	SelfCheck_Close	
+08018a7e	Ui_ShowSelfCheckScreen	
+08018e04	Key_GetEvent	
+08018f26	Key_SetRepeatRate	
+08018f3e	Key_Scan	debounce and long-press state machine
+# ---- RTOS fragments, board io, emWin WM core, drivers (0x08018F9C..0x0801B524) ----
+080190fc	tasks_frag_priorities	compiler-outlined fragment of tasks.c
+080190fe	traceTASK_nop	
+08019192	portMEMORY_BARRIER	DSB + ISB
+080192ea	prvAddTaskToReadyList_frag	
+0801938e	tasks_frag_priorities2	
+08019398	prvAddTaskToReadyList_frag2	
+080193b4	uxListRemove_frag	
+08019468	portYIELD_WITHIN_API_frag	
+0801967c	Backlight_Default	
+08019680	Backlight_SetLevel	6 brightness levels
+08019828	Gui_SetDefaultTheme	
+08019944	ChainOut_Enable	PB6 high after slave handshake (starts slave address chain)
+08019aa0	WM_DeleteWindowTimers	emWin
+08019b1a	WM_NotifyParent	emWin, message 0x26
+08019b2e	WM_DeleteChildren	emWin
+08019b40	WM__InvalidateRectEx	emWin
+08019b46	WM__InvalidateRectEx_body	
+08019c1c	GUI_ALLOC_Free	emWin
+08019c22	GUI_ALLOC_Free_body	
+08019c6c	WM_SelectWindow	emWin
+08019cf8	Filter_Get	
+08019d04	Filter_Update	
+08019d34	Filter_Reset	
+08019d40	Channels_SnapshotForUi	copy channel table under vTaskSuspendAll
+08019da4	WM_TimerRestartLocked	
+08019dbe	Rect_ToClient	
+08019de2	rcc_frag_nop	
+08019dea	RCC_ADCCLKConfig	stm32f10x_rcc.c line 770
+08019f3c	rcc_assert2	
+08019faa	rcc_lit	
+08019fae	rcc_frag_nop2	
+0801a24a	SPI_StructInit	stm32f10x_spi.c
+0801a2a6	spi_assert	
+0801a2ac	spi_lit_SPI1	
+0801a482	gpio_assert	
+0801a538	gpio_lit_GPIOA	
+0801a548	gpio_assert2	
+0801a54e	GPIO_SetBits	stm32f10x_gpio.c
+0801a59a	gpio_lit_1	
+0801a5a2	gpio_lit_2	
+0801a5f6	gpio_lit_3	
+0801a604	gpio_assert3	
+0801a60a	GPIO_PinRemapConfig	stm32f10x_gpio.c
+0801a8ac	Lcd_SpiWrite	wait TXE, write SPI1 DR
+0801a8bc	WM_GetClientRectEx	emWin
+0801a8c4	WM_GetClientRectEx_body	
+0801a8dc	WM_SendToParent	emWin
+0801a8e2	WM_SendToParent_body	
+0801a904	WM_InvalidateRect	emWin
+0801a90a	WM_InvalidateRect_body	
+0801a9e4	WM_CreateWindowAsChild	emWin
+0801ab3c	GUI_ALLOC_AllocZero	emWin
+0801ab74	GUI_TIMER_Create	emWin
+0801ac10	WM_GetParent	emWin
+0801ac2a	WM_IsWindowValid	emWin
+0801ad9e	PcLink_Poll_body	
+0801b1fc	SlaveLink_RxReady	parse USART3 RX ring, returns 1 on a frame
+0801b24c	PcUart_DmaSend	start USART1 TX DMA
+0801b272	PcUart_PollRx	drain USART1 RX ring (PC serial link)
+0801b27c	PcUart_PollRx_body	
+0801b2f4	Settings_StaticInit	
+0801b30a	Settings_ctor	
+0801b344	Settings_Defaults	
+0801b37c	Settings_ResetPartial	
+0801b3a2	Settings_ValidateChannelMask	
+0801b440	Buzzer_SetVolume	
+0801b468	Settings_Apply	backlight, buzzer, editor copy
+0801b48a	Settings_Save	
+0801b4ec	Settings_CountEnabledChannels	
+08020106	PcUart_HandleByte	PC commands over USART1 (same set as USB)
+# ---- settings flash, emWin drawing core (0x0801C4A0..0x0801E420) ----
+0801c50e	SettingsFlash_ReadWord	
+0801c520	SettingsFlash_ProgramWord	
+0801c558	SettingsFlash_ProgramVerify	
+0801c5aa	Settings_ErasePage	
+0801c5c4	Settings_WriteVerify	program 0x0C bytes and read back
+0801c5de	Settings_LoadRaw	
+0801c5e8	Settings_Load	
+0801c60e	Settings_Crc	byte sum over 10 bytes
+0801c638	WM__InitIVRSearch	emWin clip-rectangle iteration start
+0801c740	GUI__DrawLine	emWin
+0801c9b8	WM__GetNextIVR	emWin clip-rectangle iteration next
+0801ccfc	GUI__GetFontSizeY	
+0801cd10	GUI__GetNumChars	
+0801cd30	GUI__GetLineDistX	
+0801cda4	LCD_GetBkColor	
+0801cdb4	LCD_Index2Color	via display driver vtable
+0801cdd0	GUI_MEMDEV_CreateEx	emWin
+0801ced8	GUI_SelectLCD	emWin
+0801cef8	GUI_MEMDEV__Begin	
+0801cf18	GUI_DEVICE_Link	emWin
+0801cfc0	LCD_UpdateColorIndices	
+0801cfe4	GUI_DEVICE_Select	
+0801d000	LCD_FillRect	clipped
+0801d06c	GUI__GetBaseline	
+0801d0a8	GUI__GetLineNumChars	
+0801d0ec	GUI__DispLine	
+0801d288	GUI__AdvanceChars	
+0801d2b4	GUI_GetLayerDevice	
+0801d2cc	GUI_SelectLayer	emWin
+0801d304	GUI__SetMemdevDirty	
+0801d314	GUI_MEMDEV_WriteAt	emWin
+0801d31a	GUI_MEMDEV_WriteAt_body	
+0801db30	GUI_MEMDEV_Release	reference count, frees at zero
+0801db64	GUI__DispStringAlign	
+0801dbe8	GUI__DispCharsAlign	
+0801dc10	LCD_GetColor	
+0801dc20	LCD_DrawBitmap	
+0801deb8	GUI_X_Unlock	emWin OS hook (empty)
+0801deba	GUI_X_Lock	emWin OS hook (empty)
+0801debe	GUI_X_GetTaskId	emWin OS hook (returns 0)
+0801dec2	GUI_X_InitOS	emWin OS hook (empty)
+0801dec4	GUI_DEVICE__ExecAll	
+0801df24	GUI_DEVICE_Delete	emWin
+0801dfb8	GUI_TIMER__Insert	sorted timer list
+0801e060	GUI_DrawHLine	emWin
+0801e0b4	GUI_DrawVLine	emWin
+0801e10c	GUI_DrawRect	emWin
+0801e120	GUI_DispStringAtTrans	text mode transparent, display, restore
+0801e154	GUI_DispStringAt	emWin
+0801e1a8	MenuFactory_GetTitle	"Factory Setting"
+0801e1ae	MenuFactory_GetItems	
+0801e1b2	MenuFactory_OnBack	
+0801e1e4	MenuFactory_OnKey	
+0801e206	MenuFactory_GetCount	
+0801e20a	MenuFactory_Build	
+0801e2a0	memcmp	
+0801e302	WM_Invalidate	
+0801e308	strlen	word-at-a-time
+0801e340	rand	ARM C library additive generator
+0800e956	Text_StrLen	
+# ---- emWin WM/memdev/device, USB registers, DMA/USART/FLASH drivers, DAC (0x0801E420..0x08021DB4) ----
+0801e558	Buzzer_Tick	10 ms beeper sequencer and key scan
+0801e57c	GUI_X_IncTick	
+0801e59c	GUI_X_ExecIdleHook	
+0801e5ac	GUI_X_Config	emWin memory pool (0x2000 bytes)
+0801e5d0	GUI_ALLOC_Init	emWin
+0801e654	LCD_X_Config	emWin display driver, 240x320
+0801e688	LCD_X_DisplayDriver	init command calls Lcd_InitController
+0801e69c	GUI__InitLayers	
+0801e748	LCD_SetOrg	
+0801e788	WM_Init	emWin
+0801e792	WM_Init_body	
+0801e860	GUI_ALLOC__InitBlocks	
+0801e8e0	WM_Exec1	emWin: one redraw/timer step
+0801ecf0	GUI_TIMER__GetFirst	
+0801ed18	GUI_TIMER__HasFlag	
+0801ed48	GUI_TIMER__GetNext	
+0801ed80	GUI_TIMER_Delete	emWin
+0801ed86	GUI_TIMER_Delete_body	
+0801ee3c	WM__InvalidateRect	
+0801eef0	WM_InvalidateArea	emWin
+0801eef6	WM_InvalidateArea_body	
+0801ef60	GUI_ALLOC__FreeBlock	
+0801f01c	WM__SendMessageToCallback	
+0801f04c	WM_HideWindow	emWin
+0801f052	WM_HideWindow_body	
+0801f0a4	GUI_MoveRect	
+0801f0c4	GUI__IntersectRect	
+0801f108	WM__ClipAtParentBorders	
+0801f178	WM__InsertWindowIntoList	
+0801f17e	WM__InsertWindowIntoList_body	
+0801f22e	WM_ValidateWindow	
+0801f2ba	GUI_ALLOC_AllocNoInit	emWin
+0801f2c0	GUI_ALLOC_AllocNoInit_body	
+0801f2d8	GUI__memset	
+0801f3a8	WM__AddCriticalHandle	
+0801f3b8	WM__IsWindow	
+0801f3dc	Usb_GpioInit	PA11/PA12, disconnect pin PA15 (JTAG remap)
+0801f448	Set_USBClock	RCC_APB1 USB clock
+0801f452	USB_Interrupts_Config	
+0801f47c	USB_Cable_Config	PA15 pull-up control
+0801f490	USB_WakeupExti_Config	EXTI line 18
+0801f4bc	Get_SerialNum	UID -> USB string descriptor
+0801f4f4	IntToUnicode	
+0801f544	USB_SIL_Init	ISTR = 0, CNTR = 0xBF00
+0801f560	USB_SIL_Write	
+0801f58a	USB_SIL_Read	
+0801f5b0	SetISTR	
+0801f5b8	SetBTABLE	
+0801f5c6	SetEPType	
+0801f5e0	SetEPTxStatus	
+0801f610	SetEPRxStatus	
+0801f640	SetEPTxValid	
+0801f660	SetEPRxValid	
+0801f680	ClearEP_KIND	
+0801f69c	ClearDTOG_RX	
+0801f6c0	ClearDTOG_TX	
+0801f6e4	SetEPTxAddr	
+0801f702	SetEPRxAddr	
+0801f71e	GetEPTxAddr	
+0801f73a	GetEPRxAddr	
+0801f754	SetEPTxCount	
+0801f76c	SetEPRxCount	
+0801f7a8	GetEPRxCount	
+0801f7d8	ByteSwap	
+0801f7e4	DMA_DeInit	stm32f10x_dma.c
+0801f8e8	DMA_Init	stm32f10x_dma.c
+0801fa28	DMA_Cmd	stm32f10x_dma.c
+0801faac	dma_assert	
+0801fab2	dma_lit_1	
+0801fac0	DMA_ITConfig	stm32f10x_dma.c
+0801fb60	dma_lit_2	
+0801fb68	dma_lit_3	
+0801fb70	dma_lit_4	
+0801fb78	dma_lit_5	
+0801fb80	dma_lit_6	
+0801fb88	dma_assert2	
+0801fb90	DMA_ClearFlag	stm32f10x_dma.c line 687
+0801fc78	USART_DeInit	stm32f10x_usart.c
+0801fd16	USART_Init	stm32f10x_usart.c
+0801fe68	USART_Cmd	stm32f10x_usart.c (inferred from file order)
+0801feba	USART_DMACmd	stm32f10x_usart.c (inferred from file order)
+0801ff24	usart_lit_1	
+0801ff2c	usart_assert	
+0801ff32	usart_assert2	
+0801ff38	usart_lit_2	
+0801ff44	usart_assert3	
+0801ff4a	usart_frag_nop	
+08020008	PcUartCmd_GuiQuery	
+08020128	FlashStore_InitOnce_thunk	
+0802012a	FlashStore_BaseInit	
+08020138	FlashStore_InitOnce	
+08020150	FlashStore_Write	
+0802015a	FlashStore_Read	
+08020164	Crc32_Calc	hardware CRC unit
+080201ae	FlashStore_ctor	
+080201f8	FlashStore_Match	
+0802024e	FlashStore_Save	
+080202b4	FlashStore_Load	
+08020318	__aeabi_memcpy	
+08020384	WM__SetClipFromWindow	
+08020454	WM_GetClientRectIfValid	
+0802045e	GUI__HandleEOLine	
+080204d4	FLASH_EraseStart_frag	
+080204dc	FLASH_WaitForLastOperation	
+080204e2	FLASH_ProgramWord	stm32f10x_flash.c
+08020528	flash_frag_addr	
+08020532	flash_set_PG	
+0802053e	flash_assert	
+08020546	FLASH_ProgramHalf_frag	
+08020548	FLASH_WaitForProgram	
+0802054e	FLASH_ClearFlag	stm32f10x_flash.c line 1462
+0802056a	FLASH_GetBank1Status	stm32f10x_flash.c
+08020650	GUI__DrawLineEx	
+080209e8	GUI_FillPolygon	emWin
+08020c68	LCD_DrawPixel	
+08020c8c	GUI_RectsIntersect	
+08020cc4	WM__InvalidateArea	
+08020cca	WM__InvalidateArea_body	
+08020d78	WM__IsCovered	
+08020e02	WM__InvalidateAreaChildren	
+08020e08	WM__InvalidateAreaChildren_body	
+08020e84	GUI_UC__GetCharCodeInc	
+08020eb0	GUI_UC_CalcSize	
+08020ed4	GUI_UC_Encode	
+08020efc	GUI_DEVICE_Create	emWin
+08020f04	GUI_DEVICE_Create_body	
+08020f54	GUI__GetBitsPerPixel	
+08020fe4	LCD_GetBitsPerPixelMax	
+08021060	GUI_MEMDEV_CreateMono	
+080210bc	GUI__SelectLCD	
+08021104	LCD__SetColorIndex	
+08021120	LCD__SetColorIndexPtr	
+08021150	LCD_InitLayers	
+08021160	LCD__CallDriver	
+0802116c	GUI_DEVICE__GetpDriver	
+08021194	GUI_MEMDEV_GetBitsPerPixel	emWin
+080211c8	LCD_GetProp	
+080211dc	LCD_GetpPalConvTable	
+080211ec	LCD_GetpColorConv	
+080211fc	GUI_MEMDEV_GetDataPtr	emWin
+08021222	GUI__CompactPixelIndices	
+080213b0	LCD_DrawBitmapLL	
+080215ac	GUI_DEVICE_LinkFree	
+080215c8	LCD_DrawHLine	clipped
+080216bc	GUI_SetTextMode	emWin
+08021748	__rt_static_data	
+08021878	Delay_Hook_nop	
+0802187a	Dac_SetCh1	DAC_SetChannel1Data + software trigger
+08021890	Dac_SetCh2	
+080218a6	Board_DacOff	
+080218c8	Dac1_Init	
+080218f8	Dac2_Init	
+08021926	DelayMs_Chunked	
+0802194c	ModelDetect_Process	DAC/ADC based board/model detection state machine
+# ---- emWin alloc/memdev/layers, EXTI, IWDG, DAC, EEPROM emulation (0x08021DB4..0x08024444) ----
+0802205c	GUI_ALLOC_AssignMemory	emWin
+0802206c	GUI_ALLOC_SetAvBlockSize	emWin
+08022094	GUI_ALLOC__Alloc	
+08022144	GUI_DEVICE_CreateAndLink	emWin
+080221b4	LCD_SetSizeEx	emWin
+0802220c	GUI_ALLOC__InitHandleTable	
+08022244	GUI__ReinitLayers	
+080222cc	GUI__LinkList	
+080222dc	GUI_GetKeyEvent	key queue
+0802231c	GUI_SaveContext	emWin
+0802232c	GUI__DrawBitmapScaled	
+08022480	WM__PaintWindow	sends WM_PAINT
+080225b8	GUI_RestoreContext	emWin
+080225c8	GUI__MergeRect	
+08022624	GUI_ALLOC__InsertFreeBlock	
+08022680	WM__GetPrevSibling	
+080226a8	WM__InvalidateRectEx_thunk	
+080226b0	GUI_ALLOC__AllocHandle	
+08022894	EXTI_Init	stm32f10x_exti.c
+0802293e	exti_assert	
+08022944	EXTI_StructInit	stm32f10x_exti.c
+08022954	exti_assert2	
+0802295c	EXTI_ClearITPendingBit	stm32f10x_exti.c
+08022a04	UserToPMABufferCopy	USB library
+08022a2c	PMAToUserBufferCopy	USB library
+08022a4c	Eeprom_WriteHalfword	
+08022a7e	Eeprom_Write	
+08022ae8	eeprom_frag_read	
+08022af4	eeprom_frag_write	
+08022b0c	Eeprom_Read	
+08022b64	eeprom_frag_read2	
+08022b70	Eeprom_Init	0xAA55 marker, 2 KiB pages
+08022bd8	CRC_ResetDR	stm32f10x_crc.c
+08022be0	CRC_CalcCRC	stm32f10x_crc.c
+08022bf8	__rt_memset	
+08022c00	__rt_memset_body	
+08022c60	GUI__SetClipToDevice	
+08022d60	GUI_ALLOC__Init	
+0802301c	GUI_ALLOC__RemoveFreeBlock	
+08023130	LCD_DrawVLine	clipped
+08023194	IWDG_WriteAccessCmd	stm32f10x_iwdg.c
+080231b0	IWDG_SetPrescaler	stm32f10x_iwdg.c
+080231d8	IWDG_SetReload	stm32f10x_iwdg.c
+080231ee	iwdg_assert	
+080232a0	Adc_GpioInit	ADC clock PCLK2/8, analog pins
+080232fc	Adc_TriggerTimInit	TIM8 time base, TRGO = update
+0802352c	Adc_QueueCreate	static queue, 2 items of 4 bytes
+08023604	DAC_Init	stm32f10x_dac.c
+080236ca	DAC_StructInit	stm32f10x_dac.c
+080236d6	DAC_Cmd	stm32f10x_dac.c
+0802370c	dac_frag_nop	
+08023756	dac_assert	
+0802375c	DAC_SetChannel1Data	stm32f10x_dac.c line 347
+08023798	DAC_SetChannel2Data	stm32f10x_dac.c line 372
+0802386c	GUI_ALLOC__Coalesce	
+0802393c	LCD_GetNumLayers	emWin
+08023958	LCD_GetDevCap8	
+08023976	LCD_GetDevCap9	
+08023994	LCD_SetDevProp16	
+080239c0	WM_OnKey	send WM_KEY to the focused window
+08023a00	LCD_GetXSizeEx	emWin
+08023a1e	LCD_GetYSizeEx	emWin
+08023a3c	LCD_GetVXSizeEx	emWin
+08023a5a	LCD_GetVYSizeEx	emWin
+08023a78	GUI_GetOrg	emWin
+08023aa4	GUI_DEVICE__GetMemdev	
+08023b38	GUI_MEMDEV_GetXSize	emWin
+08023b6c	GUI_MEMDEV_ReduceYSize	emWin
+08023bac	GUI_MEMDEV_SetOrg	emWin
+08023c1c	GUI_MEMDEV_Clear	emWin
+08023c6c	GUI_MEMDEV_CopyToLCD	emWin
+08023c78	WM__PaintWindowAndOverlays	
+08023db8	WM__GetFirstSibling	
+08023dcc	GUI_ALLOC__CalcHandleCount	
+08023ea0	memmove	
+08023f18	Eeprom_ErasePage	
+08023f5c	Eeprom_ProgramVerify	
+08023f8e	Eeprom_PageTransfer	
+080240a2	eeprom_frag_progverify	
+080240ac	Eeprom_PageIsReceiving	
+080240ce	Eeprom_PageIsValid	
+080240f0	Eeprom_FindFreeSlot	
+0802411e	eeprom_frag_readword	
+08024124	Eeprom_Setup	
+0802429a	eeprom_frag_readword2	
+080242a0	Eeprom_WriteVar	
+080242ea	eeprom_frag_progverify2	
+080242ee	Eeprom_ReadVar	
+08024344	Eeprom_StartNewPage	
+080243a0	eeprom_frag_prog3	
+080243ac	EepromFlash_ErasePage	
+080243dc	EepromFlash_ReadWord	
+080243ec	EepromFlash_ProgramWords	
+# ---- ADC library, queue fragments ----
+08024444	ADC_Init	stm32f10x_adc.c
+0802455c	ADC_Cmd	stm32f10x_adc.c
+0802459e	ADC_DMACmd	stm32f10x_adc.c line 327
+080245da	ADC_ResetCalibration	stm32f10x_adc.c line 382
+08024602	ADC_GetResetCalibrationStatus	stm32f10x_adc.c line 396
+08024626	ADC_StartCalibration	stm32f10x_adc.c line 420
+0802464e	ADC_GetCalibrationStatus	stm32f10x_adc.c line 434
+08024676	adc_lit_1	
+08024680	ADC_SoftwareStartConvCmd	stm32f10x_adc.c (inferred from file order)
+080246c2	adc_assert	
+080246ca	ADC_RegularChannelConfig	stm32f10x_adc.c
+080247c2	adc_frag_setfield	
+080247d0	adc_assert2	
+080247d6	ADC_ExternalTrigConvCmd	stm32f10x_adc.c
+08024818	adc_lit_2	
+08024826	adc_assert3	
+0802482c	ADC_RegularChannelConfig_smpr	outlined SMPR update
+08024862	ADC_TempSensorVrefintCmd	stm32f10x_adc.c line 1170
+08024b30	portSET_INTERRUPT_MASK_FROM_ISR	
+08024b3a	queue_frag_barrier	
+08024b44	queue_frag_RemoveFromEventList	
+08024c2a	taskENTER_CRITICAL_frag	
+08024c44	queue_frag_memcpy_thunk	
+08024c48	queue_frag_memcpy	
+08029044	Standard_GetConfiguration	usb_core.c
+08029068	Standard_SetConfiguration	usb_core.c
+0802909e	Standard_GetInterface	usb_core.c
+080290c2	Standard_SetInterface	usb_core.c
+# ---- USB core, emWin display driver and memdev drawing (0x0802910E..0x0802E470) ----
+0802910e	Standard_GetStatus	usb_core.c
+080291b8	Standard_ClearFeature	usb_core.c
+08029292	Standard_SetEndPointFeature	usb_core.c
+08029312	Standard_SetDeviceFeature	usb_core.c
+0802934c	DataStageOut	usb_core.c
+08029414	DataStageIn	usb_core.c
+080294bc	NoData_Setup0	usb_core.c
+080295a4	Data_Setup0	usb_core.c
+0802975c	Setup0_Process	usb_core.c
+080297be	In0_Process	usb_core.c
+08029810	Out0_Process	usb_core.c
+08029884	SetDeviceAddress	usb_core.c
+08029910	GUI_MEMDEV__DrawBitmapLL	
+0802a134	GUI__DrawPixelsRepeat	
+0802a15c	GUI__MixColors	alpha blend of two ARGB colours
+0802a1c8	GUI_MEMDEV__DrawBitmapAlpha	
+0802a9d0	Drv_SetPixelIndex	one-pixel window + RGB565 write
+0802a9da	Drv_GetPixelIndex	not supported, returns 0
+0802a9de	Drv_XorPixel	
+0802aa04	Drv_FillRect	
+0802aa20	Drv_DrawHLine	
+0802aa2a	Drv_DrawVLine	
+0802aa36	Drv_DrawBitLine1BPP	
+0802aa86	Drv_DrawBitLine2BPP	
+0802ab12	Drv_DrawBitLine4BPP	
+0802aba0	Drv_DrawBitLine8BPP	
+0802ac56	Drv_DrawBitLine16BPP	
+0802ac86	Drv_DrawBitLine32BPP	
+0802acb6	Drv_DrawBitmap	
+0802adca	Drv_InitContext	
+0802ae56	Drv_SetOrg	LCD_X_SETORG
+0802ae76	Drv_SetVRAMAddr	LCD_X_SETVRAMADDR
+0802aea0	Drv_SetSize	
+0802aeba	Drv_SetVSize	
+0802aef8	Drv_Init	LCD_X_INITCONTROLLER
+0802af24	Drv_SetLUTEntry	LCD_X_SETLUTENTRY
+0802afbc	Drv_GetBitsPerPixel	
+0802bac4	GUI__DrawBitmapStream	
+0802bcf0	GUI__GetStreamBuffer	
+0802bd94	LCD_DrawBitmapClip	
+0802be10	GUI__ConvertBitmapLine	
+0802bf74	LCD_GetMaxBPP	
+0802bfa8	GUI__DrawBitmapDev	
+0802c1cc	LCD__DrawBitmapToDev	
+0802c3f0	LCD_Index2Color_565	
+0802c41c	LCD_Index2Color_M565	
+0802c466	HID_Reset	endpoint setup after USB reset
+0802c668	PowerOn	usb_pwr.c
+0802c692	Suspend	usb_pwr.c
+0802c702	Resume_Init	usb_pwr.c
+0802c718	Resume	usb_pwr.c state machine
+0802c988	WM__MoveWindowEx	
+0802cb38	GUI__FreeStreamBuffer	
+0802cb52	GUI__CompactPixels_thunk	
+0802cb62	GUI__CompactPixels	
+0802ccf8	CTR_LP	usb_int.c correct-transfer handler
+0802ce9c	WM__UpdateChildPositions	
+0802d014	LCD_GetXSize	emWin
+0802d03c	LCD_GetYSize	emWin
+0802d064	WM_MoveTo	emWin
+0802d06a	WM_MoveTo_body	
+0802d0b0	WM__SetDesktopOpaque	
+0802d0d8	WM__DetachWindow	
+0802d1ec	WM_MoveWindow	emWin
+0802d2f0	WM_SetDesktopColor	emWin
+0802d300	GUI_SetDefault	emWin
+0802d340	LCD_SetLUTEntryEx	
+0802d372	WM__ForEachChild	
+0802d464	WM__SendMsgNoData	
+0802d478	GUI_SetPenSize	emWin
+0802d494	GUI_SetTextAlign	emWin
+0802d4d0	WM__MoveWindowLocked	
+0802d4ee	WM__MoveWindow	
+0802d5ee	WM__MoveRectRecursive	
+0802d668	WM__InvalidateParent	
+0802d694	USB_Istr	usb_istr.c interrupt dispatcher
+0802d7d4	GUI__DispCharMono	
+0802d90c	GUI_MEMDEV__DrawBitLine	
+0802da34	GUI_MEMDEV__FillRect	
+0802db4c	GUI_MEMDEV__DrawHLine	
+0802db52	GUI_MEMDEV__DrawHLine_body	
+0802dc58	LCD_GetPixelColor	
+0802dc68	LCD_GetPixelIndex	
+0802dfc8	GUI_MEMDEV__DrawVLine	
+0802e0c8	GUI_MEMDEV__DrawBitmap16	
+0802e1c0	GUI__memset16	
+0802e268	GUIPROP_DispChar	proportional font character
+0802e358	GUI__DispCharsProp	
+0802e43c	GUIPROP__FindChar	
+0802e458	GUI_UC__GetNumBytesDiff	
+# ---- emWin fonts/memdev, USB endpoint, C runtime (0x0802E470..0x08030200) ----
+0802e54c	GUI__DrawBitmapCached	
+0802e624	GUI__AlphaBlendColor	
+0802e698	GUI__AllocAlphaBuffer	
+0802e928	GUIPROP_DispCharEx	
+0802e9e8	GUI_MEMDEV__GetBitLine	
+0802eb50	GUIPROP_DispChar2	
+0802ec00	GUIPROP__FindChar2	
+0802ec1c	WM__DesktopCallback	WM_TIMER / WM_PAINT of the desktop window
+0802ece0	GUI_Clear	emWin
+0802ed50	LCD__FillRectHook	
+0802ee98	LCD__DrawBitLineHook	
+0802efc4	GUI_MEMDEV__XorPixel	
+0802f044	GUI_MEMDEV__SetPixel16	
+0802f0c0	GUI_MEMDEV__SetUsage	
+0802f138	GUI__DrawBitmap4bpp	
+0802f310	GUI__WrapGetNumChars	
+0802f384	GUI_MEMDEV__SetPixelIndex	
+0802f3f8	GUI_MEMDEV__SetPixelIndex_body	
+0802f46c	GUI_TIMER_Exec	emWin
+0802f54c	GUI__FindNearestColor	
+0802f5bc	LCD_GetNumColors	emWin
+0802f5e4	LCD_GetPalette	emWin
+0802f608	GUI__CalcColorDist	
+0802f710	GUIPROP_GetCharDistX	
+0802f770	GUI__ColorConvertBuffer	
+0802f7cc	GUI__CopyStride	
+0802f828	LCD_GetBitsPerPixel	emWin
+0802f8cc	GUI__DispCharsAligned	
+0802f958	GUI__GetClipRectOfWin	
+0802f9dc	GUI_MEMDEV__GetPixelIndex16	
+0802fa1c	GUI_MEMDEV__GetPixelIndex32	
+0802fa5c	__scatterload_zeroinit_thunk	Keil
+0802fa92	__scatterload_zeroinit	Keil
+0802fa9c	GUI__DrawBitmapAt	
+0802fad8	GUI__CopyStride2	
+0802fb12	GUI__GetStringDistXEx	
+0802fb84	GUIPROP_GetCharInfo	
+0802fbbc	LCD_SetBkColorIndex	emWin
+0802fbf4	LCD_SetColorIndex	emWin
+0802fc98	EP1_OUT_Callback	USB HID OUT report received
+0802fd00	WM__ForwardTimer	
+0802fd34	WM_SendMessage	emWin
+0802fd3a	WM_SendMessage_body	
+0802fd54	GUI__GetMemdevRect	
+0802fd84	GUI__GetMemdevRect2	
+0802fe08	GUI__ReleaseResources	
+0802fe30	__scatterload	Keil
+0802ff4c	__cpp_initialize__aeabi_	static constructors
+0802ff64	LCD_GetPaletteEntry	
+0802ffbc	__rt_entry	runs __scatterload then main
+0802ffd6	__rt_lib_init	
+0802ffda	exit_thunk	
+0802ffe0	exit	
+0802ffec	_sys_exit	semihosting BKPT 0xAB
+080300b8	GUI__FreeLink1	
+080300cc	GUI__FreeLink2	
+08030140	GUIPROP__HasChar	
+080301ec	GUI_MEMDEV__DrawBitmap16_thunk	
+080301f6	GUI_MEMDEV__DrawBitLine_thunk	
+# ---- remaining: settings helpers, TIM/PWR/BKP library, thunks ----
+08012236	Buzzer_Off_thunk	
+0801b490	Device_Rename	store 8-character name, save settings
+0801b4b6	Option_Set	channel enable mask (bit 7 mirrored)
+0801b524	TIM_DeInit	stm32f10x_tim.c
+0801b6de	TIM_TimeBaseInit	stm32f10x_tim.c
+0801b80a	TIM_OC1Init	stm32f10x_tim.c (writes CCR1)
+0801b98c	tim_assert	
+0801b992	TIM_OC2Init	stm32f10x_tim.c (writes CCR2)
+0801bac6	tim_frag_1	
+0801bace	tim_frag_2	
+0801badc	tim_frag_3	
+0801bae8	tim_assert2	
+0801baee	tim_frag_nop	
+0801bb00	tim_frag_4	
+0801bb50	TIM_Cmd	stm32f10x_tim.c line 809
+0801bbfc	TIM_CtrlPWMOutputs	stm32f10x_tim.c line 834 (BDTR)
+0801bcea	tim_frag_mask	
+0801bd14	tim_lit_1	
+0801bd1c	tim_lit_2	
+0801bd24	tim_assert3	
+0801bd2a	tim_lit_3	
+0801bd38	tim_assert4	
+0801bd3e	tim_lit_4	
+0801bd4a	tim_lit_5	
+0801bd58	tim_lit_6	
+0801bd60	tim_lit_7	
+0801bd68	tim_lit_8	
+0801bd78	tim_lit_9	
+0801bd80	TIM_SelectOutputTrigger	stm32f10x_tim.c line 2205 (CR2 MMS)
+0801be0e	TIM_SetAutoreload	stm32f10x_tim.c (ARR)
+0801be90	TIM_SetCompare1	stm32f10x_tim.c (CCR1)
+0801bf04	TIM_SetCompare2	stm32f10x_tim.c (CCR2)
+0801bf4e	tim_assert5	
+0801bf5c	tim_lit_10	
+0801c030	LCD_SetColor	via display driver vtable
+0801c03c	LCD_SetBkColor	via display driver vtable
+0801c048	LCD_SetClipRectEx	
+0801c068	GUI__IntersectRects	
+0801c0c0	GUI__DispStringInRect	
+0801c218	PWR_BackupAccessCmd	stm32f10x_pwr.c line 127
+0801c22e	pwr_assert	
+0801c2c0	BKP_TamperPinCmd	stm32f10x_bkp.c line 150
+0801c2d6	bkp_assert	
+0801db5e	GUI_DEVICE_LinkFree_thunk	
+0801e650	Lcd_InitController_thunk	

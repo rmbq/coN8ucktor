@@ -1,0 +1,281 @@
+# addr	name	comment   (slave = GD32F3x0, GD32F3x0 firmware library, bare-metal C++)
+# ---- charge channel class (one object per channel, 0xD8 bytes, 8 objects) ----
+08002974	Meter_Init	capacity/energy meter: zero counters, default temperature 25 C
+080029a2	Meter_Reset	clear instantaneous values and counters
+080029b6	Meter_ResetTotals	clear mAh/mWh totals
+080029c2	Meter_Integrate	integrate current (97 % factor) to mAh and power to mWh over dt ms
+08002a4c	Channel_Construct	this->hw = power stage, this->chem = chemistry detector
+08002a60	Channel_ReadMeasurements	copy voltage/current/temperatures from the power stage
+08002a9e	Channel_AutoStartCheck	battery presence debounce (500 ms) before auto start
+08002af4	Channel_Abort	stop output and clear running state
+08002b04	Channel_Start	start job by mode (charge, discharge, storage, cycle, analyze)
+08002bdc	Channel_ChargeStep	charge step per chemistry (Li CC/CV or Ni peak detection)
+08002cf4	Channel_DischargeStep	discharge to cut-off voltage of the chemistry
+08002dae	Channel_DischargeChargeStep	cycle job: discharge, wait 10 s, then charge
+08002e56	Channel_ChargeDischargeStep	analyze job: charge, rest, discharge
+08002f38	Channel_CycleStep	repeated charge/discharge cycles (counter at +0xD3)
+08003088	Channel_Process	per-channel job dispatcher (called every 10 ms)
+08003238	Channel_SetCurrentLimit	this->current = value (from host budget)
+0800323c	Channel_Stop	output off, reset meter, state idle
+0800325a	Channel_GetMeter	returns &this->meter (+0x0C)
+0800325e	Channel_GetFlags	returns error/warning flags (+0x08)
+08003262	ChannelBase_ctor	C++ base constructor
+08003286	Channel_ctor	C++ constructor: filter (shift 3, threshold 5000)
+080032ae	Charge_Algorithm	0 = Li CC/CV, 1 = NiMH/NiCd -dV and timeout
+080032c0	Channel_UpdateSafetyTimer	charge timeout bookkeeping
+0800331a	Charge_LimitByPower	clamp charge current by power budget and current limits
+0800337e	Channel_ConverterEfficiency	78 % below 2.0 V, 85 % above
+0800338e	Channel_InputPowerFromOutput	output power / efficiency
+080033a6	Channel_InputPowerEstimate	this->power*100 / efficiency
+080033bc	Channel_SetPowerBudget	derive max current from power budget (95 %)
+08003400	Channel_SetTargetPower	recompute max current for a target power
+08003416	Charge_CCCV	lithium CC/CV with thermal derating (50/56/61 C)
+080036f0	Channel_SetChargeCurrent	clamp (>=100 mA) and send to power stage
+0800371c	Channel_BeginCharge	setup for chemistry then start power stage in charge mode
+08003748	Charge_AutoChemistry	automatic chemistry selection from open-circuit voltage
+080038b0	Channel_Finish	done flag, reason code, output off
+08003b2a	Charge_Setup	reset charge state, set V limits for chemistry
+08003bba	ChannelDerived_ctor	C++ constructor
+08003c34	Discharge_Regulate	discharge current regulation with thermal derating
+08003de4	Discharge_Setup	reset discharge state (3000 mW default limit)
+08003e42	Channel_BeginDischarge	setup and start power stage in discharge mode
+# ---- power stage (per-channel hardware interface) ----
+08003e6c	PowerStage_Init	stage[1] = channel index
+08003e78	PowerStage_StartCharge	command charge with current
+08003ebe	PowerStage_Off	command off
+08003ee2	PowerStage_StartDischarge	command discharge with current
+08003efa	PowerStage_BatteryState	4 = no battery, 1 = battery present
+08003f0a	PowerStage_Update	copy filtered measurements, detect battery presence
+08003f38	PowerStage_SetCommand	command table {mode, current} for the control loop
+08003f40	PowerStage_ReadHw	voltage/current/temperature from the ADC tables
+# ---- chemistry tables (10 types) ----
+08003f4c	Chem_GetCurrentStep	4 selectable currents per chemistry
+08003f6a	Chem_GetMaxVoltage	4200,4350,4200,3650,4200,1900,1680,1550,1550,1550 mV
+08003f7c	Chem_GetCutoffVoltage	2900,3300,3100,2900,2900,1300,900,900,900,900 mV
+08003f90	Chem_VoltageToPercent	11-point open-circuit-voltage curves (LiHV, Li-ion, LiFePO4, NiZn, NiMH)
+# ---- filters / helpers ----
+08004104	Filter_Init	exponential filter: shift 6, jump threshold 200
+08004122	Filter_SetThreshold	
+08004126	Filter_Get	accumulator >> shift
+08004132	Filter_Update	low-pass; reloads on step larger than threshold
+08004162	Filter_Reset	
+08004168	Filter_GetRaw	
+0800416c	Filter_Scale	1 << shift
+08004178	ChemDetect_ctor	
+08004184	ChemDetect_Init	
+08004196	ChemDetect_Decide	Li-ion vs LiFePO4 from voltage rise between 3.50 and 3.65 V
+080041be	ChemDetect_Update	feed voltage samples during charge, returns 1/2 when decided
+08004218	memcpy	__aeabi_memcpy
+08004238	__aeabi_memcpy4	
+# ---- power hardware control loop ----
+08004290	PowerHw_Init	8 channels, PWM full scale 4800
+080042d8	PowerHw_StopAll	
+08004328	PowerHw_StopChannel	
+080043dc	PowerHw_TrackMinDuty	learn minimum buck duty for regulation
+0800443e	PowerHw_RegulateCharge	step charge PWM toward the target current
+08004498	PowerHw_RegulateDischarge	step discharge PWM toward the target current
+080044f4	PowerHw_ChannelStateMachine	soft start, regulate, fault states per channel
+08004a8c	PowerHw_AnyChannelRamping	true when a channel is in state 4, 6 or 7
+08004ab6	PowerHw_Task10ms	input voltage check (>= 4.7 V), run all channel loops
+08004ce6	PwmPin_PA8_Release	pin back to alternate function after forced-off
+08004d42	PwmPin_PB6_Release	
+08004da0	PwmPin_PB13_Release	
+08004e02	PwmPin_PB8_Release	
+08004e2e	PowerHw_SetChargePwm	charge PWM per channel (TIMER0/15/16 compares, forced-off pins)
+08004f22	PowerHw_SetDischargePwm	discharge PWM per channel
+0800501a	PowerHw_PwmInit	GPIO alternate functions and TIMER0/1/2/15/16 PWM setup
+# ---- ADC ----
+08005914	Adc_Init	ADC scan with DMA channel 0 (circular) and interrupt
+080058f8	DMA_Channel0_IRQHandler	ADC block done: accumulate, fast over-current trip
+08005928	Adc_ChannelVoltage	filtered voltage in mV (VREF scaled)
+08005990	Adc_ChannelCurrent	filtered charge current
+080059f8	Adc_ResetFilters	
+08005a26	Adc_ChannelDischargeCurrent	filtered discharge current minus offset
+08005a94	Adc_Process	move sums into filters, NTC temperatures, fault check
+# ---- settings in flash (C++ store with CRC) ----
+08005bc2	FlashStore_BaseInit	
+08005bd0	Settings_StaticInit	construct settings store (0x28 bytes)
+08005be6	Settings_ctor	load or write defaults
+08005c14	Settings_Defaults	limits 10000 / 1000, channel masks cleared
+08005c42	Settings_ChannelDisabled	bit test in disabled-channel mask
+08005c5a	Settings_Save	
+08005c5e	FlashStore_InitOnce	initialise the emulated EEPROM once
+08005c76	FlashStore_Write	-> Eeprom_Write
+08005c80	FlashStore_Read	-> Eeprom_Read
+08005c8a	Crc32_Calc	hardware CRC unit over bytes (packed big-endian words)
+08005cd4	FlashStore_ctor	(address, data, size, copies)
+08005d2c	FlashStore_Match	compare stored copy with RAM image
+08005d82	FlashStore_Save	write all copies with CRC, 3 attempts
+08005de8	FlashStore_Load	first copy whose CRC matches
+# ---- board GPIO / LEDs ----
+08005e4c	AnalogMux_Select	PC13/PC14/PC15 select lines
+0800608a	Out_PA6_Set	output PA6 (fan or power-path enable), returns state
+080060b0	Out_PF1_Set	output PF1 (main power enable), cleared on over-current
+080060d6	Out_PF1_Get	
+080060e6	Board_GpioInit	
+080062f4	Led_SetPattern	channel < 8, or 8 = all
+08006330	Led_ShowSystemState	
+080063e4	Led_ShowChannelState	
+08006418	Led_Tick	advance blink pattern (called from SysTick)
+# ---- channel group ----
+080066c0	App_InitChannels	8 power stages, 8 channel objects into the group
+0800676c	PowerStage_UpdateAll	
+080067b4	Channel_FillStatus	status record for host reply 0xD5
+0800689e	ChannelGroup_Init	
+080068e4	ChannelGroup_Add	
+08006902	ChannelGroup_Get	
+08006916	ChannelGroup_UpdateIndicators	per-channel state summary for LEDs
+08006a08	ChannelGroup_Process100ms	apply host mode/budget, share power between channels
+08006bf8	ChannelGroup_ResetPower	
+08006c34	memcmp	
+# ---- GD32F3x0 library: GPIO, TIMER, RCU, DMA, NVIC, ADC ----
+08006c98	gpio_mode_set	
+08006ce6	gpio_output_options_set	
+08006d24	gpio_output_bit_get	
+08006d36	gpio_af_set	
+08006d9c	timer_deinit	
+08006e7e	timer_init	
+08006f1a	timer_enable	
+08006f24	timer_auto_reload_shadow_enable	
+08006f2e	timer_primary_output_config	
+08006f48	timer_channel_output_config	
+08007138	timer_channel_output_mode_config	
+08007194	Pwm_SetPulse	set CHxCV and PWM mode 0 for channel
+080071d8	timer_channel_output_shadow_config	
+08007254	rcu_periph_clock_enable	
+08007270	rcu_periph_reset_enable	
+080072ac	rcu_adc_clock_config	
+0800731c	rcu_flag_get	
+0800733e	rcu_osci_stab_wait	
+08007438	rcu_osci_on	
+08007454	rcu_clock_freq_get	
+080075e0	dma_deinit	
+08007622	dma_init	
+080076a6	dma_circulation_enable	
+080076ba	dma_circulation_disable	
+080076d0	dma_memory_to_memory_disable	
+080076e4	dma_channel_enable	
+080076f8	dma_channel_disable	
+0800770c	dma_interrupt_flag_clear	
+0800771c	dma_interrupt_enable	
+08007744	nvic_irq_enable	
+080077d8	adc_enable	
+080077ec	adc_calibration_enable	
+0800780e	adc_dma_mode_enable	
+0800781c	adc_special_function_config	
+08007886	adc_data_alignment_config	
+080078a0	adc_channel_length_config	
+080078da	adc_regular_channel_config	
+0800797a	adc_external_trigger_config	
+080079ba	adc_external_trigger_source_config	
+080079e8	adc_software_trigger_enable	
+08007a18	__aeabi_ldivmod	
+08007a5c	__aeabi_uldivmod	
+08007b4c	Ntc_AdcToCelsius	table lookup, -20 .. 120 C
+# ---- self test / factory test ----
+08007bf4	SelfTest_IsActive	
+08007c0e	SelfTest_InputInRange	
+08007c22	SelfTest_RefInRange	
+08007c36	SelfTest_TempInRange	
+08007c42	SelfTest_VoltInRange	
+08007c54	SelfTest_CheckSensors	error code 2..7
+08007c8a	Safety_AllOff	PA6 and PF1 off, all channels stopped
+08007cac	SelfTest_Command	host cmd 0xFE: 0x01 full test, 0x10, 0x2n charge ch n, 0x3n discharge ch n
+08007d6e	SelfTest_Sample	
+08007da8	SelfTest_Goto	next state after delay
+08007db6	SelfTest_Begin	
+08007dda	SelfTest_Request	
+08007de4	SelfTest_Cancel	
+08007dee	SelfTest_IsBusy	
+08007e2c	SelfTest_Result	1 running, 2 pass, 3 fail
+08007e4c	SelfTest_Process	self-test state machine (10 ms)
+08007fb2	SelfTest_ChargePwmMid	
+08007fc4	SelfTest_ChargePwmOff	
+08007fd6	SelfTest_DischargePwmOn	
+08007fe6	SelfTest_DischargePwmOff	
+08008268	SelfTest_SetError	
+08008278	SelfTest_ChannelFailed	
+08008288	SelfTest_AllPassed	
+080082a8	SelfTest_MarkFailed	
+080082ce	SelfTest_CheckChargeCurrent	
+080082f0	SelfTest_CheckDischargeCurrent	
+# ---- emulated EEPROM in flash ----
+080088c4	Eeprom_WriteHalfword	write only when the value changed
+080088fc	Eeprom_Write	byte buffer to 16-bit variables
+080089b6	Eeprom_Read	
+08008a30	Eeprom_Init	format when the 0x55AA marker is missing
+08008a98	crc_data_register_reset	
+08008aaa	crc_single_data_calculate	
+08008ac0	Calib_Defaults	all gains 0x4000 (1.0 in Q14)
+08008adc	CalibFlash_ReadWord	
+08008aee	CalibFlash_ProgramWord	
+08008b76	CalibFlash_ErasePage	
+08008b90	Calib_Save	program and verify 0x3C bytes
+08008bfc	Calib_LoadRaw	
+08008c06	Calib_Load	check 0xAA55 and checksum, clamp gains to +-20 %
+08008c2c	Calib_Checksum	byte sum over 0x3A bytes
+08008c58	Eeprom_ErasePage	
+08008c9e	Eeprom_ProgramVerify	
+08008cd8	Eeprom_PageTransfer	copy live variables to a fresh page (0x8003 on error)
+08008e28	Eeprom_PageIsReceiving	
+08008e4a	Eeprom_PageIsValid	
+08008e6c	Eeprom_CountReceivingPages	
+08008e92	Eeprom_CountValidPages	
+08008eb8	Eeprom_FindFreeSlot	
+08008ee8	Eeprom_FindNewestPage	
+08008f28	Eeprom_Setup	(start, end, page size 0x400)
+08009096	Eeprom_WriteVar	(id << 24) | value records
+080090e8	Eeprom_ReadVar	
+08009144	Eeprom_StartNewPage	
+080091b8	Flash_ErasePage	
+080091ec	Flash_ReadWord	
+080091fe	Flash_ProgramWords	
+08009258	fmc_unlock	
+08009270	fmc_lock	
+0800927e	fmc_page_erase	
+080092b6	fmc_word_program	
+080092e6	fmc_flag_clear	
+080092ec	fmc_state_get	
+08009324	fmc_ready_wait	
+# ---- host link (USART0 + DMA) ----
+08009366	Boot_InfoTable	bootloader info table via vector slot 7
+08009392	HostLink_Send	
+080093d6	Boot_SetMagic	5 backup registers
+080093e6	Boot_EnterBootloader	magic 0x1234, NVIC_SystemReset
+080093f6	HostLink_HandleFrame	commands 00, AC, D0, D2, D4, E0, F0, FE
+080097d6	Link_SetMyAddr	
+080097dc	Link_GetMyAddr	
+080097e2	Link_PutByte	
+080097f4	Link_EncodeFrame	
+08009860	Link_ParseByte	
+0800991c	Uart_DmaSend	DMA channel 1 -> USART0 TX
+08009948	Uart_TxBegin	
+08009950	Uart_TxFlush	
+08009958	Uart_TxPut	
+08009966	HostLink_PollRx	drain RX DMA ring (main loop, 1 ms)
+08009970	HostLink_PollRx2	
+080099b4	HostLink_DmaInit	
+08009a54	HostLink_Init	
+08009aa4	usart_deinit	
+08009adc	usart_baudrate_set	
+08009b42	usart_transmit_config	
+08009b54	usart_receive_config	
+08009b90	HostUart_Init	USART0 PA9/PA10 AF1, 115200 baud
+# ---- system ----
+08009c28	NVIC_SetPriority	CMSIS
+08009c42	SysTick_Config	CMSIS
+08009c6a	SysTick_Handler	1 ms tick: 10/100/1000 ms flags, LED patterns, output pins
+08009cc2	Watchdog_Init	IRC40K, FWDGT reload 0x753, prescaler /64
+08009cf2	Board_Init	
+08009d14	main	bare-metal super-loop
+08009dbc	fwdgt_counter_reload	
+08009dd0	fwdgt_config	
+08009e28	SystemInit	
+08009e82	system_clock_config	PLL from IRC8M/2 x12 = 48 MHz
+08009f1e	__scatterload_zeroinit	Keil
+08009f28	__decompress	Keil RLE
+08009f60	__scatterload	Keil
+0800a000	__rt_entry	runs __scatterload then main
+0800a01a	__rt_lib_init	
+0800a024	exit	
+0800a030	_sys_exit	semihosting BKPT 0xAB

@@ -1,0 +1,12 @@
+# Ghidra GUI project (binary database, lock files)
+*.gpr
+*.lock
+*.lock~
+*.rep/
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Local build outputs
+*.exe
