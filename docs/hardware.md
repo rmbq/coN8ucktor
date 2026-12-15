@@ -257,7 +257,9 @@ Observed on the unit: discharging = yellow (both bits, bits 3), finished = green
 The bring-up checklist is in `docs/TODO.md`. In short:
 - **Main power:** PD1 high means off.
 - **Stage "off" values:** charge compare 4800, discharge compare 0. Set them before the timers start.
-- **Fast trip:** cut main power from an interrupt on over-current, as `DMA_Channel0_IRQHandler` does.
+- **Fast trips:** cut main power from an interrupt.
+  - Under-voltage: `DMA_Channel0_IRQHandler` turns main power off when the input voltage drops below an armed threshold (`docs/measurement_and_control.md` section 4). Reproduce this.
+  - Over-current: the stock firmware has **no** interrupt-level over-current trip. Slot current is limited only by the 10 ms regulation loops. Add your own trip; it matters more if you raise the current limits.
 - **Charging:** closed-loop only.
 - **Host SWD:** keep it on during development.
 - **Bootloaders:** never overwrite them.

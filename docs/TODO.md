@@ -18,7 +18,8 @@ Checklist for bringing up your own firmware on the hardware described in `docs/h
   - Charge PWM is **inverted**: compare 4800 = off.
   - Discharge PWM: compare 0 = off.
 - [ ] **Verify "off" on the bench** before `SBSP_MainPower(1)`: no cells inserted, scope on the stage outputs.
-- [ ] **Fast over-current trip.** Cut main power (`SBSP_MainPower(0)`) from an interrupt on over-current, as the vendor does in `DMA_Channel0_IRQHandler`. The 10 ms control loop alone is too slow for a buck stage.
+- [ ] **Fast input under-voltage trip.** Cut main power (`SBSP_MainPower(0)`) from the ADC interrupt when the input voltage drops below the armed threshold, as the vendor does in `DMA_Channel0_IRQHandler` (`docs/measurement_and_control.md` section 4).
+- [ ] **Fast over-current trip (not in the stock firmware).** The vendor code has no interrupt-level over-current trip; only the 10 ms regulation loops limit slot current, which is too slow for a buck stage. Add one in the ADC interrupt.
 - [ ] **Closed-loop charging only.** Never run a fixed charge duty: regulate on measured current and voltage, as `PowerHw_RegulateCharge` and `PowerHw_ChannelStateMachine` do.
 - [ ] **Keep the vendor bootloader.** Link the app at `0x3800` and never write `0x0000`–`0x37FF`. The host can then reflash the slave over the link.
 - [ ] **Keep the factory calibration.** Back up the slave flash over SWD and decode it with `tools/calib_decode.py`. Never chip-erase; keep the app below `0xFC00`; load gains with `slave_calib.h`. See `docs/calibration_readout.md`.

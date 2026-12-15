@@ -313,7 +313,6 @@ You do not need to implement any of this when using the stock power board:
 - internal resistance measurement;
 - temperature derating and over-temperature stop;
 - input under-voltage shutdown;
-- the fast over-current trip;
 - battery insertion and removal detection;
 - the slot LEDs (yellow = discharging, green = finished).
 

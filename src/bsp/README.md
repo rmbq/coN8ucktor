@@ -56,5 +56,5 @@ Both are published by XHSC (formerly HDSC) on its website and in the Keil device
    - Run `SBSP_PwmInit()`, which leaves every stage off.
    - Verify on the board, with no cells and a scope, that "off" is really off before enabling `SBSP_MainPower(1)`.
    - The charge PWM is inverted: 4800 = off.
-4. **Implement a fast over-current trip** that cuts main power from an interrupt, as the vendor does (`docs/hardware.md` section 3). Never run a fixed charge duty without the current and voltage loop.
+4. **Implement fast trips** that cut main power from an interrupt: input under-voltage, as the vendor does, and over-current, which the vendor firmware lacks (`docs/hardware.md` section 3). Never run a fixed charge duty without the current and voltage loop.
 5. **Packaging your image for ISD Go.** Use `tools/fwd_tool.py encrypt` to wrap a plain image. The bootloader's acceptance checks (version, checksum) have not been analysed. Test recovery over SWD before relying on the USB update path.
