@@ -1,0 +1,859 @@
+/*
+ * ui.c - screens of the ISDT N8 (see ui.h for the key map), drawn with the
+ * conDUCKtor fonts and palette.
+ *
+ * No frame buffer: a screen is drawn completely once when it is entered,
+ * after that only what changed is redrawn. Every text is a fixed field whose
+ * last content is remembered (field()), every slot tile has a signature, the
+ * curve is redrawn when its data changes, at most once a second. Values are
+ * refreshed every UI_REFRESH_MS.
+ */
+#include <stdio.h>
+#include <string.h>
+#include "hal.h"
+#include "gfx.h"
+#include "input.h"
+#include "pb_client.h"
+#include "settings.h"
+#include "history.h"
+#include "slot_info.h"
+#include "app.h"
+#include "ui.h"
+#include "icons.h"
+
+#define F_TITLE (&Font_16x26)
+#define F_ROW   (&Font_11x18)
+#define F_INFO  (&Font_9x14)
+#define F_SMALL (&Font_7x10)
+
+enum { SCR_MAIN, SCR_OVERVIEW, SCR_MENU, SCR_SELFCHECK, SCR_ABOUT, SCR_CONFIRM, SCR_REBOOT };
+
+/* ---- state ---------------------------------------------------------------- */
+static uint8_t  s_scr;
+static uint8_t  s_full;          /* redraw the whole screen */
+static uint8_t  s_dirty;         /* refresh the values now */
+static int      s_sel;           /* slot shown on the working screen (global index) */
+static int      s_cursor;        /* overview cursor */
+static uint32_t s_last_key;
+static uint32_t s_last_activity;
+static uint32_t s_last_refresh;
+static uint8_t  s_standby;
+static uint8_t  s_backlight = 0xFF;
+static uint8_t  s_led = 0xFF;
+static uint8_t  s_prev_class[HIST_SLOTS];
+static uint8_t  s_beeps;         /* beeps still to sound */
+static uint32_t s_beep_at;
+static uint16_t s_beep_ms;
+static uint8_t  s_reboot_drawn;
+
+/* settings menu */
+enum { MI_TASK, MI_TYPE, MI_CURRENT, MI_CAPPLUS, MI_LIMIT, MI_BACKLIGHT, MI_BUZZER,
+       MI_LANGUAGE, MI_SELFCHECK, MI_ABOUT, MI_REBOOT, MI_BACK, MI_COUNT };
+#define MENU_ROWS 7
+static int     s_mcur, s_mtop;
+static uint8_t s_editing, s_edit_val;
+static uint8_t s_confirm_btn;
+
+static const pb_slot_t s_noslot;
+
+/* ---- field cache ---------------------------------------------------------- */
+#define N_FIELDS 64
+static uint32_t s_fc[N_FIELDS];
+
+static void invalidate(void) { memset(s_fc, 0, sizeof s_fc); }
+
+static int field_changed(int id, const char *s, uint32_t extra)
+{
+    uint32_t h = 2166136261u ^ extra;
+    for (; *s; s++) h = (h ^ (uint8_t)*s) * 16777619u;
+    h |= 1u;                                    /* 0 = invalid */
+    if (s_fc[id] == h) return 0;
+    s_fc[id] = h;
+    return 1;
+}
+
+static void field(int id, int x, int y, int w, const char *s, const FontDef *f,
+                  uint16_t fg, uint16_t bg, int align)
+{
+    if (field_changed(id, s, ((uint32_t)fg << 16 | bg) ^ (uint32_t)(f->width << 8) ^ (uint32_t)x))
+        gfx_field(x, y, w, s, f, fg, bg, align);
+}
+
+/* ---- helpers --------------------------------------------------------------- */
+static int n_slots(void)
+{
+    int n = pb_state()->board_count * PB_SLOTS;
+    return n ? n : PB_SLOTS;
+}
+
+static const pb_slot_t *slot_at(int g)
+{
+    const pb_state_t *st = pb_state();
+    if (g / PB_SLOTS >= st->board_count) return &s_noslot;
+    return &st->board[g / PB_SLOTS].slot[g % PB_SLOTS];
+}
+
+static void go(uint8_t scr)
+{
+    s_scr = scr;
+    s_full = 1;
+    s_editing = 0;
+}
+
+static uint16_t beep_len(void) { return BUZZERS[g_set.buzzer].value; }
+
+static void beep(uint8_t count)
+{
+    if (!beep_len()) return;
+    s_beeps = count;
+    s_beep_ms = beep_len();
+    s_beep_at = hal_millis();
+}
+
+static void click(void)
+{
+    if (beep_len()) hal_beep(10);
+}
+
+static void fmt_mv(char *b, size_t n, uint32_t mv, int decimals)
+{
+    if (decimals == 1) snprintf(b, n, "%lu.%luV", (unsigned long)(mv / 1000u), (unsigned long)(mv % 1000u / 100u));
+    else snprintf(b, n, "%lu.%03luV", (unsigned long)(mv / 1000u), (unsigned long)(mv % 1000u));
+}
+
+/* ---- slot tiles (N8 task bar, N16/N24 overview) --------------------------- */
+static void tile(int x, int y, int w, int h, int g, int selected)
+{
+    const pb_slot_t *s = slot_at(g);
+    slot_class_t c = slot_class(s);
+    uint16_t bg = slot_color(s);
+    uint16_t ink = (c == SC_EMPTY || c == SC_NONE) ? TH_FG : TH_HEADER_BG;
+    char t[12];
+
+    gfx_fill(x, y, w, h, bg);
+    if (selected) {
+        snprintf(t, sizeof t, "%02d", g + 1);
+        gfx_text(x + (w - gfx_text_w(t, F_TITLE)) / 2, y + (h - F_TITLE->height) / 2, t, F_TITLE, ink, bg);
+    } else if (c == SC_DONE) {
+        gfx_icon(x + (w - 20) / 2, y + (h - TICK_N) / 2, IC_TICK, TICK_N, 1, ink, bg);
+    } else if (c == SC_FAULT) {
+        gfx_text(x + (w - F_TITLE->width) / 2, y + (h - F_TITLE->height) / 2, "!", F_TITLE, ink, bg);
+    } else if (c == SC_RUN || c == SC_WAIT) {
+        /* battery level bars ("III..") and the state of charge */
+        int soc = s->soc_or_code > 100 ? 100 : s->soc_or_code;
+        int bars = (soc + 12) / 25, top = y + (h - 25) / 2, bx = x + (w - 18) / 2;
+        for (int i = 0; i < 4; i++) {
+            if (i < bars) gfx_fill(bx + i * 5, top, 3, 8, ink);
+            else          gfx_fill(bx + i * 5, top + 6, 3, 2, ink);
+        }
+        snprintf(t, sizeof t, "%d", soc);
+        gfx_text(x + (w - gfx_text_w(t, F_INFO)) / 2, top + 11, t, F_INFO, ink, bg);
+    } else {
+        for (int i = 0; i < 5; i++) gfx_fill(x + (w - 19) / 2 + i * 4, y + h / 2 - 1, 3, 2, ink);
+    }
+}
+
+static uint32_t tile_sig(int g, int selected)
+{
+    const pb_slot_t *s = slot_at(g);
+    return (uint32_t)slot_class(s) | (uint32_t)s->state << 4 | (uint32_t)s->soc_or_code << 12 |
+           (uint32_t)selected << 20 | (uint32_t)g << 21 | 1u << 31;
+}
+
+/* ---- working screen ------------------------------------------------------ */
+#define SB_W     42                  /* slot bar */
+#define TILE     34
+#define PX       46                  /* panel content x */
+#define HDR_H    28
+#define ROW_Y0   36
+#define ROW_DY   28
+#define GX       PX
+#define GY       150
+#define GW       190
+#define GH       102
+#define INFO_Y   258
+#define BAR_Y    286
+
+enum { FD_TYPE, FD_STATUS, FD_ROW0, FD_ROW1, FD_ROW2, FD_ROW3, FD_INFO, FD_VIN, FD_PIN };
+
+static uint32_t s_tsig[PB_SLOTS];
+static int      s_marker = -1;
+static uint32_t s_graph_look;
+static uint16_t s_graph_gen;
+static uint32_t s_graph_at;
+
+static void row_icon(int i, const char *const *ic, uint16_t color)
+{
+    int y = ROW_Y0 + i * ROW_DY + 1;
+    gfx_fill(PX, y, 16, 16, color);
+    gfx_fill(PX, y, 1, 1, TH_BG);                /* rounded corners */
+    gfx_fill(PX + 15, y, 1, 1, TH_BG);
+    gfx_fill(PX, y + 15, 1, 1, TH_BG);
+    gfx_fill(PX + 15, y + 15, 1, 1, TH_BG);
+    gfx_icon(PX + 2, y + 2, ic, ICON12_N, 1, TH_BG, color);
+}
+
+static void main_static(void)
+{
+    gfx_fill(0, 0, SB_W, HAL_LCD_H, TH_HEADER_BG);
+    gfx_fill(SB_W, 0, HAL_LCD_W - SB_W, HDR_H, TH_HEADER_BG);
+    gfx_fill(SB_W, HDR_H, HAL_LCD_W - SB_W, 2, TH_ACCENT);
+    gfx_fill(SB_W, HDR_H + 2, HAL_LCD_W - SB_W, BAR_Y - HDR_H - 2, TH_BG);
+    gfx_fill(SB_W, BAR_Y, HAL_LCD_W - SB_W, 1, TH_SEPARATOR);
+    gfx_fill(SB_W, BAR_Y + 1, HAL_LCD_W - SB_W, HAL_LCD_H - BAR_Y - 1, TH_HEADER_BG);
+    row_icon(0, IC_CAPACITY, TH_DISCHARGING);
+    row_icon(1, IC_CLOCK, TH_ACCENT);
+    row_icon(2, IC_WAVE, TH_ACTIVATE);
+    row_icon(3, IC_THERMO, TH_CHARGING);
+    gfx_text(236 - 5 * 7, BAR_Y + 5, "input", F_SMALL, TH_DIM, TH_HEADER_BG);
+    gfx_fill(PX, BAR_Y + 8, 16, 16, TH_WARN);
+    gfx_icon(PX + 2, BAR_Y + 10, IC_PLUG, ICON12_N, 1, TH_HEADER_BG, TH_WARN);
+    memset(s_tsig, 0, sizeof s_tsig);
+    s_marker = -1;
+    s_graph_look = 0;
+}
+
+static void graph_message(const char *a, const char *b)
+{
+    gfx_fill(GX, GY, GW, GH, TH_CHART_BG);
+    gfx_text(GX + (GW - gfx_text_w(a, F_INFO)) / 2, GY + GH / 2 - 16, a, F_INFO, TH_DIM, TH_CHART_BG);
+    if (b) gfx_text(GX + (GW - gfx_text_w(b, F_SMALL)) / 2, GY + GH / 2 + 4, b, F_SMALL, TH_DIM, TH_CHART_BG);
+}
+
+static void graph(int g, const pb_slot_t *s)
+{
+    static uint16_t col[GH];
+    const hist_t *h = hist_get(g);
+    uint16_t line = slot_color(s), fillc = gfx_blend(line, TH_CHART_BG, 100);
+    uint32_t vmin = 0xFFFF, vmax = 0, lo, hi, range;
+    int prev_y = -1;
+
+    if (!s->valid || s->presence != PB_PRESENT) {
+        graph_message(s->valid ? "No battery" : "No power board", s->valid ? 0 : "searching...");
+        return;
+    }
+    if (h->n < 2) {
+        graph_message(slot_is_running(s->state) ? "Recording..." : "No curve recorded", 0);
+        return;
+    }
+    for (int i = 0; i < h->n; i++) {
+        if (h->mv[i] < vmin) vmin = h->mv[i];
+        if (h->mv[i] > vmax) vmax = h->mv[i];
+    }
+    range = vmax - vmin < 100u ? 100u : vmax - vmin;
+    lo = vmin > range / 6u ? vmin - range / 6u : 0u;
+    hi = vmax + range / 6u;
+
+    for (int x = 0; x < GW; x++) {
+        /* position of this column in the sample buffer, 1/16 sample steps */
+        uint32_t pos = (uint32_t)x * (HIST_N - 1) * 16u / (GW - 1);
+        uint32_t i = pos / 16u, f = pos % 16u;
+        int y = -1, y0, y1;
+        if (i + 1 < h->n || (i + 1 == h->n && f == 0)) {
+            uint32_t v = h->mv[i];
+            if (f && i + 1 < h->n) v = (h->mv[i] * (16u - f) + h->mv[i + 1] * f) / 16u;
+            y = GH - 1 - (int)((v - lo) * (uint32_t)(GH - 1) / (hi - lo));
+        }
+        y0 = y1 = y;
+        if (y >= 0 && prev_y >= 0) {                 /* join steep steps */
+            if (prev_y < y0) y0 = prev_y + 1;
+            if (prev_y > y1) y1 = prev_y - 1;
+        }
+        for (int py = 0; py < GH; py++) {
+            uint16_t c = (py % (GH / 4) == 0) ? TH_CHART_GRID : TH_CHART_BG;
+            if (y >= 0) {
+                if (py >= y0 - 1 && py <= y1) c = line;
+                else if (py > y1) c = fillc;
+            }
+            col[py] = c;
+        }
+        hal_lcd_blit(GX + x, GY, 1, GH, col);
+        prev_y = y;
+    }
+}
+
+static void main_draw(uint32_t now)
+{
+    const pb_state_t *st = pb_state();
+    const pb_slot_t *s = slot_at(s_sel);
+    int board = s_sel / PB_SLOTS, online = st->board_count > 0;
+    char b[40], b2[24];
+
+    if (s_full) main_static();
+
+    /* slot bar */
+    for (int i = 0; i < PB_SLOTS; i++) {
+        int g = board * PB_SLOTS + i;
+        uint32_t sig = tile_sig(g, g == s_sel);
+        if (sig != s_tsig[i]) {
+            s_tsig[i] = sig;
+            tile(3, i * 40 + 3, TILE, TILE, g, g == s_sel);
+        }
+    }
+    if (s_marker != s_sel % PB_SLOTS) {
+        if (s_marker >= 0) gfx_fill(38, s_marker * 40 + 3, 3, TILE, TH_HEADER_BG);
+        s_marker = s_sel % PB_SLOTS;
+        gfx_fill(38, s_marker * 40 + 3, 3, TILE, TH_FG);
+    }
+
+    /* header: battery type, operation status */
+    {
+        const char *status = online ? slot_status_text(s) : "Searching";
+        uint16_t sc = online && s->valid && s->presence == PB_PRESENT ? slot_color(s) : TH_DIM;
+        const FontDef *sf = gfx_text_w(status, F_ROW) <= 108 ? F_ROW : F_INFO;
+        field(FD_TYPE, PX, 5, 80, s->valid && s->presence == PB_PRESENT ? batt_type_name(s->type) : "--",
+              F_ROW, TH_FG, TH_HEADER_BG, ALIGN_LEFT);
+        if (field_changed(FD_STATUS, status, (uint32_t)sc << 8 ^ sf->width)) {
+            gfx_fill(PX + 82, 5, 236 - PX - 82, F_ROW->height, TH_HEADER_BG);
+            gfx_field(PX + 82, 5 + (F_ROW->height - sf->height) / 2, 236 - PX - 82, status, sf, sc,
+                      TH_HEADER_BG, ALIGN_RIGHT);
+        }
+    }
+
+    /* the four value rows */
+    if (s->valid && s->presence == PB_PRESENT) {
+        unsigned long t = s->time_s;
+        if (s->state == PB_ST_CHARGE_DONE)
+            snprintf(b, sizeof b, "%ldmAh / %s", (long)s->cap_mah, slot_class(s) == SC_FAULT ? "Err" : "Full");
+        else
+            snprintf(b, sizeof b, "%ldmAh / %u%%", (long)s->cap_mah, s->soc_or_code);
+        field(FD_ROW0, PX + 22, ROW_Y0, 168, b, F_ROW, TH_FG, TH_BG, ALIGN_LEFT);
+        snprintf(b, sizeof b, "%02lu:%02lu:%02lu", t / 3600u, t / 60u % 60u, t % 60u);
+        field(FD_ROW1, PX + 22, ROW_Y0 + ROW_DY, 168, b, F_ROW, TH_FG, TH_BG, ALIGN_LEFT);
+        {
+            int ia = s->i_ma < 0 ? -s->i_ma : s->i_ma;
+            fmt_mv(b2, sizeof b2, s->v_mv, 3);
+            snprintf(b, sizeof b, "%s / %d.%02dA", b2, ia / 1000, ia % 1000 / 10);
+        }
+        field(FD_ROW2, PX + 22, ROW_Y0 + 2 * ROW_DY, 168, b, F_ROW, TH_FG, TH_BG, ALIGN_LEFT);
+        if (s->r_mohm) snprintf(b, sizeof b, "%um" GLYPH_OHM " / %d" GLYPH_DEGREE "C", s->r_mohm, s->temp_slot);
+        else           snprintf(b, sizeof b, "--m" GLYPH_OHM " / %d" GLYPH_DEGREE "C", s->temp_slot);
+        field(FD_ROW3, PX + 22, ROW_Y0 + 3 * ROW_DY, 168, b, F_ROW, TH_FG, TH_BG, ALIGN_LEFT);
+        snprintf(b, sizeof b, "%u.%02uWh %u.%02uW PCB %d" GLYPH_DEGREE "C",
+                 s->e_mwh / 1000u, s->e_mwh % 1000u / 10u, s->p_mw / 1000u, s->p_mw % 1000u / 10u,
+                 s->temp_board);
+        field(FD_INFO, PX, INFO_Y, GW, b, F_INFO, TH_DIM, TH_BG, ALIGN_LEFT);
+    } else {
+        field(FD_ROW0, PX + 22, ROW_Y0, 168, "--", F_ROW, TH_DIM, TH_BG, ALIGN_LEFT);
+        field(FD_ROW1, PX + 22, ROW_Y0 + ROW_DY, 168, "--:--:--", F_ROW, TH_DIM, TH_BG, ALIGN_LEFT);
+        field(FD_ROW2, PX + 22, ROW_Y0 + 2 * ROW_DY, 168, "--", F_ROW, TH_DIM, TH_BG, ALIGN_LEFT);
+        field(FD_ROW3, PX + 22, ROW_Y0 + 3 * ROW_DY, 168, "--", F_ROW, TH_DIM, TH_BG, ALIGN_LEFT);
+        if (online) snprintf(b, sizeof b, "Board %d  slot %d", board + 1, s_sel % PB_SLOTS + 1);
+        else        snprintf(b, sizeof b, "Power board not found");
+        field(FD_INFO, PX, INFO_Y, GW, b, F_INFO, TH_DIM, TH_BG, ALIGN_LEFT);
+    }
+
+    /* voltage curve: at once when the slot or its state changes, new samples at most once a second */
+    {
+        const hist_t *h = hist_get(s_sel);
+        uint32_t look = (uint32_t)s_sel | (uint32_t)slot_class(s) << 8 | (uint32_t)slot_color(s) << 12 |
+                        (online ? 1u << 28 : 0u) | 1u << 29;
+        if (s_full || look != s_graph_look || (h->gen != s_graph_gen && now - s_graph_at >= 1000u)) {
+            s_graph_look = look;
+            s_graph_gen = h->gen;
+            s_graph_at = now;
+            graph(s_sel, s);
+        }
+    }
+
+    /* input voltage and power limit; input power used */
+    {
+        uint32_t pin = 0;
+        fmt_mv(b2, sizeof b2, app_vin_mv(), 1);
+        snprintf(b, sizeof b, "%s / %luW", b2, (unsigned long)(app_input_limit_mw() / 1000u));
+        field(FD_VIN, PX + 22, BAR_Y + 7, 122, b, F_ROW, TH_FG, TH_HEADER_BG, ALIGN_LEFT);
+        for (int g = 0; g < st->board_count * PB_SLOTS; g++)
+            if (slot_at(g)->valid && slot_at(g)->presence == PB_PRESENT) pin += slot_at(g)->pin_mw;
+        snprintf(b, sizeof b, "%lu.%luW", (unsigned long)(pin / 1000u), (unsigned long)(pin % 1000u / 100u));
+        field(FD_PIN, 236 - 6 * 7, BAR_Y + 17, 6 * 7, online ? b : "--", F_SMALL, TH_FG, TH_HEADER_BG, ALIGN_RIGHT);
+    }
+}
+
+/* ---- overview (N16/N24 "Overview of channel state") --------------------- */
+/* Four tiles per row as in the manual; with fewer boards the tiles get taller. */
+#define OV_PITCH_X 60
+#define OV_TW      44
+#define OV_BAR_Y   300
+
+static uint32_t s_osig[HIST_SLOTS];
+static int      s_ocur_drawn = -1;
+static int      s_ov_py, s_ov_th, s_ov_y0;
+
+static void ov_layout(int n)
+{
+    int rows = (n + 3) / 4;
+    s_ov_py = OV_BAR_Y / rows;
+    if (s_ov_py > 72) s_ov_py = 72;
+    s_ov_th = s_ov_py - 20;
+    s_ov_y0 = (OV_BAR_Y - rows * s_ov_py) / 2 + 4;
+}
+
+static int ov_x(int g) { return (g % 4) * OV_PITCH_X + 8; }
+static int ov_y(int g) { return s_ov_y0 + (g / 4) * s_ov_py; }
+
+static void ov_frame(int g, uint16_t c)
+{
+    gfx_frame(ov_x(g) - 4, ov_y(g) - 4, OV_TW + 8, s_ov_th + 8, 2, c);
+}
+
+static void overview_draw(void)
+{
+    static int drawn_n;
+    char b[32], b2[16];
+    int n = n_slots();
+    if (n != drawn_n && !s_full) { s_full = 1; invalidate(); }
+    if (s_full) {
+        drawn_n = n;
+        ov_layout(n);
+        gfx_fill(0, 0, HAL_LCD_W, OV_BAR_Y, TH_BG);
+        gfx_fill(0, OV_BAR_Y, HAL_LCD_W, HAL_LCD_H - OV_BAR_Y, TH_HEADER_BG);
+        memset(s_osig, 0, sizeof s_osig);
+        s_ocur_drawn = -1;
+        for (int g = 0; g < n; g++) {
+            snprintf(b, sizeof b, "%02d", g + 1);
+            gfx_text(ov_x(g) + (OV_TW - gfx_text_w(b, F_SMALL)) / 2, ov_y(g) + s_ov_th + 6, b, F_SMALL,
+                     TH_FG, TH_BG);
+        }
+    }
+    if (s_cursor >= n) s_cursor = n - 1;
+    for (int g = 0; g < n; g++) {
+        uint32_t sig = tile_sig(g, 0);
+        if (sig != s_osig[g]) {
+            s_osig[g] = sig;
+            tile(ov_x(g), ov_y(g), OV_TW, s_ov_th, g, 0);
+        }
+    }
+    if (s_ocur_drawn != s_cursor) {
+        if (s_ocur_drawn >= 0) ov_frame(s_ocur_drawn, TH_BG);
+        s_ocur_drawn = s_cursor;
+        ov_frame(s_cursor, TH_FG);
+    }
+    fmt_mv(b2, sizeof b2, app_vin_mv(), 1);
+    snprintf(b, sizeof b, "%s / %luW", b2, (unsigned long)(app_input_limit_mw() / 1000u));
+    field(0, 8, OV_BAR_Y + 3, 120, b, F_INFO, TH_FG, TH_HEADER_BG, ALIGN_LEFT);
+    snprintf(b, sizeof b, "%d board%s", pb_state()->board_count, pb_state()->board_count == 1 ? "" : "s");
+    field(1, 132, OV_BAR_Y + 3, 100, b, F_INFO, TH_DIM, TH_HEADER_BG, ALIGN_RIGHT);
+}
+
+/* ---- settings ------------------------------------------------------------- */
+#define MHDR_H  34
+#define MROW_Y0 36
+#define MROW_H  40
+
+static const char *const MENU_NAMES[MI_COUNT] = {
+    "Task", "Battery Type", "Current", "Capacity Plus", "Input Power Limit", "Backlight",
+    "Buzzer", "Language", "Self Check", "About", "Reboot to bootloader", "Back",
+};
+static const char *const *const MENU_ICONS[MI_COUNT] = {
+    IC_TASK, IC_BATTERY, IC_BOLT, IC_PLUS, IC_POWER, IC_SUN,
+    IC_SPEAKER, IC_LANG, IC_SEARCH, IC_ABOUT, IC_REBOOT, IC_BACK,
+};
+
+/* Option list of an editable item, NULL for the others */
+static const option_t *menu_options(int item, int *count, uint8_t **val)
+{
+    switch (item) {
+    case MI_TASK:      *count = N_TASKS;        *val = &g_set.task;        return TASKS;
+    case MI_TYPE:      *count = N_BATT_TYPES;   *val = &g_set.type;        return BATT_TYPES;
+    case MI_CURRENT:   *count = N_CURRENTS;     *val = &g_set.current;     return CURRENTS_MA;
+    case MI_CAPPLUS:   *count = N_ON_OFF;       *val = &g_set.cap_plus;    return ON_OFF;
+    case MI_LIMIT:     *count = N_POWER_LIMITS; *val = &g_set.power_limit; return POWER_LIMITS;
+    case MI_BACKLIGHT: *count = N_BACKLIGHTS;   *val = &g_set.backlight;   return BACKLIGHTS;
+    case MI_BUZZER:    *count = N_BUZZERS;      *val = &g_set.buzzer;      return BUZZERS;
+    case MI_LANGUAGE:  *count = N_LANGUAGES;    *val = &g_set.language;    return LANGUAGES;
+    default:           *count = 0;              *val = 0;                  return 0;
+    }
+}
+
+static void menu_value(int item, char *b, size_t n)
+{
+    int count;
+    uint8_t *val;
+    const option_t *o = menu_options(item, &count, &val);
+    int v = (s_editing && item == s_mcur) ? s_edit_val : (o ? *val : 0);
+    if (!o) { snprintf(b, n, "..."); return; }
+    if (item == MI_CAPPLUS && !settings_cap_plus_allowed(&g_set)) {
+        snprintf(b, n, "N/A: Ni charge only");
+        return;
+    }
+    if (item == MI_LIMIT && o[v].value == 0) {
+        snprintf(b, n, "Auto (%luW now)", (unsigned long)(app_input_limit_mw() / 1000u));
+        return;
+    }
+    snprintf(b, n, "%s", o[v].name);
+}
+
+static void menu_row(int r)
+{
+    int item = s_mtop + r, y = MROW_Y0 + r * MROW_H;
+    int sel = item == s_mcur;
+    uint16_t bg = sel ? TH_SELECTED : TH_BG;
+    char b[40];
+
+    gfx_fill(0, y, 232, MROW_H - 1, bg);
+    gfx_fill(0, y + MROW_H - 1, 232, 1, TH_SEPARATOR);
+    if (item >= MI_COUNT) return;
+    if (sel) gfx_fill(0, y, 4, MROW_H - 1, TH_ACCENT);
+    gfx_icon(12, y + 5, MENU_ICONS[item], ICON12_N, 1, sel ? TH_FG : TH_DIM, bg);
+    {
+        const FontDef *nf = gfx_text_w(MENU_NAMES[item], F_ROW) <= 232 - 34 ? F_ROW : F_INFO;
+        gfx_text(34, y + 2 + (F_ROW->height - nf->height) / 2, MENU_NAMES[item], nf, TH_FG, bg);
+    }
+    menu_value(item, b, sizeof b);
+    if (s_editing && sel) {
+        char e[44];
+        snprintf(e, sizeof e, "< %s >", b);
+        gfx_field(34, y + 22, 150, e, F_INFO, TH_ACCENT, bg, ALIGN_LEFT);
+        gfx_field(186, y + 25, 42, "OK:FN", F_SMALL, TH_DIM, bg, ALIGN_RIGHT);
+    } else {
+        gfx_field(34, y + 22, 194, b, F_INFO, TH_DIM, bg, ALIGN_LEFT);
+    }
+}
+
+static void menu_scrollbar(void)
+{
+    int track = MENU_ROWS * MROW_H - 8, th = track * MENU_ROWS / MI_COUNT;
+    int ty = MROW_Y0 + 4 + (track - th) * s_mtop / (MI_COUNT - MENU_ROWS);
+    gfx_fill(232, MROW_Y0, 8, MENU_ROWS * MROW_H, TH_BG);
+    gfx_fill(234, MROW_Y0 + 4, 4, track, TH_SEPARATOR);
+    gfx_fill(234, ty, 4, th, TH_ACCENT);
+}
+
+static void page_header(const char *title, const char *const *icon)
+{
+    gfx_fill(0, 0, HAL_LCD_W, MHDR_H - 2, TH_HEADER_BG);
+    gfx_fill(0, MHDR_H - 2, HAL_LCD_W, 2, TH_ACCENT);
+    if (icon) gfx_icon(10, 10, icon, ICON12_N, 1, TH_FG, TH_HEADER_BG);
+    gfx_text(icon ? 30 : 10, 3, title, F_TITLE, TH_FG, TH_HEADER_BG);
+}
+
+static int s_mdrawn_top = -1, s_mdrawn_cur = -1;
+
+static void menu_draw(void)
+{
+    if (s_full) {
+        page_header("Settings", IC_GRID);
+        gfx_fill(0, MROW_Y0 + MENU_ROWS * MROW_H, HAL_LCD_W, HAL_LCD_H - MROW_Y0 - MENU_ROWS * MROW_H, TH_BG);
+        s_mdrawn_top = -1;
+    }
+    if (s_mcur < s_mtop) s_mtop = s_mcur;
+    if (s_mcur >= s_mtop + MENU_ROWS) s_mtop = s_mcur - MENU_ROWS + 1;
+    if (s_mdrawn_top != s_mtop) {
+        for (int r = 0; r < MENU_ROWS; r++) menu_row(r);
+        menu_scrollbar();
+    } else if (s_mdrawn_cur != s_mcur) {
+        menu_row(s_mdrawn_cur - s_mtop);
+        menu_row(s_mcur - s_mtop);
+    } else if (s_dirty) {
+        menu_row(s_mcur - s_mtop);
+    } else {
+        /* the limit item shows the live value */
+        if (MI_LIMIT >= s_mtop && MI_LIMIT < s_mtop + MENU_ROWS) {
+            char b[40];
+            menu_value(MI_LIMIT, b, sizeof b);
+            if (field_changed(0, b, 0)) menu_row(MI_LIMIT - s_mtop);
+        }
+    }
+    s_mdrawn_top = s_mtop;
+    s_mdrawn_cur = s_mcur;
+}
+
+static void menu_commit(void)
+{
+    int count;
+    uint8_t *val;
+    if (!menu_options(s_mcur, &count, &val)) return;
+    *val = s_edit_val;
+    settings_save();
+    s_editing = 0;
+    s_dirty = 1;
+    s_mdrawn_top = -1;           /* Capacity Plus and the limit may change with others */
+}
+
+static void menu_activate(void)
+{
+    int count;
+    uint8_t *val;
+    if (menu_options(s_mcur, &count, &val)) {
+        if (s_mcur == MI_CAPPLUS && !settings_cap_plus_allowed(&g_set)) { beep(2); return; }
+        s_editing = 1;
+        s_edit_val = *val;
+        s_dirty = 1;
+        return;
+    }
+    switch (s_mcur) {
+    case MI_SELFCHECK: go(SCR_SELFCHECK); break;
+    case MI_ABOUT:     go(SCR_ABOUT); break;
+    case MI_REBOOT:    s_confirm_btn = 0; go(SCR_CONFIRM); break;
+    default:           go(SCR_MAIN); break;
+    }
+}
+
+/* ---- self check and about -------------------------------------------- */
+#define LINE_Y0 44
+#define LINE_DY 19
+
+static void line(int id, int i, const char *label, const char *value, uint16_t vc)
+{
+    int y = LINE_Y0 + i * LINE_DY;
+    field(id, 10, y, 9 * 8, label, F_INFO, TH_DIM, TH_BG, ALIGN_LEFT);
+    field(id + 32, 10 + 9 * 9, y, 222 - 9 * 9, value, F_INFO, vc, TH_BG, ALIGN_LEFT);
+}
+
+static void footer(const char *s)
+{
+    gfx_fill(0, HAL_LCD_H - 22, HAL_LCD_W, 22, TH_HEADER_BG);
+    gfx_text((HAL_LCD_W - gfx_text_w(s, F_SMALL)) / 2, HAL_LCD_H - 16, s, F_SMALL, TH_DIM, TH_HEADER_BG);
+}
+
+static void selfcheck_draw(void)
+{
+    const pb_state_t *st = pb_state();
+    char b[40], b2[16];
+    int l = 0;
+    if (s_full) {
+        page_header("Self Check", IC_SEARCH);
+        gfx_fill(0, MHDR_H, HAL_LCD_W, HAL_LCD_H - MHDR_H - 22, TH_BG);
+        footer("FUNC: back");
+    }
+    fmt_mv(b2, sizeof b2, app_vin_mv(), 3);
+    line(l, l, "Input", b2, TH_FG); l++;
+    snprintf(b, sizeof b, "%lu W", (unsigned long)(app_input_limit_mw() / 1000u));
+    line(l, l, "Limit", b, TH_FG); l++;
+    snprintf(b, sizeof b, "%u mW/board", st->board_count ? app_budget_mw() : 0u);
+    line(l, l, "Budget", b, TH_FG); l++;
+    snprintf(b, sizeof b, "%u online", st->board_count);
+    line(l, l, "Boards", b, st->board_count ? TH_CHARGING : TH_FAULT); l++;
+    snprintf(b, sizeof b, "%lu ok, %lu lost", (unsigned long)st->frames_ok, (unsigned long)st->timeouts);
+    line(l, l, "Link", b, st->timeouts ? TH_WARN : TH_FG); l++;
+    for (int i = 0; i < PB_MAX_BOARDS; i++) {
+        const pb_board_t *pb = &st->board[i];
+        char name[12];
+        snprintf(name, sizeof name, "Board %d", i + 1);
+        if (i < st->board_count) {
+            int tmax = -128;
+            for (int k = 0; k < PB_SLOTS; k++)
+                if (pb->slot[k].valid && pb->slot[k].temp_board > tmax) tmax = pb->slot[k].temp_board;
+            snprintf(b, sizeof b, "fw %u.%u.%u.%u", pb->version[0], pb->version[1], pb->version[2], pb->version[3]);
+            line(l, l, name, b, TH_FG); l++;
+            if (tmax > -128) snprintf(b, sizeof b, "calib %s, %d" GLYPH_DEGREE "C", pb->calib_ok ? "OK" : "MISSING", tmax);
+            else             snprintf(b, sizeof b, "calib %s", pb->calib_ok ? "OK" : "MISSING");
+            line(l, l, "", b, pb->calib_ok ? TH_CHARGING : TH_FAULT); l++;
+        } else {
+            line(l, l, name, "-", TH_DIM); l++;
+            line(l, l, "", "", TH_DIM); l++;
+        }
+    }
+}
+
+static void about_draw(void)
+{
+    if (!s_full) return;
+    page_header("About", IC_ABOUT);
+    gfx_fill(0, MHDR_H, HAL_LCD_W, HAL_LCD_H - MHDR_H - 22, TH_BG);
+    footer("FUNC: back");
+    gfx_text(10, 46, "conDUCKtor mini", F_ROW, TH_ACCENT, TH_BG);
+    line(0 + 8, 2, "Screen", "firmware " APP_VERSION, TH_FG);
+    line(1 + 8, 3, "Built", __DATE__, TH_FG);
+    line(2 + 8, 4, "Model", "N8 compatible", TH_FG);
+    line(3 + 8, 5, "Display", "240x320 ST7789", TH_FG);
+    line(4 + 8, 6, "Link", "D0-D5 protocol", TH_FG);
+    line(5 + 8, 7, "Font", "supErphoniX2", TH_FG);
+    line(6 + 8, 8, "Theme", "conDUCKtor", TH_FG);
+    line(7 + 8, 10, "Settings", "kept in RAM", TH_DIM);
+}
+
+/* ---- reboot confirm ------------------------------------------------------ */
+static void confirm_button(int i)
+{
+    static const char *const names[2] = { "Cancel", "Reboot" };
+    int x = i ? 128 : 16, y = 236, w = 96, h = 40, sel = s_confirm_btn == i;
+    uint16_t bg = sel ? (i ? TH_FAULT : TH_ACCENT) : TH_BUTTON_BG, fg = sel ? TH_HEADER_BG : TH_FG;
+    gfx_fill(x, y, w, h, bg);
+    gfx_text(x + (w - gfx_text_w(names[i], F_ROW)) / 2, y + (h - F_ROW->height) / 2, names[i], F_ROW, fg, bg);
+}
+
+static void confirm_draw(void)
+{
+    if (s_full) {
+        static const char *const text[] = {
+            "The screen board restarts", "into the vendor bootloader", "to take a firmware update.",
+            "", "The power boards are not", "polled until it is back.",
+        };
+        page_header("Bootloader", IC_REBOOT);
+        gfx_fill(0, MHDR_H, HAL_LCD_W, HAL_LCD_H - MHDR_H - 22, TH_BG);
+        gfx_text((HAL_LCD_W - gfx_text_w("Reboot to", F_ROW)) / 2, 52, "Reboot to", F_ROW, TH_FG, TH_BG);
+        gfx_text((HAL_LCD_W - gfx_text_w("bootloader?", F_ROW)) / 2, 74, "bootloader?", F_ROW, TH_FG, TH_BG);
+        for (unsigned i = 0; i < sizeof text / sizeof text[0]; i++)
+            gfx_text((HAL_LCD_W - gfx_text_w(text[i], F_INFO)) / 2, 112 + (int)i * 18, text[i], F_INFO,
+                     TH_DIM, TH_BG);
+        footer("UP/DOWN: choose  FUNC: do it");
+    }
+    if (s_full || s_dirty) { confirm_button(0); confirm_button(1); }
+}
+
+static void reboot_draw(void)
+{
+    if (!s_full) return;
+    gfx_fill(0, 0, HAL_LCD_W, HAL_LCD_H, TH_BG);
+    gfx_text((HAL_LCD_W - gfx_text_w("Rebooting...", F_ROW)) / 2, 140, "Rebooting...", F_ROW, TH_FG, TH_BG);
+    gfx_text((HAL_LCD_W - gfx_text_w("bootloader mode", F_INFO)) / 2, 166, "bootloader mode", F_INFO, TH_DIM, TH_BG);
+}
+
+/* ---- keys ------------------------------------------------------------------ */
+static int step_wrap(int v, int d, int n) { return ((v + d) % n + n) % n; }
+
+void ui_key(key_event_t ev)
+{
+    int up = ev.key == HAL_KEY_UP, down = ev.key == HAL_KEY_DOWN;
+    int nav = (up || down) && (ev.kind == KEY_PRESS || ev.kind == KEY_REPEAT);
+    int fshort = ev.key == HAL_KEY_FUNC && ev.kind == KEY_SHORT;
+    int flong = ev.key == HAL_KEY_FUNC && ev.kind == KEY_LONG;
+    int d = up ? -1 : 1;
+
+    s_last_key = s_last_activity = hal_millis();
+    if (s_standby) {                         /* the waking key does nothing else */
+        s_standby = 0;
+        return;
+    }
+    if (ev.kind != KEY_REPEAT) click();
+    s_dirty = 1;
+
+    switch (s_scr) {
+    case SCR_MAIN:
+        if (nav) s_sel = step_wrap(s_sel, d, n_slots());
+        else if (fshort) { s_cursor = s_sel; go(SCR_OVERVIEW); }
+        else if (flong) go(SCR_MENU);
+        break;
+    case SCR_OVERVIEW:
+        if (nav) s_cursor = step_wrap(s_cursor, d, n_slots());
+        else if (fshort) { s_sel = s_cursor; go(SCR_MAIN); }
+        else if (flong) go(SCR_MENU);
+        break;
+    case SCR_MENU:
+        if (s_editing) {
+            int count;
+            uint8_t *val;
+            menu_options(s_mcur, &count, &val);
+            if (nav) {
+                s_edit_val = (uint8_t)step_wrap(s_edit_val, d, count);
+                if (s_mcur == MI_BACKLIGHT) s_backlight = 0xFF;      /* preview */
+                if (s_mcur == MI_BUZZER && BUZZERS[s_edit_val].value) hal_beep(BUZZERS[s_edit_val].value);
+            } else if (fshort) { menu_commit(); beep(1); }
+            else if (flong) { s_editing = 0; s_backlight = 0xFF; }
+        } else {
+            if (nav) s_mcur = step_wrap(s_mcur, d, MI_COUNT);
+            else if (fshort) menu_activate();
+            else if (flong) go(SCR_MAIN);
+        }
+        break;
+    case SCR_SELFCHECK:
+    case SCR_ABOUT:
+        if (fshort || flong) go(SCR_MENU);
+        break;
+    case SCR_CONFIRM:
+        if (nav) s_confirm_btn ^= 1u;
+        else if (fshort) go(s_confirm_btn ? SCR_REBOOT : SCR_MENU);
+        else if (flong) go(SCR_MENU);
+        break;
+    default:
+        break;
+    }
+}
+
+/* ---- per-step housekeeping ----------------------------------------------- */
+static void track_slots(int *running, int *done)
+{
+    int n = pb_state()->board_count * PB_SLOTS;
+    *running = *done = 0;
+    for (int g = 0; g < HIST_SLOTS; g++) {
+        const pb_slot_t *s = slot_at(g);
+        slot_class_t c = g < n ? slot_class(s) : SC_NONE, p = (slot_class_t)s_prev_class[g];
+        hist_update(g, s);
+        if (c == SC_RUN) (*running)++;
+        if (c == SC_DONE || c == SC_FAULT) (*done)++;
+        if (c == p) continue;
+        s_prev_class[g] = (uint8_t)c;
+        if (p == SC_EMPTY && (c == SC_WAIT || c == SC_RUN)) {          /* inserted */
+            beep(1);
+            s_last_activity = hal_millis();
+            s_standby = 0;
+            if (s_scr == SCR_MAIN) { s_sel = g; s_dirty = 1; }
+        } else if (p == SC_RUN && (c == SC_DONE || c == SC_FAULT)) {   /* finished */
+            beep(c == SC_FAULT ? 5 : 3);
+        } else if (c == SC_EMPTY && p != SC_NONE) {                     /* removed */
+            s_last_activity = hal_millis();
+            s_standby = 0;
+        }
+    }
+}
+
+void ui_init(void)
+{
+    s_scr = SCR_MAIN;
+    s_full = 1;
+    s_sel = 0;
+    s_standby = 0;
+    s_reboot_drawn = 0;
+    s_backlight = s_led = 0xFF;
+    s_last_key = s_last_activity = s_last_refresh = hal_millis();
+    memset(s_prev_class, SC_NONE, sizeof s_prev_class);
+    hist_clear_all();
+    invalidate();
+}
+
+void ui_step(void)
+{
+    uint32_t now = hal_millis();
+    int running, done;
+    uint8_t bl, led;
+
+    track_slots(&running, &done);
+    if (s_sel >= n_slots()) { s_sel = 0; s_dirty = 1; }
+
+    /* beeps */
+    if (s_beeps && (int32_t)(now - s_beep_at) >= 0) {
+        hal_beep(s_beep_ms);
+        s_beeps--;
+        s_beep_at = now + s_beep_ms + 120u;
+    }
+
+    /* timeouts and standby */
+    if (s_scr >= SCR_MENU && s_scr <= SCR_CONFIRM && now - s_last_key >= UI_MENU_TIMEOUT_MS) go(SCR_MAIN);
+    if (running) s_last_activity = now;
+    if (!s_standby && now - s_last_activity >= UI_STANDBY_MS) s_standby = 1;
+
+    bl = s_standby ? 5u : (uint8_t)BACKLIGHTS[(s_scr == SCR_MENU && s_editing && s_mcur == MI_BACKLIGHT)
+                                                ? s_edit_val : g_set.backlight].value;
+    if (bl != s_backlight) { s_backlight = bl; hal_backlight(bl); }
+
+    /* status LED: breathing while a job runs, on when jobs wait for removal */
+    if (running) {
+        uint32_t ph = now % 2000u;
+        led = (uint8_t)((ph < 1000u ? ph : 2000u - ph) / 10u);
+    } else {
+        led = done ? 100u : 0u;
+    }
+    if (led != s_led) { s_led = led; hal_led(led); }
+
+    /* drawing */
+    if (s_full) invalidate();
+    if (!s_full && !s_dirty && now - s_last_refresh < UI_REFRESH_MS) return;
+    s_last_refresh = now;
+
+    switch (s_scr) {
+    case SCR_MAIN:      main_draw(now); break;
+    case SCR_OVERVIEW:  overview_draw(); break;
+    case SCR_MENU:      menu_draw(); break;
+    case SCR_SELFCHECK: selfcheck_draw(); break;
+    case SCR_ABOUT:     about_draw(); break;
+    case SCR_CONFIRM:   confirm_draw(); break;
+    case SCR_REBOOT:
+        if (s_reboot_drawn) hal_reboot_bootloader();
+        reboot_draw();
+        s_reboot_drawn = 1;
+        break;
+    }
+    s_full = 0;
+    s_dirty = 0;
+}

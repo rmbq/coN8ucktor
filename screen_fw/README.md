@@ -1,31 +1,173 @@
-# screen_fw: base firmware for the screen board
+# screen_fw: firmware for the screen board
 
-A minimal PlatformIO project for the ISDT N Series screen board (DT52048, HC32F460-compatible). It uses the board support code in `../src/bsp/host` and talks to nothing else: no power board traffic, no USB.
+Firmware for the ISDT N Series screen board (DT52048, HC32F460-compatible). It recreates the user interface of the ISDT N8 charger, as described in its instruction manual, drawn with the fonts and the colour palette of the conDUCKtor project. It controls up to three stock power boards over their serial protocol (`../docs/power_board_protocol.md`).
 
-It is a bring-up test. It shows:
+A PC simulator runs the same application code against simulated power boards, in an SDL3 window or headless from a script.
 
-| Item | What it does |
+## Project structure
+
+| Path | Content |
 |---|---|
-| Screen | title, input voltage, uptime, key counter, backlight level, colour bars |
-| Button (PB4) | beeps, then steps the backlight 25 → 50 → 100 % |
-| Status LED | breathes with a 2 s period |
-| Watchdog | fed in every loop and every wait |
-| SWD | stays enabled, so the probe keeps working |
+| `src/app/` | Portable application, C99, built for the board and the simulator |
+| `src/app/app.[ch]` | Main loop: keys, power board client, settings sent to the boards, UI |
+| `src/app/ui.[ch]` | Screens, menus, key handling, redraw of changed fields only |
+| `src/app/pb_client.[ch]` | Power board discovery (D0/D2) and polling (D4/D5), stock timing |
+| `src/app/settings.[ch]` | Settings and the option lists of the menu |
+| `src/app/history.[ch]` | Voltage curve of every slot |
+| `src/app/slot_info.[ch]` | Status texts and colours of a slot |
+| `src/app/input.[ch]` | UP / DOWN / FUNC: debounce, long press, auto repeat |
+| `src/app/gfx.[ch]`, `icons.h` | Drawing straight to the LCD (no frame buffer), icons |
+| `src/app/fonts.[ch]`, `theme.h` | conDUCKtor fonts (supErphoniX2) and palette, ported to C |
+| `src/app/hal.h` | What the application needs from a platform |
+| `src/board/` | Board target: `main.c`, `hal_board.c` (HAL on `../src/bsp/host`), `keys_board.c` (key decoder), `app_info.c` (vendor image info table) |
+| `src/sim/` | Simulator: `hal_sim.c`, `pb_sim.c` (power boards and batteries), `main_sdl.c`, `main_headless.c` |
+| `scripts/` | `vendor_header.py` (post-build), `sdl3.py` (SDL3 paths), `bmp2png.py`, `screenshots.sim` |
+
+Shared code from the repository comes in as PlatformIO libraries: `symlink://../src/bsp/host` (board support) and `symlink://../src/common` (link framing, `link_protocol.c` only, see its `library.json`).
+
+## User interface
+
+The N8 has three front panel keys: UP, DOWN and FUNC. FUNC short is "enter/confirm", FUNC long opens the settings. A FUNC long press is 0.8 s; UP and DOWN repeat while held.
+
+### Screens and keys
+
+| Screen | Shows | UP / DOWN | FUNC short | FUNC long |
+|---|---|---|---|---|
+| Working screen | Slot bar (the 8 slots of one power board, the shown slot with its number), battery type, status, capacity / %, job time, V / A, internal resistance / temperature, voltage curve, energy / power / board temperature, input voltage / power limit, input power | previous / next slot | channel overview | settings |
+| Channel overview | All slots of all boards as tiles, 4 per row (N16/N24 "Overview of channel state") | move the cursor | show that slot | settings |
+| Settings | Item list with values | previous / next item | edit the value, or open the item | back to the working screen |
+| Settings, editing | `< value >` | previous / next value (not applied yet) | confirm: apply and save | cancel |
+| Self Check, About | Information | – | back to settings | back to settings |
+| Reboot confirm | Cancel / Reboot buttons | choose | do it | cancel |
+
+- Settings, edits and pages return to the working screen after 30 s without a key; an edit in progress is dropped.
+- When a battery is inserted the working screen jumps to its slot and the charger beeps; a finished job beeps three times, a fault five times.
+- Standby (N8 manual): when no job runs and nothing happened for 5 minutes, the backlight drops to 5 %. A key, an inserted or a removed battery wakes it; the waking key does nothing else.
+- Status LED: breathing while a job runs, on while finished batteries wait for removal, off otherwise.
+
+### Slot tiles (task colours)
+
+| Tile | Meaning |
+|---|---|
+| mint, bars + % | charging |
+| azure, bars + % | discharging |
+| yellow, bars + % | analysis |
+| lavender, bars + % | activation, Capacity Plus |
+| pink with a tick | finished, waits for removal |
+| coral with `!` | charge stopped by a fault (over temperature, over capacity, voltage drop) |
+| grey-pink, bars + % | battery present, job not started yet |
+| dark with dashes | no battery |
+
+The header shows the end reason of a finished charge: `Full`, `Full -dV`, `Full flat`, `Over temp`, `Over cap.`, `V drop` (finish codes, protocol doc 5.6).
+
+### Menu tree
+
+```
+Settings
+  Task               Charge | Discharge | Analysis | Activation
+  Battery Type       Auto | NiMH | NiCd | Eneloop | Li-Ion | NiZn | LiFePO4 | LiHv
+  Current            0.1A ... 1.5A (the power board caps discharge at 1.0A)
+  Capacity Plus      Off | On   (only for NiMH/NiCd/Eneloop with Charge; "N/A" otherwise)
+  Input Power Limit  Auto (from the input voltage) | 18W
+  Backlight          High | Medium | Low
+  Buzzer             High | Medium | Low | Off   (no volume control: the level sets the beep length)
+  Language           English
+  Self Check         input, power limit, budget, boards, link counters, board versions, calibration, temperature
+  About              firmware version and build
+  Reboot to bootloader   confirm screen, then the screen board restarts into the vendor bootloader
+  Back
+```
+
+- **Settings reach the power boards only when confirmed** (FUNC short in the edit). The power boards rewrite their settings flash on every change of task, type, current or budget, so nothing is sent while a value is being chosen.
+- Changing task or battery type aborts the running jobs on every board (power board behaviour); batteries still inserted start again with the new settings.
+- The settings are global: one task, type and current for all slots of all boards.
+- Capacity Plus sends task code 4 (discharge, then charge) instead of Charge.
+- Self Check does not start the power board self-test (`FE` / task 5, protocol doc 9); it only shows what the screen board knows.
+- Input power limit, like the stock firmware: 6.0–10.0 V input 18 W, 10.0–13.0 V 36 W (18 W with the 18W option), anything else 10 W. The band changes only after the voltage has been clearly inside another band (±150 mV) for 1 s, so the budget does not jitter. Budget per board = limit / boards − 500 mW.
+- **Settings persistence on the board is RAM-only for now**: they are lost at reset. `hal_board.c` has a TODO; flash page `0x7A000` is the stock settings page and is not used yet. The simulator also keeps them in RAM (they survive its simulated reboot).
 
 ## Toolchain
 
 - PlatformIO Core 6.x (VS Code extension or CLI).
 - Platform `hc32f46x` 1.1.1 and framework `framework-hc32f46x-ddl` 2.2.1 by shadow578, pinned in `platformio.ini`. This is HDSC's HC32F460 driver library (DDL 2.2) packaged for PlatformIO.
 - GCC ARM 12.3 (installed by PlatformIO).
+- Simulator: a native gcc on the PATH (MinGW-w64 on Windows) and, for the window, the SDL3 MinGW development package with the `SDL3_DIR` environment variable pointing at it.
 
 Build:
 
 ```
 cd screen_fw
-pio run
+pio run -e screen          # board firmware
+pio run -e sim             # simulator with a window (SDL3)
+pio run -e sim_headless    # simulator without a window
 ```
 
-The build prints `vendor_header.py: vector slots 7..10 = 0x....`. That step writes the address of the image info table into the vector table, as the stock firmware does (section "Image layout").
+The board build prints `vendor_header.py: vector slots 7..10 = 0x....`. That step writes the address of the image info table into the vector table, as the stock firmware does (section "Image layout").
+
+## Simulator
+
+Run `.pio/build/sim/program.exe` from `screen_fw` (SDL3.dll is copied next to it). The window shows the LCD at 2x; the backlight level dims it. The simulated power boards answer the real protocol, so discovery, polling, settings and job states go through the same code as on the board. Every settings flash write of a simulated board is logged on stderr.
+
+| Key | Action |
+|---|---|
+| Up / Down | UP / DOWN keys |
+| Enter or Space | FUNC key (hold for a long press) |
+| 1–8 | insert / remove a battery in slot 1–8 of board 1 |
+| Shift + 1–8 | the same on board 2; Ctrl + 1–8 on board 3 |
+| + / − | battery model speed x1, x2, x5, x10, x30, x60, x120 |
+| B | number of power boards 1 → 2 → 3 (they are rediscovered) |
+| V | input voltage 5 → 9 → 12 → 15 → 20 V |
+| H | overheat the battery in slot 1 (over-temperature stop) |
+| S | screenshot `sim_out/shot_NNN.bmp` |
+| Esc | quit |
+
+An inserted battery has the chemistry the board is set to (Auto: NiMH) and a state of charge that depends on the slot. Battery model: open-circuit voltage curve per chemistry, internal resistance, CC/CV charge for Li types and NiZn (ends when the current falls to a tenth of the set current), constant current charge for Ni types (ends when full, "-dV"), discharge to the cut-off voltage, analysis / activation / Capacity Plus as phase sequences, shared power budget, temperature, capacity / energy / time counters.
+
+### Headless scripts
+
+```
+.pio/build/sim_headless/program.exe --script "wait 2000; key long; wait 500; screenshot sim_out/menu.bmp"
+.pio/build/sim_headless/program.exe --script-file scripts/screenshots.sim
+python scripts/bmp2png.py sim_out/*.bmp
+```
+
+Commands are separated by `;` or new lines; `#` starts a comment. The clock is virtual (one loop = 1 ms), so runs are repeatable.
+
+| Command | Action |
+|---|---|
+| `wait MS` | run for MS milliseconds |
+| `key up` / `key down` / `key func` | press and release a key (FUNC: short press) |
+| `key short` / `key long` | FUNC short / long press (long: held 1 s) |
+| `hold up\|down\|func MS` | hold a key for MS milliseconds |
+| `insert N [CHEM] [SOC]` | battery in slot N (1–24); CHEM `nimh`, `nicd`, `eneloop`, `liion`, `lihv`, `lifepo4`, `nizn` |
+| `remove N` | remove the battery from slot N |
+| `hot N` | overheat the cell in slot N |
+| `speed X` | battery model speed, 1–120 |
+| `boards N` | number of power boards, 1–3 |
+| `vin MV` | input voltage in mV |
+| `screenshot FILE` | save the screen as a 24-bit BMP |
+| `status` | print time, backlight, LED, boards, speed |
+| `echo TEXT` | print TEXT |
+
+`scripts/screenshots.sim` captures every screen into `sim_out/` (ignored by git).
+
+## Board target
+
+- `main()` sets `SCB->VTOR = 0x6000` before anything else, then `hal_board_init()`, `app_init()` and loops on `app_step()`.
+- Time: 1 kHz SysTick (`SysTick_Handler` in `hal_board.c` overrides the DDL's weak one).
+- LCD: drawn directly, glyph by glyph and field by field; no frame buffer (it would need 150 KB of the 188 KB RAM).
+- Power board link: USART2 (PA10 TX, PA8 RX, 115200 8N1). RX by interrupt (`INT_USART2_RI` on `Int000_IRQn`, errors `INT_USART2_EI` on `Int001_IRQn`) into a 512-byte ring buffer; TX polled. The chain output (PB5) is driven high at start.
+- Watchdog fed in every loop; beeps are timed in `hal_poll()`; input voltage averaged over 8 samples, one every 10 ms.
+- SWD stays enabled (`BSP_GpioInit(1)`).
+
+### Keys on PB4
+
+All three keys come in on one wire, PB4 (input, pull-up, idle high), as a pulse train from the front panel, as in the stock firmware (`Key_Scan` at `0x0001FD1C`, decoder at `0x0001FD04`, run from the 1 kHz tick). While a key is touched, the panel pulls the line low briefly about every 40 ms; the high time between pulses encodes the key. `keys_board.c` samples PB4 from the SysTick:
+
+- `level = clamp(high_ms − 2, 0, 30) / 4` → 0..7: 0 = release marker, 1–2 DOWN, 3–5 FUNC, 6–7 UP.
+- The key is taken when two consecutive pulses agree. A jump of two or more levels during a press is a slide: one momentary UP (rising) or DOWN (falling) press, the rest of that touch is ignored.
+- The key is released by a level-0 pulse, or when no pulse has come for 120 ms (a safety timeout the stock code does not have).
+- Debounce, long press and repeat are then done by `src/app/input.c`, like in the simulator.
 
 ## Image layout
 
@@ -38,7 +180,7 @@ The build prints `vendor_header.py: vector slots 7..10 = 0x....`. That step writ
 
 - **Boot mode `secondary`:** the image has no ICG block, so the bootloader's ICG (watchdog, HRC frequency) stays in force.
 - **VTOR:** `main()` sets `SCB->VTOR = 0x6000`, as the stock `Reset_Handler` does.
-- **Info table:** `src/app_info.c` holds the image information table in the stock format: magic `0xAA55CC33`, `"NXHOSTP"`, HW 1.0.1.0, SW 0.1.0.0. Its address goes in vector slots 7..10.
+- **Info table:** `src/board/app_info.c` holds the image information table in the stock format: magic `0xAA55CC33`, `"NXHOSTP"`, HW 1.0.1.0, SW 0.1.0.0. Its address goes in vector slots 7..10.
   - It is unknown whether the bootloader checks this table before it starts the application. It is kept identical in form to be safe.
 
 ## First flash: back up first
@@ -67,27 +209,21 @@ Wiring to the DT52048:
    Keep this file. It is the way back to the stock firmware: program it at `0x0` with pyOCD's `load --base-address 0x0`.
 3. Flash:
    ```
-   pio run -t upload
+   pio run -e screen -t upload
    ```
    - pyOCD writes `firmware.bin` at `0x6000` with sector erase. The bootloader and the settings pages are not touched.
    - If the probe cannot connect while the stock app runs, keep the board in reset during the connect, or use the under-reset option shown above.
 
 ## What to check on the first run
 
-1. The screen shows the title and colour bars. The bar order from the left is red, green, blue, yellow, cyan, magenta. If red and blue are swapped, the LCD colour order needs a fix: `MADCTL` bit 3 in `lcd_st7789.c`.
-2. VIN matches the input voltage within a few percent.
-3. The button beeps and changes the backlight.
-4. The LED breathes. This is the place to check the slot-LED question too, once the power board is involved.
+1. The screen shows the working screen with the slot bar on the left. If red and blue look swapped (the pink accent looks blue), the LCD colour order needs a fix: `MADCTL` bit 3 in `lcd_st7789.c`.
+2. The bottom bar shows the input voltage within a few percent, and the power limit for it.
+3. The keys: UP / DOWN change the slot, FUNC long opens the settings. If they do not react, check the pulse timing on PB4 against the decoder (`keys_board.c`).
+4. With a power board connected, Self Check shows "1 online" and the board's firmware version; the link counter counts up and "lost" stays at 0.
+5. Insert a battery: the charger beeps, the slot starts after about 0.5 s.
 
 If the screen stays dark or shows the stock firmware:
 - the bootloader may refuse the image;
 - or the HRC/PLL setting may be wrong for this chip.
 
 Attach the debugger (`pio debug`, or the VS Code "PIO Debug" launch) and check whether `main()` is reached. Restore the backup if needed.
-
-## Changing the code
-
-- `src/main.c`: the demo. Replace it with your interface.
-- `../src/bsp/host/*`: pins, clocks, LCD, PWM. Shared with the documentation in `docs/hardware.md`.
-- Power board link: `docs/power_board_protocol.md` and `../src/common/link_protocol.[ch]`. Not built into this project yet.
-- **Interrupts:** none are used yet. The DDL's interrupt manager (`enIrqRegistration`) is compiled in (`board_build.ddl.interrupts = true`) for when you need one.

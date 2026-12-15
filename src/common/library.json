@@ -1,0 +1,9 @@
+{
+  "name": "link_protocol",
+  "version": "0.1.0",
+  "description": "Framed byte link of the ISDT N Series boards (screen board <-> power boards)",
+  "build": {
+    "srcFilter": ["+<link_protocol.c>"],
+    "includeDir": "."
+  }
+}
