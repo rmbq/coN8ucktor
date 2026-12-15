@@ -13,17 +13,21 @@ Checklist for bringing up your own firmware on the hardware described in `docs/h
 
 ## Power board (HC32F030)
 
-- [ ] **Safe state first.** Call `SBSP_PowerSafeState()` before anything else: main power off (PD1 high), PA6 low.
-- [ ] **PWM off before the timers start.** `SBSP_PwmInit()` sets every stage off before and after starting the timers.
+The custom firmware is `power_fw/` (register level, no DDL; see `power_fw/README.md`). Items it already covers in code are ticked; each still needs the bench check.
+
+- [ ] **Bench bring-up of `power_fw/`** on one board: no cells, current-limited supply, scope on the stage outputs; then one cell at low current. Check list in `power_fw/README.md` "Before flashing".
+- [x] **Safe state first.** (`power_fw/src/board/main.c`) Call `SBSP_PowerSafeState()` before anything else: main power off (PD1 high), PA6 low.
+- [x] **PWM off before the timers start.** (`power_fw/src/board/hal_board.c`) `SBSP_PwmInit()` sets every stage off before and after starting the timers.
   - Charge PWM is **inverted**: compare 4800 = off.
   - Discharge PWM: compare 0 = off.
 - [ ] **Verify "off" on the bench** before `SBSP_MainPower(1)`: no cells inserted, scope on the stage outputs.
-- [ ] **Fast input under-voltage trip.** Cut main power (`SBSP_MainPower(0)`) from the ADC interrupt when the input voltage drops below the armed threshold, as the vendor does in `DMA_Channel0_IRQHandler` (`docs/measurement_and_control.md` section 4).
-- [ ] **Fast over-current trip (not in the stock firmware).** The vendor code has no interrupt-level over-current trip; only the 10 ms regulation loops limit slot current, which is too slow for a buck stage. Add one in the ADC interrupt.
-- [ ] **Closed-loop charging only.** Never run a fixed charge duty: regulate on measured current and voltage, as `PowerHw_RegulateCharge` and `PowerHw_ChannelStateMachine` do.
-- [ ] **Keep the vendor bootloader.** Link the app at `0x3800` and never write `0x0000`–`0x37FF`. The host can then reflash the slave over the link.
+- [x] **Fast input under-voltage trip.** (`power_fw`: ADC interrupt + 10 ms software check) Cut main power (`SBSP_MainPower(0)`) from the ADC interrupt when the input voltage drops below the armed threshold, as the vendor does in `DMA_Channel0_IRQHandler` (`docs/measurement_and_control.md` section 4).
+- [x] **Fast over-current trip (not in the stock firmware).** (`power_fw`: ADC interrupt window, calibrated per slot) The vendor code has no interrupt-level over-current trip; only the 10 ms regulation loops limit slot current, which is too slow for a buck stage. Add one in the ADC interrupt.
+- [x] **Closed-loop charging only.** (`power_fw/src/app/stage.c`) Never run a fixed charge duty: regulate on measured current and voltage, as `PowerHw_RegulateCharge` and `PowerHw_ChannelStateMachine` do.
+- [ ] **Keep the vendor bootloader.** Link the app at `0x3800`, at most `0xB000` bytes, and never write `0x0000`–`0x37FF`. The host can then reflash the slave over the link. Follow the rules in `docs/power_board_bootloader.md` section 6: set `VTOR`, keep the info table, implement `F0`.
+- [ ] **Get the power board bootloader image** (SWD read-out, or a dump application through the stock update path) and analyse it. Open points: `docs/power_board_bootloader.md` section 7.
 - [ ] **Keep the factory calibration.** Back up the slave flash over SWD and decode it with `tools/calib_decode.py`. Never chip-erase; keep the app below `0xFC00`; load gains with `slave_calib.h`. See `docs/calibration_readout.md`.
-- [ ] **Fix DDL names in `src/bsp/slave/bsp_slave.c`** against the HC32F030 DDL; check the timer output-polarity settings on the board.
+- [ ] **Timer output polarity on the board:** confirm that compare 4800 (charge) and 0 (discharge) keep every stage off on all three timer types. `src/bsp/slave/bsp_slave.c` (DDL sketch) is superseded by `power_fw/src/board/hal_board.c`.
 
 ## Packaging and update
 

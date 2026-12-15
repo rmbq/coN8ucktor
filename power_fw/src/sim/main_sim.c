@@ -1,0 +1,664 @@
+/*
+ * main_sim.c - headless scenario runner for the power board application.
+ * The test plays the screen board over the loopback link. Exit code 0 only
+ * if every scenario passes. --verbose prints traces, name filters scenarios.
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "app.h"
+#include "hal.h"
+#include "job.h"
+#include "stage.h"
+#include "link_protocol.h"
+#include "sim.h"
+
+static int g_verbose;
+static int g_step = 1;
+static int g_fail;
+
+/* ---- host (screen) emulation ------------------------------------------ */
+static link_frame_t g_rx;
+static struct { int valid; uint8_t s[38]; } g_st[8];
+static int g_polling, g_task, g_type, g_cur, g_budget, g_slot;
+static uint32_t g_last_poll;
+static int g_d3_count, g_other_frames;
+static uint8_t g_d3[40];
+static uint32_t g_d3_ms;
+static int g_rx_bytes;
+
+static void host_send(uint8_t dst, const uint8_t *d, int len)
+{
+    link_tx_t tx;
+    uint8_t out[600];
+    tx.src = 2; tx.dst = dst; tx.len = (uint8_t)len;
+    memcpy(tx.data, d, (size_t)len);
+    sim_link_send(out, Link_EncodeFrame(&tx, out));
+}
+
+static void host_rx(void)
+{
+    uint8_t b[64];
+    int n, i;
+    while ((n = sim_link_recv(b, sizeof b)) > 0)
+        for (i = 0; i < n; i++) {
+            link_frame_t *f;
+            g_rx_bytes++;
+            f = Link_ParseByte(&g_rx, b[i]);
+            if (!f) continue;
+            if (f->data[0] == 0xD5 && f->len == 39) {
+                int slot = f->data[1];
+                if (slot < 8) { g_st[slot].valid = 1; memcpy(g_st[slot].s, &f->data[1], 38); }
+            } else if (f->data[0] == 0xD3) {
+                g_d3_count++; memcpy(g_d3, f->data, f->len); g_d3_ms = sim_now();
+            } else g_other_frames++;
+        }
+}
+
+static void host_poll_tick(void)
+{
+    uint8_t d[8];
+    if (!g_polling || sim_now() - g_last_poll < 20) return;
+    g_last_poll = sim_now();
+    d[0] = 0xD4; d[1] = (uint8_t)g_slot; d[2] = (uint8_t)g_budget; d[3] = (uint8_t)(g_budget >> 8);
+    d[4] = (uint8_t)g_task; d[5] = (uint8_t)g_type; d[6] = (uint8_t)g_cur; d[7] = (uint8_t)(g_cur >> 8);
+    host_send(3, d, 8);
+    g_slot = (g_slot + 1) & 7;
+}
+
+static void run_ms(uint32_t ms)
+{
+    uint32_t t;
+    for (t = 0; t < ms; t += (uint32_t)g_step) {
+        sim_step_ms((uint32_t)g_step);
+        app_poll();
+        host_rx();
+        host_poll_tick();
+    }
+}
+
+#define S(slot, i) (g_st[slot].s[i])
+static int u16(int slot, int i) { return S(slot, i) | (S(slot, i + 1) << 8); }
+static int s16(int slot, int i) { return (int16_t)u16(slot, i); }
+static int s32(int slot, int i) { return (int32_t)((uint32_t)u16(slot, i) | ((uint32_t)u16(slot, i + 2) << 16)); }
+
+static void (*g_pre)(void);          /* runs after sim_reset, before app_init */
+
+static void begin(void)
+{
+    sim_reset();
+    if (g_pre) g_pre();
+    app_init();
+    memset(g_st, 0, sizeof g_st);
+    memset(&g_rx, 0, sizeof g_rx);
+    g_rx.my_addr = 2;
+    g_polling = 0; g_slot = 0; g_step = 1; g_d3_count = 0; g_other_frames = 0; g_rx_bytes = 0;
+    g_task = 0; g_type = 2; g_cur = 1000; g_budget = 17500;
+    run_ms(200);
+    {   /* discovery as the screen does it */
+        uint8_t d0[1] = { 0xD0 }, d2[2] = { 0xD2, 3 };
+        host_send(0, d0, 1); run_ms(300);
+        host_send(0, d2, 2); run_ms(100);
+    }
+    g_polling = 1;
+}
+
+static void trace(const char *tag, int slot)
+{
+    if (!g_verbose) return;
+    printf("    %-10s t=%7.1fs st=%2d pres=%d type=%d V=%4d I=%5d R=%3d P=%5d cap=%5d t=%3us soc/fin=%3d T=%d | cell V=%6.1f I=%7.1f soc=%.3f\n",
+           tag, sim_now() / 1000.0, S(slot, 1), S(slot, 3), S(slot, 2), u16(slot, 7), s16(slot, 9), u16(slot, 13),
+           s16(slot, 15), s32(slot, 23), (unsigned)u16(slot, 27), S(slot, 6), (int8_t)S(slot, 4),
+           sim_cell_v_mv(slot), sim_cell_i_ma(slot), sim_cell_soc(slot));
+}
+
+/* run until the state byte of a slot equals one of the wanted values */
+static int until_state(int slot, int a, int b, uint32_t max_ms)
+{
+    uint32_t t, tr = 0;
+    for (t = 0; t < max_ms; t += 100) {
+        run_ms(100);
+        tr += 100;
+        if (tr >= 60000) { tr = 0; trace("...", slot); }
+        if (g_st[slot].valid && (S(slot, 1) == a || S(slot, 1) == b)) return 1;
+    }
+    return 0;
+}
+
+static void report(const char *name, int ok, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+#include <stdarg.h>
+static void report(const char *name, int ok, const char *fmt, ...)
+{
+    va_list ap;
+    printf("%-34s %s  ", name, ok ? "PASS" : "FAIL");
+    va_start(ap, fmt);
+    vprintf(fmt, ap);
+    va_end(ap);
+    printf("\n");
+    if (!ok) g_fail++;
+}
+
+/* ---- scenarios ----------------------------------------------------------- */
+static void sc_discovery(void)
+{
+    uint8_t d0[1] = { 0xD0 }, d2[2] = { 0xD2, 3 }, d2b[2] = { 0xD2, 4 };
+    int ok;
+    uint32_t reply_ms, rise;
+    sim_reset(); app_init(); memset(&g_rx, 0, sizeof g_rx); g_rx.my_addr = 2; g_polling = 0; g_step = 1;
+    g_d3_count = 0;
+    run_ms(100);
+    host_send(0, d0, 1); run_ms(300);
+    sim_set_chain_in(0);
+    host_send(0, d2, 2); run_ms(100);
+    ok = (g_d3_count == 0);                              /* chain in low: silent */
+    sim_set_chain_in(1);
+    host_send(0, d2, 2); run_ms(30);
+    reply_ms = g_d3_ms;
+    ok = ok && g_d3_count == 1 && g_d3[1] == 1 && memcmp(&g_d3[2], "NNXSLAVEP", 9) == 0 &&
+         g_d3[19] == 0 && g_d3[20] == 1 && g_d3[24] == 0;
+    ok = ok && sim_chain_out() == 0;
+    run_ms(100);
+    rise = sim_chain_out_rise_ms();
+    ok = ok && sim_chain_out() == 1 && rise - reply_ms >= 45 && rise - reply_ms <= 80;
+    host_send(0, d2b, 2); run_ms(100);
+    ok = ok && g_d3_count == 1;                          /* already addressed */
+    report("discovery D0/D2/D3 chain", ok, "D3 len31 ver=%d.%d.%d.%d chain out %u ms after reply, calib=%02X",
+           g_d3[19], g_d3[20], g_d3[21], g_d3[22], (unsigned)(rise - reply_ms), g_d3[24]);
+}
+
+static void sc_d4_exact(void)
+{
+    static const uint8_t frame[] = { 0xAA, 0x23, 0x08, 0xD4, 0x00, 0x5C, 0x44, 0x00, 0x02, 0xE8, 0x03, 0x8C };
+    int ok;
+    begin();
+    g_polling = 0;
+    memset(g_st, 0, sizeof g_st);
+    sim_link_send(frame, sizeof frame);
+    run_ms(50);
+    ok = g_st[0].valid && S(0, 0) == 0 && S(0, 1) == 0 && S(0, 3) == 4 && S(0, 32) == 0;
+    /* check reply length through a fresh raw read */
+    report("D4 -> D5 exact doc frame", ok, "slot0 state=%d presence=%d s[32]=%d", S(0, 1), S(0, 3), S(0, 32));
+}
+
+static void sc_nobattery(void)
+{
+    int ok = 1, i;
+    begin();
+    run_ms(3000);
+    for (i = 0; i < 8; i++) ok = ok && g_st[i].valid && S(i, 1) == 0 && S(i, 3) == 4;
+    report("no battery -> idle, no job", ok, "all 8 slots state 0 presence 4");
+}
+
+static int charge_run(const char *name, int type, int kind, double cap, double soc, double rint, int cur, int want_a, int want_b, uint32_t max_s, double vterm_lim)
+{
+    int ok, slot = 2, fin;
+    double vmax_rep = 0, vtmax;
+    uint32_t t;
+    int last_i = 0, imax = 0;
+    begin();
+    g_type = type; g_cur = cur; g_step = 5;
+    sim_cell_set((unsigned)slot, kind, cap, soc, rint);
+    for (t = 0; t < max_s * 1000u; t += 100) {
+        run_ms(100);
+        if (g_st[slot].valid) {
+            if (S(slot, 1) == 3 && u16(slot, 7) > vmax_rep) vmax_rep = u16(slot, 7);
+            if (S(slot, 1) == 3) last_i = s16(slot, 9);
+            if (s16(slot, 9) > imax) imax = s16(slot, 9);
+            if (S(slot, 1) == 4) break;
+        }
+        if (g_verbose && t % 120000 == 0) trace("chg", slot);
+    }
+    fin = S(slot, 1) == 4 ? S(slot, 6) : -1;
+    vtmax = sim_max_v_mv((unsigned)slot);
+    ok = (S(slot, 1) == 4) && (fin == want_a || fin == want_b) && vtmax <= vterm_lim && sim_max_i_ma((unsigned)slot) < 1600.0;
+    trace("end", slot);
+    report(name, ok, "finish=%d  V_end=%d mV (max reported %.0f, max cell terminal %.0f <= %.0f)  I_peak=%d (true max %.0f mA) I_before_end=%d cap=%d mAh  t=%us",
+           fin, u16(slot, 7), vmax_rep, vtmax, vterm_lim, imax, sim_max_i_ma((unsigned)slot), last_i, s32(slot, 23), (unsigned)(sim_now() / 1000));
+    return ok;
+}
+
+static void sc_charges(void)
+{
+    int ok;
+    ok = charge_run("Li-Ion charge 1000 mA", 2, CELL_LIION, 500, 0.3, 100, 1000, 1, 1, 7200, 4550);
+    if (ok) { int v = u16(2, 7); if (v > 4250) { printf("    FAIL: end voltage above target\n"); g_fail++; } }
+    charge_run("LiFePO4 charge 500 mA", 3, CELL_LIFEPO4, 300, 0.4, 80, 500, 1, 1, 7200, 4000);
+    charge_run("NiMH charge 1000 mA (-dV / flat)", 9, CELL_NIMH, 500, 0.5, 60, 1000, 2, 5, 7200, 1800);
+    charge_run("auto chemistry (Li-ion cell)", 0, CELL_LIION, 400, 0.4, 100, 800, 1, 1, 7200, 4550);
+}
+
+static void sc_discharge(const char *name, int type, int kind, double cap, double soc, double rint, int cur, int cutoff)
+{
+    int ok, slot = 4;
+    begin();
+    g_task = 1; g_type = type; g_cur = cur; g_step = 5;
+    sim_cell_set((unsigned)slot, kind, cap, soc, rint);
+    ok = until_state(slot, 6, 6, 5400000);
+    trace("end", slot);
+    {
+        int vrep = u16(slot, 7);
+        report(name, ok && vrep < cutoff + 150 && vrep > cutoff - 250, "state=%d V_end(reported)=%d mV cutoff=%d  cell OCV-ish V=%.0f cap=%d mAh t=%us",
+               S(slot, 1), vrep, cutoff, sim_cell_v_mv((unsigned)slot), s32(slot, 23), (unsigned)(sim_now() / 1000));
+    }
+}
+
+static void sc_analysis(void)
+{
+    int ok, slot = 1;
+    begin();
+    g_task = 3; g_type = 2; g_cur = 500; g_step = 5;
+    sim_cell_set((unsigned)slot, CELL_LIION, 100, 0.5, 100);
+    ok = until_state(slot, 12, 12, 10800000);
+    trace("end", slot);
+    report("analysis (C, D, C) completes", ok, "state=%d cap=%d mAh t=%us", S(slot, 1), s32(slot, 23), (unsigned)(sim_now() / 1000));
+}
+
+static void sc_cycle(void)
+{
+    int ok, slot = 6;
+    begin();
+    g_task = 4; g_type = 9; g_cur = 400; g_step = 5;
+    sim_cell_set((unsigned)slot, CELL_NIMH, 60, 0.7, 80);
+    ok = until_state(slot, 16, 16, 14400000);
+    report("discharge then charge (task 4)", ok, "state=%d t=%us", S(slot, 1), (unsigned)(sim_now() / 1000));
+}
+
+static void sc_task_change(void)
+{
+    int ok, slot = 3, charging, restarted, aborted = 0;
+    uint32_t t;
+    begin();
+    sim_cell_set((unsigned)slot, CELL_LIION, 2000, 0.5, 100);
+    run_ms(8000);
+    charging = S(slot, 1) == 3;
+    g_task = 1;
+    for (t = 0; t < 1500; t += 20) { run_ms(20); if (S(slot, 1) == 0) aborted = 1; }
+    run_ms(500);
+    restarted = S(slot, 1) == 5;
+    ok = charging && aborted && restarted;
+    report("task change aborts and restarts", ok, "charging=%d aborted=%d now state=%d", charging, aborted, S(slot, 1));
+}
+
+static void sc_current_change(void)
+{
+    int ok, slot = 5, i1, i2, seen0 = 0;
+    uint32_t t;
+    begin();
+    sim_cell_set((unsigned)slot, CELL_LIION, 2000, 0.5, 100);
+    run_ms(12000);
+    i1 = s16(slot, 9);
+    g_cur = 500;
+    for (t = 0; t < 6000; t += 20) { run_ms(20); if (S(slot, 1) == 0) seen0 = 1; }
+    i2 = s16(slot, 9);
+    ok = !seen0 && S(slot, 1) == 3 && i1 > 800 && i2 > 430 && i2 < 570;
+    report("current change keeps the job", ok, "I %d -> %d mA, state=%d aborted=%d", i1, i2, S(slot, 1), seen0);
+}
+
+static void sc_removal(void)
+{
+    int ok, slot = 7;
+    begin();
+    sim_cell_set((unsigned)slot, CELL_LIION, 2000, 0.5, 100);
+    run_ms(8000);
+    ok = S(slot, 1) == 3;
+    sim_cell_remove((unsigned)slot);
+    run_ms(1500);
+    ok = ok && S(slot, 1) == 0 && S(slot, 3) == 4;
+    report("battery removed mid-charge", ok, "state=%d presence=%d", S(slot, 1), S(slot, 3));
+}
+
+static void sc_overtemp(void)
+{
+    int ok, slot = 0;
+    uint32_t t0;
+    begin();
+    sim_cell_set((unsigned)slot, CELL_LIION, 2000, 0.5, 100);
+    run_ms(6000);
+    ok = S(slot, 1) == 3;
+    sim_force_ntc(3, 70);
+    t0 = sim_now();
+    ok = ok && until_state(slot, 4, 4, 15000);
+    report("over-temperature stop finish 3", ok && S(slot, 6) == 3, "state=%d finish=%d after %u ms (T=%d)", S(slot, 1), S(slot, 6),
+           (unsigned)(sim_now() - t0), (int8_t)S(slot, 4));
+}
+
+static void sc_caplimit(void)
+{
+    int ok, slot = 6;
+    begin();
+    g_type = 6; g_cur = 1000; g_step = 5;
+    sim_cell_set((unsigned)slot, CELL_NIMH, 20000, 0.5, 60);
+    ok = until_state(slot, 4, 4, 7200000);
+    report("capacity limit finish 4", ok && S(slot, 6) == 4, "state=%d finish=%d cap=%d mAh (limit 400)", S(slot, 1), S(slot, 6), s32(slot, 23));
+}
+
+static void sc_undervoltage(void)
+{
+    int ok, i, off = 1;
+    begin();
+    sim_cell_set(1, CELL_LIION, 2000, 0.5, 100);
+    sim_cell_set(2, CELL_NIMH, 2000, 0.5, 100);
+    run_ms(8000);
+    ok = S(1, 1) == 3 && S(2, 1) == 3 && sim_main_on();
+    sim_set_vin_mv(3000);
+    run_ms(100);
+    for (i = 0; i < 8; i++) off = off && sim_chg_cmp((unsigned)i) == 4800 && sim_dis_cmp((unsigned)i) == 0;
+    ok = ok && off;
+    run_ms(300);
+    for (i = 0; i < 8; i++) off = off && sim_chg_cmp((unsigned)i) == 4800 && sim_dis_cmp((unsigned)i) == 0;
+    ok = ok && off;
+    sim_set_vin_mv(12000);
+    run_ms(8000);
+    report("input under-voltage shuts all", ok, "all stages off=%d, main power back=%d, slot1 state after recovery=%d", off, sim_main_on(), S(1, 1));
+}
+
+static int tx_after(const uint8_t *frame, int n)
+{
+    int before;
+    host_rx();
+    before = g_rx_bytes;
+    g_polling = 0;
+    sim_link_send(frame, n);
+    run_ms(100);
+    return g_rx_bytes - before;
+}
+
+static void sc_fe_ac_f0(void)
+{
+    link_tx_t tx;
+    uint8_t out[300];
+    int ok, st_before, n1, n2, n3, rb;
+    begin();
+    sim_cell_set(0, CELL_LIION, 2000, 0.5, 100);
+    run_ms(5000);
+    st_before = S(0, 1);
+    g_polling = 0;
+    tx.src = 2; tx.dst = 3; tx.len = 2; tx.data[0] = 0xFE; tx.data[1] = 0x10;
+    n1 = tx_after(out, Link_EncodeFrame(&tx, out));
+    tx.len = 7; tx.data[0] = 0xAC; memset(&tx.data[1], 0x55, 6);
+    n2 = tx_after(out, Link_EncodeFrame(&tx, out));
+    tx.dst = 0; tx.len = 2; tx.data[0] = 0xFE; tx.data[1] = 0x01;
+    n3 = tx_after(out, Link_EncodeFrame(&tx, out));
+    g_polling = 1; run_ms(500);
+    ok = n1 == 0 && n2 == 0 && n3 == 0 && S(0, 1) == st_before && sim_reboot_count() == 0;
+    report("FE and AC get no reply, no effect", ok, "reply bytes %d/%d/%d, state %d -> %d", n1, n2, n3, st_before, S(0, 1));
+    tx.dst = 0; tx.len = 1; tx.data[0] = 0xF0;
+    g_polling = 0;
+    sim_link_send(out, Link_EncodeFrame(&tx, out));
+    run_ms(50);
+    rb = sim_reboot_count();
+    report("F0 calls hal_reboot_bootloader", rb == 1, "reboot calls=%d", rb);
+}
+
+static void sc_task5(void)
+{
+    int ok, slot = 0;
+    begin();
+    sim_cell_set((unsigned)slot, CELL_LIION, 2000, 0.5, 100);
+    run_ms(6000);
+    g_task = 5;
+    run_ms(2000);
+    ok = S(slot, 1) == 3 && S(slot, 32) == 0xFF;
+    report("task 5 not supported (FF, jobs kept)", ok, "state=%d s[32]=%02X", S(slot, 1), S(slot, 32));
+}
+
+
+/* ---- protection scenarios ------------------------------------------------ */
+static void send_d4(int slot, int budget, int task, int type, int cur)
+{
+    uint8_t d[8];
+    d[0] = 0xD4; d[1] = (uint8_t)slot; d[2] = (uint8_t)budget; d[3] = (uint8_t)(budget >> 8);
+    d[4] = (uint8_t)task; d[5] = (uint8_t)type; d[6] = (uint8_t)cur; d[7] = (uint8_t)(cur >> 8);
+    host_send(3, d, 8);
+}
+
+static double run_sample_imax(uint32_t ms, int slot)
+{
+    uint32_t t;
+    double m = 0;
+    for (t = 0; t < ms; t += 10) { run_ms(10); if (fabs(sim_cell_i_ma((unsigned)slot)) > m) m = fabs(sim_cell_i_ma((unsigned)slot)); }
+    return m;
+}
+
+static void pre_ocp(void) { sim_set_rchg(0.2); sim_cell_set(2, CELL_NIMH, 2000, 0.5, 60); }
+static void sc_ocp(void)
+{
+    int ok;
+    g_pre = pre_ocp;
+    begin();
+    g_pre = 0;
+    run_ms(4000);
+    ok = S(2, 1) == 0 && S(2, 3) == 4 && sim_trip_count() >= 1 && sim_max_i_ma(2) < 2000.0;
+    report("fast OCP trip (low stage R)", ok, "state=%d presence=%d trips=%d true I peak %.0f mA", S(2, 1), S(2, 3), sim_trip_count(), sim_max_i_ma(2));
+}
+
+static void pre_zero(void) { sim_zero_offset(3, 500); }
+static void sc_zero_reject(void)
+{
+    int ok;
+    g_pre = pre_zero;
+    begin();
+    g_pre = 0;
+    sim_cell_set(3, CELL_LIION, 2000, 0.5, 100);
+    sim_cell_set(4, CELL_LIION, 2000, 0.5, 100);
+    run_ms(6000);
+    ok = S(3, 1) == 0 && S(3, 3) == 4 && sim_max_i_ma(3) < 1.0 + 0 && S(4, 1) == 3;
+    report("zero capture rejected -> slot fault", ok, "slot3 state=%d presence=%d I peak %.0f, slot4 state=%d", S(3, 1), S(3, 3), sim_max_i_ma(3), S(4, 1));
+}
+
+static void sc_d4_range(void)
+{
+    int ok = 1, i, st0;
+    double cur_before, cur_bad = 0, cur_zero = 0;
+    uint32_t t;
+    begin();
+    sim_cell_set(5, CELL_LIION, 2000, 0.5, 100);
+    run_ms(10000);
+    st0 = S(5, 1);
+    cur_before = sim_cell_i_ma(5);
+    ok = st0 == 3 && cur_before > 800;
+    g_polling = 0;
+    for (i = 0; i < 2; i++) {
+        for (t = 0; t < 3000; t += 100) {
+            if (i == 0) send_d4(5, 17500, 0, 15, 300); else send_d4(5, 17500, 9, 2, 300);
+            run_ms(100);
+            if (t > 1500 && sim_cell_i_ma(5) < cur_bad) cur_bad = sim_cell_i_ma(5);
+        }
+        ok = ok && S(5, 1) == 3 && sim_cell_i_ma(5) > 800 && S(5, 32) == 0;
+    }
+    for (t = 0; t < 2500; t += 100) { send_d4(5, 17500, 0, 2, 0); run_ms(100); }
+    cur_zero = fabs(sim_cell_i_ma(5));
+    ok = ok && cur_zero < 20.0 && sim_chg_cmp(5) == 4800;
+    for (t = 0; t < 14000; t += 100) { send_d4(5, 17500, 0, 2, 1000); run_ms(100); }
+    ok = ok && S(5, 1) == 3 && sim_cell_i_ma(5) > 800;
+    for (t = 0; t < 2500; t += 100) { send_d4(5, 0, 0, 2, 1000); run_ms(100); }
+    ok = ok && fabs(sim_cell_i_ma(5)) < 20.0;
+    report("D4 out of range / current 0 / budget 0", ok, "type15 and task9 ignored, current 0 -> %.0f mA, budget 0 -> %.0f mA", cur_zero, fabs(sim_cell_i_ma(5)));
+}
+
+static void pre_vin(void) { sim_set_vin_mv(5500); }
+static void sc_vin_fast(void)
+{
+    int ok, i, off = 1;
+    g_pre = pre_vin;
+    begin();
+    g_pre = 0;
+    g_cur = 300;
+    sim_cell_set(2, CELL_LIION, 2000, 0.5, 100);
+    run_ms(6000);
+    ok = S(2, 1) == 3 && sim_main_on();
+    sim_set_vin_mv(4800);                     /* above 4500 and less than 1 V sag: only the armed fast trip can act */
+    run_ms(15);
+    ok = ok && !sim_main_on() && sim_trip_count() >= 1;
+    for (i = 0; i < 8; i++) off = off && sim_chg_cmp((unsigned)i) == 4800 && sim_dis_cmp((unsigned)i) == 0;
+    report("fast Vin trip with armed threshold", ok && off, "main power on=%d stages off=%d trips=%d", sim_main_on(), off, sim_trip_count());
+}
+
+static void sc_link_loss(void)
+{
+    int ok;
+    begin();
+    sim_cell_set(2, CELL_LIION, 2000, 0.5, 100);
+    run_ms(8000);
+    ok = job_state(2) == 3;
+    g_polling = 0;
+    run_ms(9000);
+    ok = ok && job_state(2) == 3;
+    run_ms(3000);
+    ok = ok && job_state(2) == 0 && sim_chg_cmp(2) == 4800 && fabs(sim_cell_i_ma(2)) < 20.0;
+    g_polling = 1;
+    run_ms(6000);
+    ok = ok && S(2, 1) == 3;
+    report("link loss 10 s stops, D4 restarts", ok, "after loss state 0 and stage off, restarted state=%d", S(2, 1));
+}
+
+static void sc_adc_stall(void)
+{
+    int ok, i, off = 1;
+    begin();
+    sim_cell_set(2, CELL_LIION, 2000, 0.5, 100);
+    run_ms(8000);
+    ok = S(2, 1) == 3;
+    sim_stall_adc(1);
+    run_ms(300);
+    for (i = 0; i < 8; i++) off = off && sim_chg_cmp((unsigned)i) == 4800 && sim_dis_cmp((unsigned)i) == 0;
+    run_ms(1000);
+    sim_stall_adc(0);
+    run_ms(8000);
+    ok = ok && off && S(2, 1) == 3;
+    report("ADC stall -> all stages off, recovers", ok, "stages off=%d, state after recovery=%d", off, S(2, 1));
+}
+
+static void sc_open_ntc(void)
+{
+    int ok;
+    begin();
+    sim_open_ntc(3, 1);                      /* sensor of slots 0 and 1 */
+    sim_cell_set(0, CELL_LIION, 2000, 0.5, 100);
+    sim_cell_set(7, CELL_LIION, 2000, 0.5, 100);
+    run_ms(8000);
+    ok = S(0, 1) == 0 && fabs(sim_cell_i_ma(0)) < 20.0 && sim_max_i_ma(0) < 1000.0 && S(7, 1) == 3;
+    sim_open_ntc(4, 1);                      /* board sensor: everything */
+    run_ms(2000);
+    ok = ok && S(7, 1) == 0 && fabs(sim_cell_i_ma(7)) < 20.0;
+    report("open NTC -> no charge on its slots", ok, "slot0 state=%d peak I %.0f; after sensor 4: slot7 state=%d", S(0, 1), sim_max_i_ma(0), S(7, 1));
+}
+
+static void sc_stuck_sense(void)
+{
+    int ok;
+    double im;
+    begin();
+    sim_cell_set(1, CELL_LIION, 2000, 0.5, 100);
+    run_ms(8000);
+    ok = S(1, 1) == 3;
+    sim_stick_current(1, 1);
+    im = run_sample_imax(4000, 1);
+    ok = ok && S(1, 1) == 0 && S(1, 3) == 4 && im < 1500.0 && sim_max_v_mv(1) < 4200.0 + 450.0 && sim_chg_cmp(1) == 4800;
+    report("stuck current sense -> slot fault", ok, "state=%d peak true I %.0f mA, peak V %.0f mV", S(1, 1), im, sim_max_v_mv(1));
+}
+
+static unsigned g_gain;
+static void pre_gain(void) { sim_set_gain_i(2, g_gain); }
+static void sc_gain(void)
+{
+    static const unsigned gains[2] = { 13926u, 18842u };      /* 0.85 and 1.15 in Q14 */
+    static const double lo[2] = { 1150.0, 1440.0 }, hi[2] = { 1300.0, 1580.0 };
+    int k;
+    for (k = 0; k < 2; k++) {
+        int ok;
+        double im;
+        g_gain = gains[k];
+        g_pre = pre_gain;
+        begin();
+        g_pre = 0;
+        g_cur = 1500; g_step = 5;
+        sim_cell_set(2, CELL_LIION, 4000, 0.3, 100);
+        run_ms(200000);
+        im = sim_cell_i_ma(2);
+        ok = S(2, 1) == 3 && sim_trip_count() == 0 && im > lo[k] && im < hi[k] && sim_max_i_ma(2) < 1650.0 &&
+             abs(s16(2, 9) - (int)im) < 60 && stage_chg_max_ma(2) > 0;
+        report(k ? "gainI 1.15, 1500 mA, no trip" : "gainI 0.85, 1500 mA, no trip", ok,
+               "state=%d trips=%d true I %.0f mA, reported %d, slot max %u mA, peak %.0f", S(2, 1), sim_trip_count(), im, s16(2, 9),
+               (unsigned)stage_chg_max_ma(2), sim_max_i_ma(2));
+    }
+}
+
+static void sc_rint_high(void)
+{
+    charge_run("Li-ion R_int 400 mOhm, 1 A", 2, CELL_LIION, 300, 0.4, 400, 1000, 1, 1, 7200, 4800);
+    charge_run("Li-ion R_int 500 mOhm, 1 A", 2, CELL_LIION, 300, 0.4, 500, 1000, 1, 1, 7200, 4800);
+}
+
+static void sc_auto_ceiling(void)
+{
+    int ok;
+    unsigned v_ni, v_li;
+    begin();
+    g_type = 0;
+    sim_cell_set(3, CELL_NIMH, 500, 0.5, 60);
+    sim_cell_set(4, CELL_LIION, 500, 0.5, 100);
+    run_ms(10000);
+    v_ni = stage_vmax(3);
+    v_li = stage_vmax(4);
+    ok = S(3, 1) == 3 && S(3, 2) == 9 && v_ni == 1850 && S(4, 1) == 3 && (S(4, 2) == 2 || S(4, 2) == 3 || S(4, 2) == 4) && v_li == 4700;
+    report("auto chemistry: ceiling follows type", ok, "NiMH slot type=%d ceiling=%u mV (want 1850), Li slot type=%d ceiling=%u", S(3, 2), v_ni, S(4, 2), v_li);
+}
+
+static void sc_runaway(void)
+{
+    int ok;
+    double im;
+    begin();
+    g_cur = 500; g_step = 1;
+    sim_cell_set(1, CELL_LIION, 300, 0.95, 100);
+    run_ms(6000);
+    sim_scale_current(1, 0.3);                /* the current channel under-reads: the loop over-drives */
+    im = run_sample_imax(60000, 1);
+    ok = sim_max_v_mv(1) <= 4750.0 && im < 2200.0;
+    report("current under-read (runaway) bounded", ok, "state=%d peak true I %.0f mA, peak terminal V %.0f mV", S(1, 1), im, sim_max_v_mv(1));
+}
+
+int main(int argc, char **argv)
+{
+    int i;
+    const char *filter = 0;
+    for (i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--verbose")) g_verbose = 1;
+        else filter = argv[i];
+    }
+#define RUN(f) do { if (!filter || strstr(#f, filter)) f(); } while (0)
+    RUN(sc_discovery);
+    RUN(sc_d4_exact);
+    RUN(sc_nobattery);
+    RUN(sc_charges);
+    if (!filter || strstr("sc_discharge", filter)) {
+        sc_discharge("NiMH discharge to cutoff", 9, CELL_NIMH, 100, 0.7, 80, 400, 900);
+        sc_discharge("Li-ion discharge to cutoff", 2, CELL_LIION, 100, 0.5, 100, 500, 3100);
+    }
+    RUN(sc_analysis);
+    RUN(sc_cycle);
+    RUN(sc_task_change);
+    RUN(sc_current_change);
+    RUN(sc_removal);
+    RUN(sc_overtemp);
+    RUN(sc_caplimit);
+    RUN(sc_undervoltage);
+    RUN(sc_fe_ac_f0);
+    RUN(sc_task5);
+    RUN(sc_ocp);
+    RUN(sc_zero_reject);
+    RUN(sc_d4_range);
+    RUN(sc_vin_fast);
+    RUN(sc_link_loss);
+    RUN(sc_adc_stall);
+    RUN(sc_open_ntc);
+    RUN(sc_stuck_sense);
+    RUN(sc_gain);
+    RUN(sc_rint_high);
+    RUN(sc_auto_ceiling);
+    RUN(sc_runaway);
+    printf("%s (%d failed)\n", g_fail ? "FAILED" : "ALL PASSED", g_fail);
+    return g_fail ? 1 : 0;
+}

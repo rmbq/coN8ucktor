@@ -1,0 +1,339 @@
+/*
+ * config.h - every threshold, limit and timing of the power board
+ * application in one place.
+ *
+ * Source tags in the comments:
+ *   [V fn addr]  vendor value, NXSLAVEP 1.2.0.7 (function and address, the
+ *                value as shown in the decompile)
+ *   [doc s]      docs/power_board_protocol.md or docs/measurement_and_control.md
+ *                section s
+ *   [own]        own choice, not from the vendor code
+ *   [open]       vendor value could not be confirmed, a safe value is used
+ *
+ * All times in ms, voltages in mV, currents in mA, power in mW, temperatures
+ * in degrees C. Change values here only.
+ */
+#ifndef CONFIG_H
+#define CONFIG_H
+
+/* ======================================================================== */
+/* Chemistry table: ONE editable table. Columns of one row:                 */
+/*   charge   charge target (CV level)                                      */
+/*   cutoff   discharge cut-off                                             */
+/*   pre      below this voltage a charge starts with the pre-charge current*/
+/*   caps     capacity limit table, 4 values in mAh                         */
+/*   algo     CHEM_ALGO_CCCV, CHEM_ALGO_NI or CHEM_ALGO_AUTO                */
+/*   fam      CHEM_FAM_LI or CHEM_FAM_NI                                    */
+/*   nom      nominal cell voltage                                          */
+/*   ocv_c    open-circuit voltage at 0,10..100 % while charging            */
+/*   ocv_d    the same for the discharge state of charge estimate           */
+/* Rows are the battery type codes 0..9 of docs/power_board_protocol.md 5.4.*/
+/* To charge NiMH to 1.5 V and stop a discharge at 1.0 V, change the three  */
+/* NiMH rows (types 6..9) in the charge and cutoff columns.                 */
+/* [V Chem_GetMaxVoltage 0x52F0 -> flash 0x53E8, Chem_GetCutoffVoltage      */
+/*  0x5300 -> 0x53FC, Chem_GetCurrentStep 0x52D4 -> 0x5398, curves 0x5410   */
+/*  read from the firmware image; pre = cutoff as in Channel_BeginCharge /   */
+/*  Charge_Setup 0x4DC0]; nom is [own].                                     */
+/* ======================================================================== */
+#define CHEM_ALGO_CCCV  0
+#define CHEM_ALGO_NI    1
+#define CHEM_ALGO_AUTO  2
+#define CHEM_FAM_LI     0
+#define CHEM_FAM_NI     1
+
+#define CFG_CHEM_ROWS \
+ /* 0 Auto (acts as Li until detected) */ \
+ { 4200, 2900, 2900, {  500, 1000, 3000, 4000 }, CHEM_ALGO_AUTO, CHEM_FAM_LI, 3700, \
+   { 0,0,0,0,0,0,0,0,0,0,0 }, { 0,0,0,0,0,0,0,0,0,0,0 } }, \
+ /* 1 LiHv */ \
+ { 4350, 3300, 3300, { 1000, 2000, 4000, 6000 }, CHEM_ALGO_CCCV, CHEM_FAM_LI, 3800, \
+   { 3300,3775,3840,3890,3920,3950,3990,4050,4120,4200,4300 }, \
+   { 3300,3775,3840,3890,3920,3950,3990,4050,4120,4200,4300 } }, \
+ /* 2 Li-Ion */ \
+ { 4200, 3100, 3100, { 1000, 2000, 4000, 6000 }, CHEM_ALGO_CCCV, CHEM_FAM_LI, 3700, \
+   { 3200,3675,3740,3790,3820,3850,3890,3950,4020,4100,4190 }, \
+   { 3200,3675,3740,3790,3820,3850,3890,3950,4020,4100,4190 } }, \
+ /* 3 LiFePO4 */ \
+ { 3650, 2900, 2900, { 1000, 1500, 2500, 4000 }, CHEM_ALGO_CCCV, CHEM_FAM_LI, 3200, \
+   { 3000,3200,3260,3290,3300,3310,3330,3340,3350,3390,3600 }, \
+   { 3000,3200,3260,3290,3300,3310,3330,3340,3350,3390,3600 } }, \
+ /* 4 Li (internal, chosen by auto detect) */ \
+ { 4200, 2900, 2900, { 1000, 1500, 2500, 4000 }, CHEM_ALGO_CCCV, CHEM_FAM_LI, 3700, \
+   { 3200,3675,3740,3790,3820,3850,3890,3950,4020,4100,4190 }, \
+   { 3200,3675,3740,3790,3820,3850,3890,3950,4020,4100,4190 } }, \
+ /* 5 NiZn */ \
+ { 1900, 1300, 1300, { 1500, 3500, 5000, 6000 }, CHEM_ALGO_CCCV, CHEM_FAM_NI, 1650, \
+   { 1300,1400,1450,1500,1550,1600,1650,1680,1720,1750,1850 }, \
+   { 1300,1400,1450,1500,1550,1600,1650,1680,1720,1750,1850 } }, \
+ /* 6 Ni (internal, chosen by auto detect) */ \
+ { 1680,  900,  900, {  150,  400, 1000, 1500 }, CHEM_ALGO_NI, CHEM_FAM_NI, 1200, \
+   { 1200,1300,1320,1340,1360,1380,1400,1420,1440,1460,1480 }, \
+   {  900, 950,1000,1050,1100,1150,1200,1250,1300,1350,1400 } }, \
+ /* 7 Eneloop */ \
+ { 1550,  900,  900, { 2000, 3000, 5000, 6000 }, CHEM_ALGO_NI, CHEM_FAM_NI, 1200, \
+   { 1200,1300,1320,1340,1360,1380,1400,1420,1440,1460,1480 }, \
+   {  900, 950,1000,1050,1100,1150,1200,1250,1300,1350,1400 } }, \
+ /* 8 NiCd */ \
+ { 1550,  900,  900, { 1500, 3000, 5000, 6000 }, CHEM_ALGO_NI, CHEM_FAM_NI, 1200, \
+   { 1200,1300,1320,1340,1360,1380,1400,1420,1440,1460,1480 }, \
+   {  900, 950,1000,1050,1100,1150,1200,1250,1300,1350,1400 } }, \
+ /* 9 NiMH */ \
+ { 1550,  900,  900, { 1500, 3000, 5000, 6000 }, CHEM_ALGO_NI, CHEM_FAM_NI, 1200, \
+   { 1200,1300,1320,1340,1360,1380,1400,1420,1440,1460,1480 }, \
+   {  900, 950,1000,1050,1100,1150,1200,1250,1300,1350,1400 } }
+
+/* Which of the 4 capacity limit values is used: the stock firmware passes the
+ * battery state (1 = present) as the index. [V Charge_CCCV 0x4718, Charge_Algorithm
+ * 0x4B98: Chem_GetCurrentStep(type, PowerStage_BatteryState)] */
+#define CFG_CAP_LIMIT_INDEX        1u
+/* Capacity limit factor in percent of the table value. Li charge: 1.5 x
+ * [V Charge_CCCV 0x4718 "* 3 / 2", doc 5.6]. Ni charge: 1.0 x, no factor in
+ * the decompile of Charge_Algorithm 0x4B98 (the doc says 1.5 for both; the
+ * lower value is used, earlier stop). */
+#define CFG_CAP_FACTOR_LI_PCT      150
+#define CFG_CAP_FACTOR_NI_PCT      100
+
+/* ======================================================================== */
+/* Scheduling                                                               */
+/* ======================================================================== */
+#define CFG_STAGE_TICK_MS          10     /* [V main 0x8F68 PowerHw_Task10ms(10)] */
+#define CFG_JOB_TICK_MS            100    /* [V main 0x8F68 ChannelGroup_Process100ms(100)] */
+#define CFG_MEASURE_TIMEOUT_MS     100    /* [own] no ADC block this long: all stages off */
+#define CFG_LINK_TIMEOUT_MS        10000  /* [own] no D4 this long: jobs aborted, stages off.
+                                           * The stock board has no such timeout. */
+#define CFG_CHAIN_OUT_DELAY_MS     50     /* [V HostLink_HandleFrame 0xB304 busy wait 0x32] */
+
+/* ======================================================================== */
+/* Measurement                                                              */
+/* ======================================================================== */
+#define CFG_ZERO_DEFAULT           2048   /* [doc 3] offset binary mid scale, until captured */
+#define CFG_ZERO_MAX_DEV           300    /* [own] a captured zero further than this from mid
+                                           * scale is rejected (counts) */
+#define CFG_ZERO_OFF_MS            50     /* [V PowerHw_ChannelStateMachine state 5: filter
+                                           * valid after 0x32 ms off] */
+
+/* ======================================================================== */
+/* Stage: battery detection, soft start, regulation                         */
+/* ======================================================================== */
+#define CFG_WAIT_MS                51     /* [V state 1: 0x33] off before probing */
+#define CFG_PROBE_START_CMP        3000   /* [V state 1: DAT_00005a5c 0xBB8] vendor probe start; NOT used, see CFG_PROBE_HEADROOM_MV */
+#define CFG_PROBE_HEADROOM_MV      600    /* [own] probe and run start: open-circuit drive = cell voltage + this */
+#define CFG_PROBE_FAST_STEP        30     /* [own] probe step per tick while no current flows (no battery); vendor 10 */
+#define CFG_PROBE_FLOOR_CMP        2500   /* [V state 2: DAT_00005a68 0x9C4] most drive while probing */
+#define CFG_PROBE_STEP             10     /* [V state 2: DAT_00005a60 0xFFF6] more drive per tick */
+#define CFG_PROBE_NOBAT_MV         4501   /* [V state 2: DAT_00005a64 0x1195] output above: no battery */
+#define CFG_PROBE_WINDOW_MV        101    /* [V state 2: 0x1195 - 0x65] 4400..4500: undecided */
+#define CFG_PROBE_MIN_MA           51     /* [V state 2: 0x33] current that proves a battery */
+#define CFG_PROBE_CONFIRM_MS       51     /* [V state 2: 0x33] */
+#define CFG_PROBE_MAX_MA           1200   /* [own] back off the drive above this while probing */
+#define CFG_PROBE_BACKOFF          60     /* [own] compare counts added per tick above that */
+#define CFG_PROBE_TIMEOUT_MS       3000   /* [own] probing without a result counts as no battery */
+#define CFG_NOBAT_COOLDOWN_MS      100    /* [V state 3: 0x65] stage off after a probe pulse */
+
+#define CFG_IDLE_MIN_MV            100    /* [V state 9: 0x64] present while above */
+#define CFG_IDLE_DROP_MV           300    /* [V state 9: 0xFFFFFED4 = -300] removed when this far below the reference */
+#define CFG_IDLE_BLEED_CMP         10     /* [V state 9: SetDischargePwm(10)] bleed on a finished battery. Why: the
+                                           * output capacitor and the sense divider hold the voltage after a battery is
+                                           * pulled; the bleed lets it fall so removal is seen. Own limits: off at or
+                                           * below the type cut-off and after CFG_BLEED_MAX_MS. */
+#define CFG_BLEED_MAX_MS           600000 /* [own] bleed lasts at most this long per idle period */
+
+#define CFG_PAUSE_PERIOD_MS        1500   /* [V PowerHw_Task10ms: 0x5DC] time between rest measurements */
+#define CFG_PAUSE_MS               100    /* [V state 5: 0x64] stage off per rest measurement */
+#define CFG_PAUSE_FILTER_RESET_MS  50     /* [V state 5: 0x32] slow filter restarted */
+#define CFG_RUN_HOLDOFF_MS         100    /* [V state 7: 0x64] no regulation or removal test before */
+
+/* Soft start: the first compare is computed from the measured cell voltage so that the open-circuit
+ * drive is only CFG_PROBE_HEADROOM_MV above it (the vendor starts open loop at compare 3000 = 37.5 %). */
+#define CFG_CHG_ERR_DIV            2      /* [V RegulateCharge 0x5724] (I - target) / 2 */
+#define CFG_CHG_ERR_MAX            300    /* [V RegulateCharge: 0x12D] */
+#define CFG_CHG_ERR_MIN            (-20)  /* [V RegulateCharge: -0x14] */
+#define CFG_CHG_DEADBAND           5      /* [V RegulateCharge: 10 < err + 5] */
+#define CFG_CHG_CMP_MIN_INIT       800    /* [V state 4: 0x320] lowest compare (most drive) */
+#define CFG_CHG_CMP_MIN_ABS        400    /* [own] never below this, whatever the foldback does */
+#define CFG_FB_PEAK_MIN_MA         400    /* [V RegulateCharge: 400 < peak] */
+#define CFG_FB_PEAK_PCT            50     /* [V RegulateCharge: peak * 5 / 10] */
+#define CFG_FB_HITS                2      /* [V RegulateCharge: 1 < counter] */
+#define CFG_FB_CMP_STEP            10     /* [V RegulateCharge: + 10] */
+#define CFG_FB_CMP_MAX             2000   /* [V RegulateCharge: DAT_000057e4 0x7D1 - 1] */
+#define CFG_FB_RESTART_CMP         3000   /* [V RegulateCharge: DAT_000057e8 0xBB8] peak memory reset value only;
+                                           * the restart drive itself uses the soft start rule [own] */
+
+#define CFG_DIS_START_CMP          0      /* [own] the vendor caps the start at 450 (state 4: 0x1C2) */
+#define CFG_DIS_CMP_MAX            4800   /* [V PowerHw_SetDischargePwm clamp] */
+#define CFG_DIS_STEP_MAX           150    /* [own] largest compare change per 10 ms tick */
+
+#define CFG_REMOVE_CHG_I_MA        29     /* [V state 7: 0x1D] */
+#define CFG_REMOVE_CHG_V_MV        4401   /* [V state 7: DAT_00005d34 0x1131] */
+#define CFG_REMOVE_DIS_I_MA        29     /* [V state 7: -0x1D] */
+#define CFG_REMOVE_DIS_V_MV        599    /* [V state 7: 599 < V] */
+#define CFG_REMOVE_MS              101    /* [V state 7: 0x65] */
+
+/* ADC full scale above the zero is (4095 - 2048) * 0.7896 = about 1616 mA, so all limits sit below that. */
+#define CFG_I_ABS_MAX_MA           1580   /* [own] measured current above this: slot fault (software trip) */
+#define CFG_ADC_SAT_HI             4085   /* [own] raw current at or above: saturated, counts as over-current */
+#define CFG_ADC_SAT_LO             10     /* [own] raw current at or below: saturated, over-current */
+#define CFG_OCP_RAW_MAX            4085   /* [own] upper limit of the fast trip window */
+/* The trip window is computed in CALIBRATED mA (raw counts divided by gainI, which may be off by 20 %).
+ * If the window top cannot fit below CFG_OCP_RAW_MAX for a slot, the slot's maximum charge current is
+ * lowered to what fits: the top counts as calibrated mA / CFG_OCP_HEADROOM_PCT. */
+#define CFG_OCP_CHG_MA             1650   /* [own] fast trip window, charge side (calibrated mA) */
+#define CFG_OCP_DIS_MA             1300   /* [own] fast trip window, discharge side (calibrated mA) */
+#define CFG_OCP_HEADROOM_PCT       112    /* [own] trip level must be at least this % of the allowed charge current */
+/* Voltage ceilings [own]. Dynamic: the fast-filtered loaded voltage may exceed the last rest voltage by
+ * base + I * max(mult * R_int, rmin). Static backstop: charge target of the type + margin. */
+#define CFG_CEIL_BASE_MV           150
+#define CFG_CEIL_RMULT             2
+#define CFG_CEIL_RMIN_MOHM         250    /* used until R_int is measured and as a lower bound */
+#define CFG_CEIL_TICKS             3      /* 10 ms ticks above the dynamic ceiling before the slot faults */
+#define CFG_VMAX_LI_MARGIN_MV      500    /* static backstop above the target, Li types */
+#define CFG_VMAX_NI_MARGIN_MV      300    /* static backstop above the target, Ni types and NiZn */
+#define CFG_VMAX_DEFAULT_MV        4700   /* ceiling when the job has not set one */
+#define CFG_CEIL_SOFT_MV           100    /* the job cuts the current 5 % per tick above the static ceiling minus this */
+#define CFG_CEIL_SOFT_PCT          95
+#define CFG_VMAX_TICKS             2      /* [own] ticks above the ceiling before the slot faults */
+#define CFG_SENSE_I_MA             10     /* [own] |I| below this with the drive high: current sense broken or open */
+#define CFG_SENSE_MS               1000   /* [own] ... for this long: slot fault */
+#define CFG_SENSE_CMP_DROP         400    /* [own] charge drive is held at the start compare minus this while |I| < CFG_SENSE_I_MA */
+#define CFG_SENSE_DIS_DUTY         600    /* [own] same for the discharge duty */
+#define CFG_NTC_OPEN_RAW           4080   /* [own] NTC raw at or above: open sensor, no charge or discharge on its slots */
+#define CFG_TRIP_COOLDOWN_MS       10000  /* [own] slot stays off after a fast trip */
+#define CFG_TRIP_LATCH_COUNT       3      /* [own] consecutive trips: latched until the battery is removed */
+
+/* ======================================================================== */
+/* Input voltage                                                            */
+/* ======================================================================== */
+#define CFG_VIN_MIN_MV             4500   /* [V PowerHw_Task10ms: DAT_00005f1c 0x1194] everything off below */
+#define CFG_VIN_SAG_MV             1000   /* [V PowerHw_Task10ms: reference - 1000] */
+#define CFG_VIN_UV_TICKS           2      /* [V PowerHw_Task10ms: counter must reach 2] */
+#define CFG_VIN_TRIP_MARGIN_MV     400    /* [V PowerHw_Task10ms: Vin - 400 armed in 0x200000BA] */
+#define CFG_VIN_TRIP_REF_MAX_MV    6000   /* [V PowerHw_Task10ms: DAT_00005f2c 0x1770] armed only below this reference */
+#define CFG_VIN_TRACK_DIV          64     /* [own] the fast trip level follows a slow average of Vin (ticks), so only a quick collapse trips it */
+#define CFG_UV_OFF_MS              1000   /* [own] main power stays off this long after an under-voltage event */
+#define CFG_UV_DISARM_MS           2000   /* [own] fast trip disarmed this long after main power returns */
+#define CFG_UV_CAP_HOLD_MS         600000 /* [own] reduced budget after an event is released after this
+                                           * (the stock firmware keeps it until reset) */
+
+/* ======================================================================== */
+/* Job: settings, start, limits                                             */
+/* ======================================================================== */
+#define CFG_AUTOSTART_MS           500    /* [V Channel_AutoStartCheck 0x3DD4: 500 < timer, doc 5.1] */
+#define CFG_I_START_MA             100    /* [V Channel_Start: BeginCharge(..., 100)] */
+#define CFG_I_MIN_MA               100    /* [V Channel_SetChargeCurrent 0x49A8: floor 100] */
+#define CFG_I_CHG_MAX_MA           1500   /* [V Charge_LimitByPower: DAT_0000467c 0x5DC, doc 8] */
+#define CFG_I_DIS_MAX_MA           1000   /* [V Discharge_ComputeLimits: DAT_00004ec8 0x3E9 - 1, doc 8] */
+#define CFG_I_RAMP_MA              10     /* [V Charge_CCCV: current + 10 per step, doc 8] */
+#define CFG_REST_MS                10000  /* [V Channel_ChargeDischargeStep: DAT_00004364 0x2710] rest between phases */
+#define CFG_METER_PCT              97     /* [V Meter_Integrate 0x3CF2: * 0x61 / 100] */
+#define CFG_METER_DIV              3600000u /* [V Meter_Integrate: 0x36EE80] mA*ms per mAh */
+#define CFG_RINT_FIRST_MS          5001   /* [V Channel_UpdateSafetyTimer 0x45B4: 0x1389] first R_int reported after */
+#define CFG_SOC_MIN                1      /* [V Channel_ChargeStep 0x3F24] reported SoC while running */
+#define CFG_SOC_MAX                99
+
+/* ---- Li CC/CV ---- [V Charge_CCCV 0x4718] */
+#define CFG_CV_ENTER_MS            5001   /* at the target this long: CV mode (0x1389) */
+#define CFG_CV_STEP_FAST_PCT       15     /* limit - 15 % when above target + 10 mV */
+#define CFG_CV_STEP_FAST_MIN_MA    100
+#define CFG_CV_STEP_SLOW_PCT       5      /* limit - 5 % when above target */
+#define CFG_CV_STEP_SLOW_MIN_MA    25     /* 0x19 */
+#define CFG_CV_ABOVE_MV            10     /* 0x7C + 10 */
+#define CFG_CV_END_FAST_MS         3001   /* limit at its floor, above target + 10 mV (0xBB9) */
+#define CFG_CV_END_SLOW_MS         30001  /* limit at its floor, above target (0x7531) */
+#define CFG_CV_END_LOW_MS          120001 /* current low, at or below target (0x1D4C1) */
+#define CFG_CV_END_MIN_MA          200    /* current at or below this counts as low */
+#define CFG_CV_END_RATIO           5      /* or below set current / 5 */
+#define CFG_CV_GUARD_MV            30     /* [own] estimated rest voltage above target + this: limit - 5 % per tick */
+#define CFG_OVERVOLT_MV            50     /* [own] rest voltage this far above target: charge ends (code 1) */
+
+/* ---- Ni charge ---- [V Charge_Algorithm 0x4B98] */
+#define CFG_NI_HOLDOFF_MS          60001  /* -dV detection starts after (0xEA61) */
+#define CFG_NI_DV_LOW_V_MV         1401   /* below this voltage the low rule applies (0x579) */
+#define CFG_NI_DV_LOW_MV           20     /* drop below the peak, low voltage rule */
+#define CFG_NI_DV_LOW_MS           60001  /* ... for this long (0xEA61) */
+#define CFG_NI_DV_MV               10     /* drop below the peak, normal rule */
+#define CFG_NI_DV_MS               30001  /* ... for this long (0x7531) */
+#define CFG_NI_FLAT_MIN_MV         1451   /* flat test runs above this (0x5AB) */
+#define CFG_NI_FLAT_PERIOD_MS      360001 /* sample period (0x57E41) */
+#define CFG_NI_FLAT_SAMPLES        10     /* ring size and minimum count */
+#define CFG_NI_FLAT_DELTA_MV       5      /* newest below oldest + 5: flat */
+#define CFG_NI_VMAX_MS             5001   /* at the maximum voltage this long: end (0x1389) */
+#define CFG_NI_QUARTER_DIV         4      /* [V: capacity limit >> 2] below this no low-voltage fail */
+#define CFG_NI_FAIL_FINISH         8      /* finish code of that low-voltage fail */
+
+/* ---- peak drop inside Charge_CCCV (NiZn band) ---- [V Charge_CCCV] */
+#define CFG_PEAKDROP_V_LO_MV       1351   /* DAT_00004b7c 0x547 */
+#define CFG_PEAKDROP_V_HI_ADD_MV   100    /* maximum voltage of type 9 + 100 */
+#define CFG_PEAKDROP_MV            20     /* below the peak by */
+#define CFG_PEAKDROP_MS            60001  /* for this long (0xEA61) -> finish 8 */
+
+/* ---- charge temperature rules ---- [V Charge_CCCV / Charge_Algorithm, doc 8] */
+#define CFG_T_OK_C                 50     /* below: limit + 1 mA per step */
+#define CFG_T_WARM_C               56     /* from here: limit - 10 mA per step */
+#define CFG_T_HOT_C                61     /* from here: limit 100 mA, timer */
+#define CFG_T_STEP_MS              1001   /* 0x3E9 */
+#define CFG_T_UP_MA                1
+#define CFG_T_DOWN_MA              10
+#define CFG_T_HOT_MS_LI            5001   /* [V Charge_CCCV 0x1389] -> finish 3 */
+#define CFG_T_HOT_MS_NI            4001   /* [V Charge_Algorithm 0xFA1] -> finish 3 */
+
+/* ---- auto chemistry ---- [V Charge_AutoChemistry 0x4A02, ChemDetect_*] */
+#define CFG_AUTO_LI_MIN_MV         1900   /* DAT_00004b84 0x76C: at or above: Li */
+#define CFG_AUTO_NI_MARGIN_MV      20     /* NiMH maximum + 20: between: unknown, ends at once */
+#define CFG_DETECT_V_LO_MV         3500   /* DAT_000055ac, read from the image */
+#define CFG_DETECT_V_HI_MV         3651   /* DAT_000055b0 */
+#define CFG_DETECT_RISE_MV         150    /* 0x96 */
+#define CFG_DETECT_RATIO_PCT       102    /* 0x66 */
+#define CFG_AUTO_DIS_LI_TYPE       4      /* [own] discharge with type Auto: Li at or above CFG_AUTO_LI_MIN_MV ... */
+#define CFG_AUTO_DIS_NI_TYPE       9      /* ... else NiMH. The stock firmware uses the cut-off of type 0 (2900 mV). */
+
+/* ---- charge power ---- [V Charge_LimitByPower 0x45FE, Channel_ConverterEfficiency 0x4658,
+ *      Channel_SetPowerBudget 0x46BA, ChannelGroup_Process100ms 0x76BC] */
+#define CFG_EFF_LOW_PCT            78     /* 0x4E, below CFG_EFF_V_MV */
+#define CFG_EFF_HIGH_PCT           85     /* 0x55 */
+#define CFG_EFF_V_MV               2001   /* 0x7D1 */
+#define CFG_PWR_EST_PCT            110    /* 0x6E output power estimate margin */
+#define CFG_BUDGET_RESERVE_MW      300    /* 0xFFFFFED4 = -300 */
+#define CFG_BUDGET_I_PCT           95     /* 0x5F */
+#define CFG_BUDGET_DEFAULT_MW      0      /* [own] before the first D4: no budget */
+
+/* ---- discharge ---- [V Discharge_Regulate 0x4ED4, Discharge_ComputeLimits 0x4E42,
+ *      Discharge_Setup 0x5070, Channel_DischargeStep 0x4046] */
+#define CFG_DIS_OVERV_PCT          120    /* maximum voltage * 12 / 10: discharge ends */
+#define CFG_DIS_CUTOFF_MS          3001   /* at or below cut-off this long: taper (0xBB9) */
+#define CFG_DIS_TAPER_PCT          90     /* limit * 9 / 10 per rest measurement */
+#define CFG_DIS_TAPER_UP_PCT       102     /* limit * 102 / 100 when above cut-off + 5 */
+#define CFG_DIS_TAPER_UP_MV        5
+#define CFG_DIS_END_MA             101    /* commanded current below this ends (0x65) */
+#define CFG_DIS_END_RATIO          5      /* or below set current / 5 */
+#define CFG_DIS_END_HOLD_MS        600001 /* low commanded current this long: ends (0x927C1) */
+#define CFG_DIS_PWR_MW             3000   /* 0xBB8 power per slot */
+#define CFG_DIS_GROUP_MW           12001  /* 0x2EE1 above: share the total */
+#define CFG_DIS_RES_NUM            950    /* 0x3B6 current limit = V * 950 / 1000 */
+#define CFG_DIS_RES_DEN            1000   /* 0x3B6 + 0x32 */
+#define CFG_DIS_UNDERLOAD_MV       400    /* [own] loaded voltage this far below cut-off ... */
+#define CFG_DIS_UNDERLOAD_MS       1000   /* [own] ... this long: discharge ends */
+#define CFG_DT_OK_C                53     /* [V Discharge_Regulate '5'] slot and board below: limit + 10 */
+#define CFG_DT_WARM_C              56     /* '8' */
+#define CFG_DT_HOT_C               66     /* 'B' */
+#define CFG_DT_UP_MA               10
+#define CFG_DT_UP_MS               1001   /* 0x3E9 */
+#define CFG_DT_DOWN_MA             20     /* 0x14 */
+#define CFG_DT_DOWN_MS             4001   /* 0xFA1 */
+#define CFG_DT_HOT_MS              16001  /* 0x3E81 */
+
+/* ---- activation cycle ---- [V Channel_CycleStep 0x4248]: D C D C D C */
+#define CFG_CYCLE_PHASES           6
+
+/* ======================================================================== */
+/* LEDs [doc hardware 2.5, V ChannelGroup_UpdateIndicators 0x75AC]          */
+/* ======================================================================== */
+#define CFG_LED_RUN                3      /* both colours (yellow) while a job runs */
+#define CFG_LED_DONE               2      /* green when done */
+#define CFG_LED_OFF                0
+
+/* ======================================================================== */
+/* Identity                                                                 */
+/* ======================================================================== */
+#define CFG_VERSION_BYTES          { 0x00, 0x01, 0x00, 0x00 }   /* [own] 0.1.0.0 */
+
+#endif /* CONFIG_H */

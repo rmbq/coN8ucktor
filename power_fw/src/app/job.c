@@ -1,0 +1,901 @@
+#include <stdlib.h>
+#include <string.h>
+#include "chem.h"
+#include "config.h"
+#include "hal.h"
+#include "job.h"
+#include "stage.h"
+
+#define DT CFG_JOB_TICK_MS
+
+enum { RUN_START = 0, RUN_ON = 1, RUN_STOP = 2 };
+enum { FLAG_NOBAT = 1, FLAG_TEMP = 4, FLAG_CAP = 8, FLAG_PEAK = 0x10 };
+
+typedef struct {
+    uint32_t count;
+    int32_t  sum;
+    uint16_t v0, v1, target;
+    uint8_t  started, result;
+} detect_t;
+
+typedef struct {
+    /* request */
+    uint8_t  task, type_sel, run, jstate, type_use, auto_det;
+    uint8_t  phase;
+    uint16_t flags;
+    uint16_t i_req;
+    /* measurements */
+    uint8_t  present, rest_new;
+    int8_t   temp_slot, temp_board;
+    uint16_t v_rest, v_load, rint;
+    int32_t  i_ma;
+    /* outputs */
+    uint8_t  soc, finish, done, taper, cv, chem_det, ratchet;
+    int32_t  i_set;           /* commanded current, negative = discharge */
+    uint16_t cmd_ma;
+    int32_t  p_mw;
+    int32_t  mah, mwh;
+    uint32_t acc_a, acc_e;
+    uint32_t time_ms;
+    uint32_t auto_ms;
+    /* limits */
+    uint16_t v_pre, v_tgt, cutoff, v_ceil;
+    uint16_t lim_temp, lim_cv, lim_pwr, lim_taper;
+    uint32_t budget_out, pwr_target, pout_est, i_budget_max;
+    /* timers */
+    uint32_t t_derate, t_cv, t_rest, t_dis, t_low, t_ul, t_vmax, t_holdoff, t_flat, t_peak;
+    uint16_t v_peak;
+    uint8_t  flat_n, flat_i;
+    uint16_t flat[CFG_NI_FLAT_SAMPLES];
+    detect_t det;
+} job_t;
+
+static job_t   s_j[HAL_SLOTS];
+static struct {
+    uint8_t  valid, task, type;
+    uint16_t budget, current;
+    uint8_t  prev_valid, prev_task, prev_type;
+    uint16_t prev_current;
+} s_set;
+static uint32_t s_budget_cap;
+static uint32_t s_cap_until;
+static uint32_t s_sum_chg_in;
+static uint32_t s_ms;
+
+/* ------------------------------------------------------------------------ */
+static uint32_t efficiency(const job_t *c)
+{
+    return c->v_load < CFG_EFF_V_MV ? CFG_EFF_LOW_PCT : CFG_EFF_HIGH_PCT;     /* [V 0x4658] */
+}
+
+static void meter_reset(job_t *c)
+{
+    c->mah = c->mwh = 0;
+    c->acc_a = c->acc_e = 0;
+}
+
+static void meter_integrate(job_t *c)
+{
+    uint32_t a = (uint32_t)abs(c->i_ma) * CFG_METER_PCT / 100u;
+    uint32_t e = (uint32_t)abs(c->p_mw);
+    c->acc_a += (uint32_t)DT * a;
+    c->acc_e += (uint32_t)DT * e;
+    if (c->acc_a >= CFG_METER_DIV) {
+        int32_t k = (int32_t)(c->acc_a / CFG_METER_DIV);
+        c->acc_a %= CFG_METER_DIV;
+        c->mah += c->i_ma < 0 ? -k : k;
+    }
+    if (c->acc_e >= CFG_METER_DIV) {
+        int32_t k = (int32_t)(c->acc_e / CFG_METER_DIV);
+        c->acc_e %= CFG_METER_DIV;
+        c->mwh += c->p_mw < 0 ? -k : k;
+    }
+}
+
+static void finish(job_t *c, unsigned slot, uint8_t code)
+{
+    c->done = 1;
+    c->finish = code;
+    stage_command(slot, STG_OFF, 0);
+}
+
+/* ---- charge limits ---------------------------------------------------- */
+/* [V Charge_LimitByPower 0x45FE] returns the allowed current for the request */
+static uint32_t limit_by_power(job_t *c, unsigned slot)
+{
+    uint32_t lim = stage_chg_max_ma(slot), v = c->v_load, req = c->i_req, ib;
+    if (c->lim_temp < lim) lim = c->lim_temp;
+    if (c->lim_cv < lim) lim = c->lim_cv;
+    c->pout_est = (req * v / 1000u) * CFG_PWR_EST_PCT / 100u;
+    ib = v ? c->budget_out * 1000u / v : 0u;
+    if (ib < lim) lim = ib;
+    if (lim < CFG_I_MIN_MA) lim = CFG_I_MIN_MA;
+    c->lim_pwr = (uint16_t)lim;
+    return lim < req ? lim : req;
+}
+
+static void set_charge_current(job_t *c, unsigned slot, uint32_t v)
+{
+    uint32_t l = limit_by_power(c, slot);
+    if (l < v) v = l;
+    if (v < CFG_I_MIN_MA) v = CFG_I_MIN_MA;
+    c->i_set = (int32_t)v;
+    c->cmd_ma = (uint16_t)v;
+    stage_command(slot, STG_CHARGE, (uint16_t)v);
+}
+
+static void set_power_budget(job_t *c, uint32_t mw)
+{
+    c->budget_out = mw * efficiency(c) / 100u;                         /* [V 0x46BA] */
+    c->i_budget_max = c->budget_out * 1000u / chem_get(c->type_use)->charge_mv * CFG_BUDGET_I_PCT / 100u;
+    if (mw == 0) c->i_set = CFG_I_MIN_MA;
+}
+
+/* Static voltage ceiling of a type [own], told to the stage whenever the type in use changes. */
+static void apply_limits(job_t *c, unsigned slot, uint8_t type)
+{
+    const chem_t *ch = chem_get(type);
+    c->v_ceil = (uint16_t)(ch->charge_mv + (ch->fam == CHEM_FAM_NI ? CFG_VMAX_NI_MARGIN_MV : CFG_VMAX_LI_MARGIN_MV));
+    stage_set_limits(slot, c->v_ceil, ch->cutoff_mv);
+}
+
+/* Cut the current when the loaded voltage nears the static ceiling (before the stage has to fault). */
+static void ceiling_guard(job_t *c)
+{
+    if (c->i_ma > 0 && c->v_load + CFG_CEIL_SOFT_MV > c->v_ceil) {
+        uint32_t base = c->lim_cv < c->i_set ? c->lim_cv : (uint32_t)c->i_set;
+        uint32_t n = base * CFG_CEIL_SOFT_PCT / 100u;
+        c->lim_cv = (uint16_t)(n < CFG_I_MIN_MA ? CFG_I_MIN_MA : n);
+    }
+}
+
+/* ---- begin phases ------------------------------------------------------ */
+static void begin_charge(job_t *c, unsigned slot, uint8_t type)
+{
+    const chem_t *ch = chem_get(type);
+    c->type_use = type;
+    c->v_tgt = ch->charge_mv;                  /* [V Charge_Setup 0x4DC0] */
+    c->v_pre = ch->pre_mv;
+    meter_reset(c);
+    memset(&c->det, 0, sizeof c->det);
+    c->chem_det = 0;
+    c->v_peak = 0;
+    c->cv = 0; c->done = 0; c->finish = 0; c->taper = 0;
+    c->lim_temp = c->lim_cv = CFG_I_CHG_MAX_MA;
+    c->t_derate = c->t_cv = c->t_peak = c->t_vmax = c->t_holdoff = c->t_flat = 0;
+    c->flat_n = c->flat_i = 0;
+    c->ratchet = 0;
+    c->t_rest = 0;
+    c->auto_det = type;
+    c->i_set = CFG_I_START_MA;
+    c->cmd_ma = CFG_I_START_MA;
+    apply_limits(c, slot, type);
+    stage_command(slot, STG_CHARGE, CFG_I_START_MA);
+}
+
+static void begin_discharge(job_t *c, unsigned slot, uint8_t type)
+{
+    if (type == 0)                              /* [own] Auto: decide by the voltage */
+        type = c->v_rest >= CFG_AUTO_LI_MIN_MV ? CFG_AUTO_DIS_LI_TYPE : CFG_AUTO_DIS_NI_TYPE;
+    c->type_use = type;
+    c->cutoff = chem_get(type)->cutoff_mv;      /* [V Discharge_Setup 0x5070] */
+    meter_reset(c);
+    c->done = 0; c->taper = 0; c->finish = 0;
+    c->pwr_target = CFG_DIS_PWR_MW;
+    c->budget_out = CFG_DIS_PWR_MW;
+    c->lim_temp = c->lim_taper = CFG_I_DIS_MAX_MA;
+    c->pout_est = 0;
+    c->t_derate = c->t_dis = c->t_low = c->t_ul = 0;
+    c->ratchet = 0;
+    c->t_rest = 0;
+    c->i_set = -(int32_t)CFG_I_START_MA;
+    c->cmd_ma = CFG_I_START_MA;
+    apply_limits(c, slot, type);
+    stage_command(slot, STG_DISCHARGE, CFG_I_START_MA);
+}
+
+/* ---- chemistry detection (Li-ion or LiFePO4) --------------------------- */
+static uint8_t detect_update(detect_t *d, uint16_t v)
+{
+    if (d->result) return d->result;
+    if (!d->started) {
+        if (v >= CFG_DETECT_V_LO_MV) {
+            if (v < CFG_DETECT_V_HI_MV) {
+                d->target = (uint16_t)(v + CFG_DETECT_RISE_MV);
+                d->v0 = v;
+                d->started = 1;
+            } else {
+                d->result = 1;
+            }
+        }
+    } else {
+        d->sum += (int32_t)v - (int32_t)d->v0;
+        d->count++;
+        if (v >= d->target) {
+            int32_t area = (int32_t)((((int32_t)d->count * ((int32_t)v - (int32_t)d->v0)) >> 1) * CFG_DETECT_RATIO_PCT / 100);
+            d->v1 = v;
+            d->result = d->sum < area ? 2 : 1;
+        }
+    }
+    return d->result;
+}
+
+/* ---- charge temperature rules ------------------------------------------ */
+static void charge_derate(job_t *c, unsigned slot, uint32_t hot_ms)
+{
+    int t = c->temp_slot;
+    if (t < CFG_T_HOT_C) {
+        if (t < CFG_T_WARM_C) {
+            if (t < CFG_T_OK_C && c->lim_temp < CFG_I_CHG_MAX_MA) {
+                c->ratchet = 0;
+                c->t_derate += DT;
+                if (c->t_derate >= CFG_T_STEP_MS) { c->t_derate = 0; c->lim_temp = (uint16_t)(c->lim_temp + CFG_T_UP_MA); }
+            }
+        } else {
+            c->t_derate += DT;
+            if (c->t_derate >= CFG_T_STEP_MS) {
+                c->t_derate = 0;
+                if (c->ratchet <= t) {
+                    int cur = (int)c->i_set < (int)c->lim_pwr ? (int)c->i_set : (int)c->lim_pwr;
+                    cur -= CFG_T_DOWN_MA;
+                    c->ratchet = (uint8_t)t;
+                    c->lim_temp = (uint16_t)(cur < CFG_I_MIN_MA ? CFG_I_MIN_MA : cur);
+                }
+            }
+        }
+    } else {
+        c->t_derate += DT;
+        c->lim_temp = CFG_I_MIN_MA;
+        if (c->t_derate >= hot_ms) { c->flags |= FLAG_TEMP; finish(c, slot, 3); }
+    }
+}
+
+static int cap_exceeded(const job_t *c, unsigned pct)
+{
+    uint32_t lim = chem_get(c->type_use)->cap_mah[CFG_CAP_LIMIT_INDEX];
+    return (int32_t)(lim * pct / 100u) < c->mah;
+}
+
+/* ---- Li CC/CV [V Charge_CCCV 0x4718] ------------------------------------ */
+static void charge_cccv(job_t *c, unsigned slot)
+{
+    uint32_t v = c->v_rest;
+
+    if (c->done) { stage_command(slot, STG_OFF, 0); return; }
+    if (!c->chem_det) c->chem_det = detect_update(&c->det, c->v_rest);
+
+    charge_derate(c, slot, CFG_T_HOT_MS_LI);
+    if (c->done) return;
+    ceiling_guard(c);
+
+    if (v >= (uint32_t)c->v_tgt + CFG_OVERVOLT_MV) {          /* [own] never exceed the target */
+        finish(c, slot, 1);
+        return;
+    }
+    if (v < c->v_pre) {
+        set_charge_current(c, slot, CFG_I_MIN_MA);
+    } else if (!c->cv) {
+        if (v < c->v_tgt) {
+            set_charge_current(c, slot, (uint32_t)c->i_set + CFG_I_RAMP_MA);
+            c->t_cv = 0;
+        } else {
+            c->t_cv += DT;
+            if (c->t_cv >= CFG_CV_ENTER_MS) { c->cv = 1; c->t_cv = 0; c->lim_cv = (uint16_t)c->i_set; }
+        }
+    } else {
+        c->t_cv += DT;
+        if (c->rest_new) {
+            uint32_t need = 0;
+            int reduce = 0;
+            if (v > (uint32_t)c->v_tgt + CFG_CV_ABOVE_MV) {
+                if (c->lim_cv > CFG_I_MIN_MA) {
+                    uint32_t d = (uint32_t)c->lim_cv * CFG_CV_STEP_FAST_PCT / 100u;
+                    if (d < CFG_CV_STEP_FAST_MIN_MA) d = CFG_CV_STEP_FAST_MIN_MA;
+                    c->lim_cv = (uint16_t)(c->lim_cv > d + CFG_I_MIN_MA ? c->lim_cv - d : CFG_I_MIN_MA);
+                    reduce = 1;
+                } else need = CFG_CV_END_FAST_MS;
+            } else if (v > c->v_tgt) {
+                if (c->lim_cv > CFG_I_MIN_MA) {
+                    uint32_t d = (uint32_t)c->lim_cv * CFG_CV_STEP_SLOW_PCT / 100u;
+                    if (d < CFG_CV_STEP_SLOW_MIN_MA) d = CFG_CV_STEP_SLOW_MIN_MA;
+                    c->lim_cv = (uint16_t)(c->lim_cv > d + CFG_I_MIN_MA ? c->lim_cv - d : CFG_I_MIN_MA);
+                    reduce = 1;
+                } else need = CFG_CV_END_SLOW_MS;
+            } else if (!((uint32_t)c->i_set > CFG_CV_END_MIN_MA && c->i_req / CFG_CV_END_RATIO <= (uint32_t)c->i_set)) {
+                need = CFG_CV_END_LOW_MS;
+            }
+            if (reduce) { set_charge_current(c, slot, c->i_req); c->t_cv = 0; }
+            else if (need && c->t_cv >= need) finish(c, slot, 1);
+        }
+        if (c->type_use == 3) finish(c, slot, 1);              /* LiFePO4 ends on reaching CV */
+        /* [own] fast guard between rest measurements: estimated rest voltage above target */
+        if (!c->done && c->rint && c->i_ma > 0) {
+            int32_t est = (int32_t)c->v_load - (int32_t)((uint32_t)c->i_ma * c->rint / 1000u);
+            if (est > (int32_t)c->v_tgt + CFG_CV_GUARD_MV && c->lim_cv > CFG_I_MIN_MA) {
+                uint32_t d = (uint32_t)c->lim_cv * CFG_CV_STEP_SLOW_PCT / 100u;
+                c->lim_cv = (uint16_t)(c->lim_cv > d + CFG_I_MIN_MA ? c->lim_cv - d : CFG_I_MIN_MA);
+            }
+        }
+    }
+    if (c->done) return;
+
+    if (cap_exceeded(c, CFG_CAP_FACTOR_LI_PCT)) { c->flags |= FLAG_CAP; finish(c, slot, 4); return; }
+
+    /* voltage peak drop inside the Ni voltage band */
+    {
+        uint32_t hi = chem_get(9)->charge_mv + CFG_PEAKDROP_V_HI_ADD_MV;
+        if (v < hi && v >= CFG_PEAKDROP_V_LO_MV) {
+            if (c->v_peak < v) { c->v_peak = (uint16_t)v; c->t_peak = 0; }
+            else if ((uint32_t)c->v_peak >= v + CFG_PEAKDROP_MV) {
+                c->t_peak += DT;
+                if (c->t_peak >= CFG_PEAKDROP_MS) { c->flags |= FLAG_PEAK; finish(c, slot, 8); return; }
+            } else if (c->t_peak > 0) {
+                c->t_peak -= c->t_peak > DT ? DT : c->t_peak;
+            }
+        }
+    }
+    set_charge_current(c, slot, (uint32_t)c->i_set);
+}
+
+/* ---- Ni charge [V Charge_Algorithm 0x4B98] ------------------------------ */
+static void charge_ni(job_t *c, unsigned slot)
+{
+    uint32_t v = c->v_rest;
+    if (c->done) return;
+
+    c->t_holdoff += DT;
+    if (c->t_holdoff >= CFG_NI_HOLDOFF_MS) {
+        if (c->v_peak < v) { c->v_peak = (uint16_t)v; c->t_peak = 0; }
+        else if (v < CFG_NI_DV_LOW_V_MV) {
+            if (c->v_peak < v + CFG_NI_DV_LOW_MV) { if (c->t_peak) c->t_peak = 0; }
+            else {
+                c->t_peak += DT;
+                if (c->t_peak >= CFG_NI_DV_LOW_MS) { finish(c, slot, 2); return; }
+            }
+        } else if (c->v_peak < v + CFG_NI_DV_MV) {
+            if (c->t_peak) c->t_peak -= c->t_peak > DT ? DT : c->t_peak;
+        } else {
+            c->t_peak += DT;
+            if (c->t_peak >= CFG_NI_DV_MS) { finish(c, slot, 2); return; }
+        }
+    }
+    /* voltage flat: one sample per period, newest against the oldest of the ring */
+    if (v < CFG_NI_FLAT_MIN_MV) {
+        c->t_flat = 0; c->flat_n = 0; c->flat_i = 0;
+    } else {
+        c->t_flat += DT;
+        if (c->t_flat >= CFG_NI_FLAT_PERIOD_MS) {
+            c->t_flat = 0;
+            c->flat_n++;
+            c->flat_i = (uint8_t)(c->flat_i % CFG_NI_FLAT_SAMPLES);
+            c->flat[c->flat_i] = (uint16_t)v;
+            if (c->flat_n > CFG_NI_FLAT_SAMPLES) {
+                uint16_t oldest = c->flat[(c->flat_i + 1u) % CFG_NI_FLAT_SAMPLES];
+                if (v < (uint32_t)oldest + CFG_NI_FLAT_DELTA_MV) { finish(c, slot, 5); return; }
+            }
+            c->flat_i++;
+        }
+    }
+
+    charge_derate(c, slot, CFG_T_HOT_MS_NI);
+    if (c->done) return;
+    ceiling_guard(c);
+
+    if (cap_exceeded(c, CFG_CAP_FACTOR_NI_PCT)) { c->flags |= FLAG_CAP; finish(c, slot, 4); return; }
+
+    if (v < c->v_tgt) c->t_vmax = 0;
+    else {
+        c->t_vmax += DT;
+        if (c->t_vmax >= CFG_NI_VMAX_MS) { finish(c, slot, 1); return; }
+    }
+    if (v >= (uint32_t)c->v_tgt + CFG_OVERVOLT_MV) { finish(c, slot, 1); return; }   /* [own] */
+
+    {
+        uint32_t cap = chem_get(c->type_use)->cap_mah[CFG_CAP_LIMIT_INDEX];
+        if (!((int32_t)(cap / CFG_NI_QUARTER_DIV) >= c->mah || v >= chem_get(c->type_use)->cutoff_mv)) {
+            finish(c, slot, CFG_NI_FAIL_FINISH);
+            return;
+        }
+    }
+    if (v < c->v_pre) {
+        set_charge_current(c, slot, CFG_I_MIN_MA);
+        c->t_holdoff = 0; c->t_flat = 0;
+    } else {
+        set_charge_current(c, slot, (uint32_t)c->i_set + CFG_I_RAMP_MA);
+    }
+}
+
+/* ---- auto chemistry [V Charge_AutoChemistry 0x4A02] --------------------- */
+static void charge_auto(job_t *c, unsigned slot)
+{
+    if (c->done) return;
+    if (c->auto_det == 0) {
+        if (c->v_rest < CFG_AUTO_LI_MIN_MV) {
+            if (c->v_rest >= chem_get(9)->charge_mv + CFG_AUTO_NI_MARGIN_MV) {
+                c->auto_det = 6; c->type_use = 6;
+                finish(c, slot, 1);
+                return;
+            }
+            c->auto_det = 9;
+        } else {
+            c->auto_det = 4;
+        }
+    }
+    if (c->type_use != c->auto_det) apply_limits(c, slot, c->auto_det);   /* ceiling follows the detected type */
+    c->type_use = c->auto_det;
+    switch (c->auto_det) {
+    case 2: case 3:
+        c->type_sel = c->auto_det;
+        c->v_tgt = chem_get(c->auto_det)->charge_mv;
+        c->v_pre = chem_get(c->auto_det)->cutoff_mv;
+        charge_cccv(c, slot);
+        break;
+    case 4:
+        c->v_tgt = chem_get(2)->charge_mv;
+        c->v_pre = chem_get(3)->cutoff_mv;
+        charge_cccv(c, slot);
+        if (c->chem_det == 1) c->auto_det = 2;
+        else if (c->chem_det == 2) c->auto_det = 3;
+        break;
+    default:
+        c->v_tgt = chem_get(9)->charge_mv;
+        c->v_pre = chem_get(9)->cutoff_mv;
+        charge_ni(c, slot);
+        break;
+    }
+    c->type_use = c->auto_det;
+}
+
+/* ---- charge step [V Channel_ChargeStep 0x3F24] -------------------------- */
+static void charge_step(job_t *c, unsigned slot)
+{
+    switch (c->type_sel) {
+    case 0: case 4: charge_auto(c, slot); break;
+    default:
+        if (chem_get(c->type_sel)->algo == CHEM_ALGO_NI) charge_ni(c, slot);
+        else charge_cccv(c, slot);
+        break;
+    }
+    c->soc = chem_soc(c->type_use, c->v_rest, 0);
+    if (c->done) {
+        if (c->jstate == 3) c->jstate = 4;
+        c->i_set = 0; c->i_ma = 0; c->p_mw = 0; c->pout_est = 0;
+        return;
+    }
+    c->time_ms += DT;
+    if (c->soc >= 100) c->soc = CFG_SOC_MAX;
+    else if (c->soc == 0) c->soc = CFG_SOC_MIN;
+    c->p_mw = (int32_t)((c->i_ma > 0 ? (uint32_t)c->i_ma : 0u) * c->v_load / 1000u);
+    meter_integrate(c);
+}
+
+/* ---- discharge ---------------------------------------------------------- */
+static void discharge_limits(job_t *c, unsigned slot)
+{
+    uint32_t v = c->v_rest;
+    uint32_t ipow = v ? c->pwr_target * 1000u / v : 0u;
+    uint32_t ires = v * CFG_DIS_RES_NUM / CFG_DIS_RES_DEN;
+    uint32_t req = c->i_req;
+    if (req > CFG_I_DIS_MAX_MA) req = CFG_I_DIS_MAX_MA;
+    if (c->lim_temp < req) req = c->lim_temp;
+    if (req < ires) ires = req;
+    if (ires < ipow) ipow = ires;
+    if (c->lim_taper < ipow) ipow = c->lim_taper;
+    if (ipow < CFG_I_MIN_MA) ipow = CFG_I_MIN_MA;
+    c->lim_pwr = (uint16_t)ipow;
+    c->cmd_ma = (uint16_t)ipow;
+    c->i_set = -(int32_t)ipow;
+    stage_command(slot, STG_DISCHARGE, (uint16_t)ipow);
+}
+
+static void discharge_regulate(job_t *c, unsigned slot)
+{
+    int t = c->temp_slot, tb = c->temp_board;
+    if (c->done) return;
+
+    if (t < CFG_DT_HOT_C && tb < CFG_DT_HOT_C) {
+        if (t < CFG_DT_WARM_C && tb < CFG_DT_WARM_C) {
+            if (t < CFG_DT_OK_C && tb < CFG_DT_OK_C && c->lim_temp < CFG_I_DIS_MAX_MA) {
+                c->t_derate += DT;
+                c->ratchet = 0;
+                if (c->t_derate >= CFG_DT_UP_MS) { c->t_derate = 0; c->lim_temp = (uint16_t)(c->lim_temp + CFG_DT_UP_MA); }
+            }
+        } else {
+            c->t_derate += DT;
+            if (c->t_derate >= CFG_DT_DOWN_MS) {
+                c->t_derate = 0;
+                if (!(t < c->ratchet && tb < c->ratchet)) {
+                    int m = t > tb ? t : tb;
+                    int cur;
+                    if (m > c->ratchet) c->ratchet = (uint8_t)m;
+                    cur = -(int)c->i_set;
+                    if ((int)c->lim_pwr < cur) cur = (int)c->lim_pwr;
+                    cur -= CFG_DT_DOWN_MA;
+                    c->lim_temp = (uint16_t)(cur < CFG_I_MIN_MA ? CFG_I_MIN_MA : cur);
+                }
+            }
+        }
+    } else {
+        c->t_derate += DT;
+        c->lim_temp = CFG_I_MIN_MA;
+        if (c->t_derate >= CFG_DT_HOT_MS) {
+            c->flags |= FLAG_TEMP;
+            c->done = 1;
+            stage_command(slot, STG_OFF, 0);
+            return;
+        }
+    }
+
+    /* [own] loaded voltage far below the cut-off */
+    if (c->v_load && (int)c->v_load + CFG_DIS_UNDERLOAD_MV < (int)c->cutoff && c->i_ma < 0) {
+        c->t_ul += DT;
+        if (c->t_ul >= CFG_DIS_UNDERLOAD_MS) { c->done = 1; stage_command(slot, STG_OFF, 0); return; }
+    } else {
+        c->t_ul = 0;
+    }
+
+    if (!c->taper) {
+        if (c->cutoff < c->v_rest) {
+            c->t_dis = 0;
+        } else {
+            c->t_dis += DT;
+            if (c->t_dis >= CFG_DIS_CUTOFF_MS) { c->t_dis = 0; c->taper = 1; c->lim_taper = c->cmd_ma; }
+        }
+    } else {
+        uint32_t req5 = c->i_req / CFG_DIS_END_RATIO;
+        if (c->rest_new) {
+            if (c->v_rest < c->cutoff) {
+                if (c->cmd_ma < CFG_DIS_END_MA || c->cmd_ma < req5) c->done = 1;
+                else if (c->lim_taper > CFG_I_MIN_MA) c->lim_taper = (uint16_t)(c->lim_taper * CFG_DIS_TAPER_PCT / 100u);
+            } else if (c->v_rest > c->cutoff + CFG_DIS_TAPER_UP_MV) {
+                uint32_t n = (uint32_t)c->lim_taper * CFG_DIS_TAPER_UP_PCT / 100u;
+                c->lim_taper = (uint16_t)(n > CFG_I_DIS_MAX_MA ? CFG_I_DIS_MAX_MA : n);
+            }
+            if (c->cmd_ma < req5 && c->t_low == 0) c->t_low = DT;
+        }
+        if (c->t_low) {
+            c->t_low += DT;
+            if (c->t_low >= CFG_DIS_END_HOLD_MS) c->done = 1;
+        }
+        if (c->done) { stage_command(slot, STG_OFF, 0); return; }
+    }
+    discharge_limits(c, slot);
+}
+
+static void discharge_step(job_t *c, unsigned slot)
+{
+    uint32_t over = (uint32_t)chem_get(c->type_use)->charge_mv * CFG_DIS_OVERV_PCT / 100u;
+    discharge_regulate(c, slot);
+    if (over < c->v_rest) {                              /* wrong chemistry selected */
+        c->flags |= FLAG_PEAK;
+        c->done = 1;
+        stage_command(slot, STG_OFF, 0);
+    }
+    if (c->done) {
+        if (c->jstate == 5) { c->jstate = 6; c->soc = 0; }
+        c->i_set = 0; c->i_ma = 0; c->p_mw = 0;
+        return;
+    }
+    c->time_ms += DT;
+    c->p_mw = (int32_t)((int32_t)c->v_rest * c->i_ma / 1000);
+    meter_integrate(c);
+    c->soc = chem_soc(c->type_use, c->v_rest, 1);
+    if (c->soc == 0) c->soc = CFG_SOC_MIN;
+    else if (c->soc == 100) c->soc = CFG_SOC_MAX;
+}
+
+/* ---- multi-phase tasks -------------------------------------------------- */
+static int rest_wait(job_t *c, unsigned slot)       /* returns 1 while resting */
+{
+    if (!c->t_rest) return 0;
+    stage_command(slot, STG_OFF, 0);
+    c->time_ms += DT;
+    c->t_rest = c->t_rest > DT ? c->t_rest - DT : 0;
+    return 1;
+}
+
+static void step_analysis(job_t *c, unsigned slot)   /* task 3: charge, discharge, charge */
+{
+    if (c->jstate == 12) { stage_command(slot, STG_OFF, 0); return; }
+    switch (c->phase) {
+    case 0:
+        charge_step(c, slot);
+        if (c->done) { c->t_rest = CFG_REST_MS; c->phase = 1; }
+        break;
+    case 1:
+        if (c->t_rest) { if (rest_wait(c, slot) && !c->t_rest) begin_discharge(c, slot, c->type_use); }
+        else { discharge_step(c, slot); if (c->done) { c->t_rest = CFG_REST_MS; c->phase = 2; } }
+        break;
+    default:
+        if (c->t_rest) { if (rest_wait(c, slot) && !c->t_rest) begin_charge(c, slot, c->type_use); }
+        else { charge_step(c, slot); if (c->done) c->jstate = 12; }
+        break;
+    }
+}
+
+static void step_discharge_charge(job_t *c, unsigned slot)   /* task 4 */
+{
+    if (c->jstate == 16) { stage_command(slot, STG_OFF, 0); return; }
+    if (c->phase == 0) {
+        discharge_step(c, slot);
+        if (c->done || c->taper) { c->t_rest = CFG_REST_MS; c->phase = 1; stage_command(slot, STG_OFF, 0); }
+    } else if (c->t_rest) {
+        if (rest_wait(c, slot) && !c->t_rest) begin_charge(c, slot, c->type_use);
+    } else {
+        charge_step(c, slot);
+        if (c->done) c->jstate = 16;
+    }
+}
+
+static void step_cycle(job_t *c, unsigned slot)              /* task 2: D C D C D C */
+{
+    if (c->jstate == 14) { stage_command(slot, STG_OFF, 0); return; }
+    if ((c->phase & 1u) == 0) {
+        if (!c->t_rest) {
+            discharge_step(c, slot);
+            if (c->done || c->taper) { c->t_rest = CFG_REST_MS; stage_command(slot, STG_OFF, 0); c->phase++; }
+        } else if (rest_wait(c, slot) && !c->t_rest) {
+            begin_discharge(c, slot, c->type_use);
+        }
+    } else {
+        if (!c->t_rest) {
+            charge_step(c, slot);
+            if (c->phase < CFG_CYCLE_PHASES - 1u) {
+                if (c->done || c->cv) { c->t_rest = CFG_REST_MS; stage_command(slot, STG_OFF, 0); c->phase++; }
+            } else if (c->done) {
+                stage_command(slot, STG_OFF, 0);
+                c->jstate = 14;
+            }
+        } else if (rest_wait(c, slot) && !c->t_rest) {
+            begin_charge(c, slot, c->type_use);
+        }
+    }
+}
+
+/* ---- start / stop ------------------------------------------------------- */
+static void job_stop(job_t *c, unsigned slot)
+{
+    stage_command(slot, STG_OFF, 0);
+    c->run = RUN_STOP;
+    c->auto_ms = 0;
+}
+
+static void job_start(job_t *c, unsigned slot)
+{
+    c->flags = 0;
+    if (!c->present) c->flags |= FLAG_NOBAT;
+    if (c->flags) { job_stop(c, slot); return; }
+    c->run = RUN_ON;
+    c->phase = 0;
+    c->time_ms = 0;
+    meter_reset(c);
+    c->type_use = c->type_sel;
+    c->soc = chem_soc(c->type_sel, c->v_rest, 0);
+    c->done = 0;
+    c->finish = 0;
+    switch (c->task) {
+    case 0: begin_charge(c, slot, c->type_sel); c->jstate = 3; break;
+    case 1: begin_discharge(c, slot, c->type_sel); c->jstate = 5; break;
+    case 2: begin_discharge(c, slot, c->type_sel); c->jstate = 13; break;
+    case 3: begin_charge(c, slot, c->type_sel); c->jstate = 11; break;
+    case 4: begin_discharge(c, slot, c->type_sel); c->jstate = 15; break;
+    default: job_stop(c, slot); break;
+    }
+}
+
+static void abort_job(job_t *c, unsigned slot)
+{
+    job_stop(c, slot);
+    c->jstate = 0;
+    c->done = 0;
+}
+
+static void read_stage(job_t *c, unsigned slot)
+{
+    stage_info_t r;
+    stage_read(slot, &r);
+    c->present = r.present;
+    c->i_ma = r.i_ma;
+    c->v_load = r.v_load_mv;
+    c->v_rest = r.v_rest_mv;
+    c->temp_slot = r.temp_slot_c;
+    c->temp_board = r.temp_board_c;
+    c->rest_new = r.rest_new;
+    if (r.rint_mohm && c->time_ms >= CFG_RINT_FIRST_MS) c->rint = r.rint_mohm;
+}
+
+static void process_slot(job_t *c, unsigned slot)
+{
+    /* budget 0 or current 0: nothing may be driven [own] */
+    const int allowed = s_set.valid && s_set.current > 0 && s_set.budget > 0;
+    /* auto start [V Channel_AutoStartCheck 0x3DD4] */
+    if (!c->present || c->jstate > 2 || !allowed) {
+        c->auto_ms = 0;
+    } else {
+        c->auto_ms += DT;
+        if (c->auto_ms > CFG_AUTOSTART_MS && c->run == RUN_STOP) {
+            c->task = s_set.task > 4 ? 0 : s_set.task;
+            c->type_sel = s_set.type;
+            c->i_req = s_set.current;
+            c->run = RUN_START;
+        }
+    }
+
+    if (c->run == RUN_START) job_start(c, slot);
+    else if (c->run == RUN_STOP) {
+        c->i_ma = 0; c->p_mw = 0; c->i_set = 0;
+        if (!c->present) {
+            c->jstate = 0; c->flags = 0; c->rint = 0; c->soc = 0; c->mah = 0; c->mwh = 0; c->time_ms = 0;
+            c->finish = 0; c->done = 0; c->pout_est = 0;
+        }
+        return;
+    }
+    if (c->run != RUN_ON) return;
+
+    if (c->present && !allowed) {
+        stage_command(slot, STG_OFF, 0);
+        c->i_set = 0; c->i_ma = 0; c->p_mw = 0;
+        return;
+    }
+    if (!c->present) {
+        c->jstate = 0;
+        job_stop(c, slot);
+        c->mah = 0; c->mwh = 0; c->time_ms = 0; c->soc = 0; c->rint = 0; c->flags = 0; c->done = 0;
+        return;
+    }
+    switch (c->task) {
+    case 0: charge_step(c, slot); break;
+    case 1: discharge_step(c, slot); break;
+    case 2: step_cycle(c, slot); break;
+    case 3: step_analysis(c, slot); break;
+    case 4: step_discharge_charge(c, slot); break;
+    default: break;
+    }
+    if (c->flags) {
+        if (c->task == 2) c->jstate = 14;           /* [own] the stock job stays "running" forever */
+        else if (c->task == 3) c->jstate = 12;
+        else if (c->task == 4) c->jstate = 16;
+        else if (c->task == 1 && c->jstate == 5) c->jstate = 6;
+        job_stop(c, slot);
+    }
+}
+
+/* ------------------------------------------------------------------------ */
+void job_init(void)
+{
+    unsigned n;
+    memset(s_j, 0, sizeof s_j);
+    memset(&s_set, 0, sizeof s_set);
+    for (n = 0; n < HAL_SLOTS; n++) { s_j[n].run = RUN_STOP; s_j[n].lim_temp = s_j[n].lim_cv = CFG_I_CHG_MAX_MA; }
+    s_budget_cap = 0;
+}
+
+int job_settings(uint8_t task, uint8_t type, uint16_t budget_mw, uint16_t current_ma)
+{
+    if (task == 5) return 0;                    /* self-test: not supported */
+    if (task > 5 || type > 9) return -1;        /* out of range: settings ignored */
+    s_set.task = task;
+    s_set.type = type;
+    s_set.budget = budget_mw;
+    s_set.current = current_ma;
+    s_set.valid = 1;
+    return 1;
+}
+
+void job_link_lost(void)
+{
+    unsigned n;
+    if (!s_set.valid) return;
+    s_set.valid = 0;
+    s_set.prev_valid = 0;
+    for (n = 0; n < HAL_SLOTS; n++) abort_job(&s_j[n], n);
+}
+
+void job_power_reset(void)
+{
+    unsigned n;
+    s_budget_cap = (s_sum_chg_in + CFG_BUDGET_RESERVE_MW) * CFG_BUDGET_I_PCT / 100u;
+    s_cap_until = s_ms + CFG_UV_CAP_HOLD_MS;
+    for (n = 0; n < HAL_SLOTS; n++) set_power_budget(&s_j[n], 0);
+}
+
+void job_tick100(void)
+{
+    unsigned n;
+    uint32_t plan_sum = 0, chg_in = 0, dis_sum = 0, n_plan = 0, n_dis = 0;
+    uint32_t in_pw[HAL_SLOTS], plan[HAL_SLOTS];
+    uint32_t budget;
+
+    s_ms += DT;
+
+    if (stage_uv_event_pending()) job_power_reset();
+    if (s_budget_cap && (int32_t)(s_ms - s_cap_until) >= 0) s_budget_cap = 0;
+
+    /* settings changes [V ChannelGroup_Process100ms 0x76BC] */
+    if (s_set.valid) {
+        if (s_set.prev_valid) {
+            if (s_set.task != s_set.prev_task || s_set.type != s_set.prev_type) {
+                for (n = 0; n < HAL_SLOTS; n++) abort_job(&s_j[n], n);
+            } else if (s_set.current != s_set.prev_current) {
+                for (n = 0; n < HAL_SLOTS; n++) s_j[n].i_req = s_set.current;
+            }
+        }
+        s_set.prev_valid = 1;
+        s_set.prev_task = s_set.task;
+        s_set.prev_type = s_set.type;
+        s_set.prev_current = s_set.current;
+    }
+
+    for (n = 0; n < HAL_SLOTS; n++) read_stage(&s_j[n], n);
+
+    for (n = 0; n < HAL_SLOTS; n++) {
+        job_t *c = &s_j[n];
+        uint32_t eff;
+        process_slot(c, n);
+        eff = efficiency(c);
+        if (c->p_mw > 0) in_pw[n] = (uint32_t)c->p_mw * 100u / eff; else in_pw[n] = 0;
+        plan[n] = c->pout_est * 100u / eff;
+        plan_sum += plan[n];
+        if (plan[n]) n_plan++;
+        chg_in += in_pw[n];
+        if (c->p_mw < 0) { dis_sum += (uint32_t)(-c->p_mw); n_dis++; }
+    }
+    s_sum_chg_in = chg_in;
+
+    budget = s_set.valid ? s_set.budget : CFG_BUDGET_DEFAULT_MW;
+    if (s_budget_cap && s_budget_cap < budget) budget = s_budget_cap;
+    {
+        uint32_t per = budget > CFG_BUDGET_RESERVE_MW ? budget - CFG_BUDGET_RESERVE_MW : 0u;
+        if (plan_sum >= per && n_plan) per /= n_plan;
+        for (n = 0; n < HAL_SLOTS; n++) if (plan[n]) set_power_budget(&s_j[n], per);
+    }
+    if (dis_sum >= CFG_DIS_GROUP_MW && n_dis) {
+        for (n = 0; n < HAL_SLOTS; n++) if (s_j[n].p_mw < 0) s_j[n].pwr_target = dis_sum / n_dis;
+    }
+}
+
+/* ------------------------------------------------------------------------ */
+void job_led_update(uint32_t now)
+{
+    static uint32_t last;
+    unsigned n;
+    if (now - last < 50u) return;
+    last = now;
+    for (n = 0; n < HAL_SLOTS; n++) {
+        uint8_t st = s_j[n].jstate, bits = CFG_LED_OFF;
+        if (st == 4 || st == 6 || st == 12 || st == 14 || st == 16) bits = CFG_LED_DONE;
+        else if (st >= 3) bits = CFG_LED_RUN;
+        hal_led(n, bits);
+    }
+}
+
+void job_fill_status(unsigned slot, uint8_t *s)
+{
+    const job_t *c;
+    uint32_t t;
+    memset(s, 0, 32);
+    if (slot >= HAL_SLOTS) return;
+    c = &s_j[slot];
+    s[0] = (uint8_t)slot;
+    s[1] = c->jstate;
+    s[2] = c->type_use ? c->type_use : c->auto_det;
+    s[3] = c->present ? 1 : 4;
+    s[4] = (uint8_t)c->temp_slot;
+    s[5] = (uint8_t)c->temp_board;
+    s[6] = c->jstate == 4 ? c->finish : c->soc;
+    s[7] = (uint8_t)c->v_rest;  s[8] = (uint8_t)(c->v_rest >> 8);
+    s[9] = s[11] = (uint8_t)c->i_ma;  s[10] = s[12] = (uint8_t)((uint32_t)c->i_ma >> 8);
+    s[13] = (uint8_t)c->rint;  s[14] = (uint8_t)(c->rint >> 8);
+    s[15] = (uint8_t)c->p_mw;  s[16] = (uint8_t)((uint32_t)c->p_mw >> 8);
+    s[17] = (uint8_t)c->budget_out;  s[18] = (uint8_t)(c->budget_out >> 8);
+    s[19] = (uint8_t)c->pout_est;  s[20] = (uint8_t)(c->pout_est >> 8);
+    s[21] = (uint8_t)c->mwh;  s[22] = (uint8_t)((uint32_t)c->mwh >> 8);
+    s[23] = (uint8_t)c->mah;  s[24] = (uint8_t)((uint32_t)c->mah >> 8);
+    s[25] = (uint8_t)((uint32_t)c->mah >> 16);  s[26] = (uint8_t)((uint32_t)c->mah >> 24);
+    t = c->time_ms / 1000u;
+    s[27] = (uint8_t)t;  s[28] = (uint8_t)(t >> 8);  s[29] = (uint8_t)(t >> 16);  s[30] = (uint8_t)(t >> 24);
+    s[31] = 0;
+}
+
+int job_state(unsigned slot) { return slot < HAL_SLOTS ? s_j[slot].jstate : -1; }
+int job_finish_code(unsigned slot) { return slot < HAL_SLOTS ? s_j[slot].finish : -1; }

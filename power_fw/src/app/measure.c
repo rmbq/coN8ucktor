@@ -1,0 +1,97 @@
+#include <string.h>
+#include "config.h"
+#include "hal.h"
+#include "measure.h"
+#include "slave_calib.h"
+#include "slave_measure.h"
+
+static sm_filt_t s_fv_fast[HAL_SLOTS];
+static sm_filt_t s_fv_slow[HAL_SLOTS];
+static sm_filt_t s_fi[HAL_SLOTS];
+static int16_t   s_zero[HAL_SLOTS];
+static uint16_t  s_raw_v[HAL_SLOTS];
+static uint16_t  s_raw_aux[HAL_SLOTS];
+static int8_t    s_temp[5];
+static uint32_t  s_vin_mv;
+static uint32_t  s_last_block_ms;
+static scal_block_t s_cal;
+static int       s_cal_ok;
+static int       s_have_data;
+static uint8_t   s_sat[HAL_SLOTS];
+static uint8_t   s_open[5];
+
+void measure_init(void)
+{
+    unsigned n;
+    s_have_data = 0;
+    s_cal_ok = scal_load(&s_cal, hal_calib_block());
+    for (n = 0; n < HAL_SLOTS; n++) {
+        sm_filt_init(&s_fv_fast[n], SM_FILT_V_FAST_SHIFT, SM_FILT_V_JUMP);
+        sm_filt_init(&s_fv_slow[n], SM_FILT_V_SLOW_SHIFT, SM_FILT_V_JUMP);
+        sm_filt_init(&s_fi[n], SM_FILT_I_SHIFT, SM_FILT_I_JUMP);
+        s_zero[n] = CFG_ZERO_DEFAULT;
+    }
+    s_last_block_ms = hal_millis();
+}
+
+int measure_poll(void)
+{
+    hal_adc_block_t b;
+    unsigned n;
+
+    if (!hal_adc_read(&b)) return 0;
+    for (n = 0; n < HAL_SLOTS; n++) {
+        s_raw_v[n]   = b.vbat[n];
+        s_raw_aux[n] = b.aux[n];
+        sm_filt_update(&s_fi[n], b.ibat[n]);
+        s_sat[n] = (uint8_t)(b.ibat[n] >= CFG_ADC_SAT_HI || b.ibat[n] <= CFG_ADC_SAT_LO);
+    }
+    for (n = 0; n < 5; n++) s_open[n] = (uint8_t)(b.aux[n] >= CFG_NTC_OPEN_RAW);
+    for (n = 0; n < 5; n++) s_temp[n] = (int8_t)sm_ntc_celsius(b.aux[n]);
+    s_vin_mv = sm_vin_mv(b.aux[SM_AUX_VIN]);
+    s_last_block_ms = hal_millis();
+    s_have_data = 1;
+    return 1;
+}
+
+uint32_t measure_age_ms(void) { return hal_millis() - s_last_block_ms; }
+int measure_have_data(void) { return s_have_data; }
+
+void measure_v_fast_push(unsigned n) { if (n < HAL_SLOTS) sm_filt_update(&s_fv_fast[n], s_raw_v[n]); }
+void measure_v_slow_push(unsigned n) { if (n < HAL_SLOTS) sm_filt_update(&s_fv_slow[n], s_raw_v[n]); }
+void measure_v_slow_restart(unsigned n)
+{
+    if (n < HAL_SLOTS) s_fv_slow[n].acc = s_fv_slow[n].last;   /* vendor Charge_frag_000054f6 */
+}
+
+uint32_t measure_v_fast_mv(unsigned n) { return n < HAL_SLOTS ? sm_vbat_mv(&s_fv_fast[n], s_cal.gainV[n]) : 0; }
+uint32_t measure_v_slow_mv(unsigned n) { return n < HAL_SLOTS ? sm_vbat_mv(&s_fv_slow[n], s_cal.gainV[n]) : 0; }
+int32_t  measure_i_ma(unsigned n)      { return n < HAL_SLOTS ? sm_ibat_ma(&s_fi[n], s_zero[n], s_cal.gainI[n]) : 0; }
+
+int measure_zero_capture(unsigned n)
+{
+    int32_t z, d;
+    if (n >= HAL_SLOTS) return 0;
+    z = sm_filt_value(&s_fi[n]);
+    d = z - CFG_ZERO_DEFAULT;
+    if (d < 0) d = -d;
+    if (d > CFG_ZERO_MAX_DEV) return -1;         /* implausible: the caller faults the slot */
+    d = z - s_zero[n];
+    s_zero[n] = (int16_t)z;
+    return d > 1 || d < -1;
+}
+
+uint16_t measure_gain_i(unsigned n) { return n < HAL_SLOTS ? s_cal.gainI[n] : SM_Q14_ONE; }
+int measure_i_saturated(unsigned n) { return n < HAL_SLOTS ? s_sat[n] : 1; }
+int measure_ntc_open(unsigned s) { return s < 5 ? s_open[s] : 1; }
+int measure_slot_ntc_open(unsigned n) { return measure_ntc_open(sm_slot_ntc(n & 7u)) || measure_ntc_open(SM_AUX_NTC4); }
+
+int16_t measure_zero(unsigned n) { return n < HAL_SLOTS ? s_zero[n] : CFG_ZERO_DEFAULT; }
+
+int measure_ntc_c(unsigned s) { return s < 5 ? s_temp[s] : 120; }
+int measure_temp_slot_c(unsigned slot) { return measure_ntc_c(sm_slot_ntc(slot & 7u)); }
+int measure_temp_board_c(void) { return measure_ntc_c(SM_AUX_NTC4); }
+uint32_t measure_vin_mv(void) { return s_vin_mv; }
+
+int measure_calib_valid(void) { return s_cal_ok; }
+const void *measure_calib_block(void) { return hal_calib_block(); }

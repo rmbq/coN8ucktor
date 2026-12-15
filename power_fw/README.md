@@ -1,0 +1,101 @@
+# power_fw: firmware for the power board
+
+Custom firmware for the ISDT N Series power board: 8 battery slots, HDSC HC32F030J8TA (Cortex-M0+, 48 MHz, 64 KB flash, 8 KB RAM). It speaks the stock screen ↔ power board protocol unchanged (`../docs/power_board_protocol.md`), so both the stock screen firmware and `../screen_fw` can drive it. Inside it is our own code: it measures every slot and ends each charge and discharge from the measured voltage, current, temperature, capacity and time.
+
+It follows the same approach as `screen_fw`: the pins and the hardware come from the analysis of the vendor firmware (`../docs/hardware.md` section 2), and a PC simulator runs the same application code against simulated cells.
+
+**Status: not run on hardware yet.** Read "Before flashing" first.
+
+## Project structure
+
+| Path | Content |
+|---|---|
+| `src/app/` | Portable application, C99, built for the board and the simulator |
+| `src/app/hal.h` | What the application needs from a platform (the contract between `app` and `board`/`sim`) |
+| `src/app/config.h` | **Every threshold, limit and timing in one place**, each tagged with its source: vendor function, doc section, or own choice. The chemistry table is at the top. |
+| `src/app/chem.[ch]` | Access to the chemistry table |
+| `src/app/link.[ch]` | Stock protocol: `00`, `D0`/`D2` addressing and chain, `D4` → `D5`, `E0` → `E1`, `F0`. `FE` and `AC` are never executed. |
+| `src/app/measure.[ch]` | Filters, factory calibration, voltage, current, current zero, NTC temperatures, input voltage |
+| `src/app/stage.[ch]` | Per-slot power stage, every 10 ms: battery detection, soft start, charge and discharge current loops, rest-voltage pause, internal resistance, removal, protections |
+| `src/app/job.[ch]` | Per-slot job, every 100 ms: tasks, auto start, auto chemistry, CC/CV and Ni end detection, discharge end, temperature and capacity stops, power budget, meters, LEDs |
+| `src/app/app.[ch]` | Scheduler: `app_init()` and `app_poll()` |
+| `src/board/` | HC32F030 target: `startup.c` (vector table, `VTOR` first), `main.c` (init order), `hal_board.c` (register-level HAL), `app_info.c` (image info table), `hc32f030_regs.h` |
+| `src/sim/` | Simulator: `hal_sim.c` (8 slots, cell models, stages, ADC), `main_sim.c` (scenario runner) |
+| `boards/hc32f030j8.json`, `ld/hc32f030_app.ld` | Board definition and linker script: application at `0x3800`, at most `0xB000` bytes |
+| `scripts/vendor_header.py` | Post-build: info table address into vector slots 7–10, `firmware_padded.bin` (0xFF padding to `0xB000`), prints the `F6` verify sum |
+| `scripts/cmsis_include.py` | Adds the CMSIS core headers needed by the device header |
+| `vendor/hdsc_hc32f030_pack/` | HDSC device pack `HDSC.HC32F030` 1.0.1 (Keil), unmodified: register header `HC32F030J8TA.h`, startup, SVD, flash algorithm |
+
+Shared code from the repository: `../src/common` (link framing, `link_protocol.c`), and the header-only measurement and calibration math in `../src/bsp/slave` (`slave_measure.h`, `slave_calib.h`, `board_slave.h`).
+
+## Toolchain
+
+PlatformIO has no HC32F030 platform. The `power` environment uses the installed `ststm32` platform only for its arm-none-eabi toolchain and its bare-metal build, with our own board file, startup code and linker script. No framework is used. Register names and addresses come from the HDSC device header; the values written into them come from the vendor firmware (`PowerHw_PwmInit`, `HostUart_Init`, `Adc_Init`, …), each one commented in `hal_board.c`.
+
+Pinned: `ststm32@20.0.0` and `toolchain-gccarmnoneeabi@1.120301.0` (GCC 12.3.1).
+
+## Build and simulate
+
+```
+pio run -e power        # board image: .pio/build/power/firmware.bin and firmware_padded.bin
+pio run -e sim          # simulator
+.pio/build/sim/program.exe              # every scenario; exit code 0 = all passed
+.pio/build/sim/program.exe --verbose li # traces, scenarios whose name contains "li"
+```
+
+The scenarios cover the protocol (discovery, polling with the doc's example frame, `FE`/`AC` ignored, `F0`, task 5, out-of-range settings), every charge type, discharges to cutoff, analysis and the other multi-phase tasks, task and current changes, battery removal, and the protections: over-temperature, capacity limit, fast over-current trip, current-zero rejection, voltage ceiling with a stuck current sensor, open NTC, input under-voltage (slow and fast), link loss and ADC stall. They also check the peak true current and the peak terminal voltage.
+
+## Behaviour
+
+The settings are global per board, as in the stock protocol: one task, one battery type and one current for all 8 slots. A slot starts by itself 500 ms after a battery is detected.
+
+**Charge end:**
+- **Li-Ion, LiHv, LiFePO4, NiZn:** pre-charge at 100 mA below the cutoff voltage, CC at the set current, CV at the charge target of the type. The voltage used for CC/CV is the rest voltage, measured in a 100 ms pause every 1.5 s, as in the stock firmware. The charge ends when the CV current has dropped (finish code 1).
+- **NiMH, NiCd, Eneloop:** CC. Ends on −ΔV (finish 2), flat voltage (finish 5) or a drop below the peak (finish 8). It never exceeds the charge maximum of the type.
+- **Auto:** Li or Ni chosen from the measured voltage, as in the stock firmware.
+- **All:** over-temperature stop at 61 °C for 5 s (finish 3), capacity limit (finish 4), temperature derating, input power budget.
+
+**Discharge end:** at the cutoff voltage of the type, measured at rest, with the stock current taper near the end. There is also a guard on the loaded voltage, and an over-temperature stop at 66 °C.
+
+**Change the voltages:** edit the `charge` and `cutoff` columns of `CFG_CHEM_ROWS` in `src/app/config.h`. For example, NiMH charged to 1500 mV and discharged to 1000 mV is a change in rows 6–9.
+
+**Maximum charge current:** 1500 mA as in the stock firmware, but each slot is limited so that its over-current trip window (1650 mA, calibrated) fits below the current amplifier's saturation. With the nominal zero and gain that is about 1436 mA.
+
+**Protections added over the stock firmware:**
+- fast over-current trip in the ADC interrupt, set just below the point where the current amplifier saturates;
+- slot fault on a saturated current reading, a rejected current zero, or drive with no current;
+- over-current window computed in calibrated mA for each slot; when the factory current gain leaves too little room below the amplifier saturation, that slot's maximum charge current is lowered (shown in `D5`), instead of tripping;
+- voltage ceiling while charging: the loaded voltage may not exceed the last rest voltage + 150 mV + I × max(2 × R_int, 250 mΩ) (3 ticks), with a fixed backstop at the charge target + 500 mV for Li types and + 300 mV for Ni types (2 ticks); near the backstop the job lowers the current instead;
+- open NTC fault;
+- soft start from the measured input and cell voltage (the stock firmware starts at a fixed 37.5 % duty);
+- all stages off when the screen has not polled for 10 s or the ADC stops;
+- fault handler that cuts main power and every stage;
+- the idle discharge bleed stops at the cutoff voltage and after 10 minutes;
+- settings are never written to flash.
+
+## Before flashing
+
+1. **Back up the power board flash over SWD** (bootloader and factory calibration): `../docs/calibration_readout.md` section 3.
+2. **Dump and analyse the bootloader**: `../docs/power_board_bootloader.md` section 7.
+3. **Bench check on one board, no cells, main power supply current-limited, scope on the stage outputs:**
+   - PD1 high (main power off) from reset;
+   - every charge output off at compare 4800, every discharge output off at compare 0, on all three timer types (base timers, TIM3, advanced timers), and the pin level during the first milliseconds of start-up;
+   - the current zero of every slot with both stages off (must be within 2048 ± 300 counts), and the current at which the amplifier saturates;
+   - the first-start current into a discharged 1.2 V cell at the lowest and highest input voltage.
+   - then **one cell at 100–300 mA**, with a meter in series: compare the reported current with the meter on every slot (100 / 500 / 1000 mA). The firmware cannot detect a current channel that reads low (it trusts the factory gain); only the capacity limit backs it up. Raise to 1 A and several slots only after that.
+4. **Load it through the stock update path** (`../docs/power_board_bootloader.md` sections 4 and 6), or over SWD with sector erase only, never chip erase. Keep `firmware_padded.bin` and the printed sum for the `F6` verify step.
+
+**The stock screen firmware reflashes power boards with a different version.** This image reports version 0.1.0.0, so the stock screen firmware will overwrite it with the stock image at its next start. Use it with `../screen_fw`.
+
+## Open points
+
+These need the hardware:
+- pin levels at the "off" compare values on each timer type, and while the pins are not yet switched to the timers;
+- real current zero, amplifier saturation, stage resistance and current limit, and current-loop stability at low stage resistance;
+- ADC settling after a mux switch;
+- UART transmit timing;
+- watchdog timeout (about 3.3 s, inferred);
+- idle bleed current;
+- how fast the rest voltage settles on real cells;
+- contact resistance (the terminal voltage during CC/CV is not limited, as in the stock firmware);
+- bootloader: entry at power-on, and whether it needs the board address at RAM `0x200015E4` on multi-board units.

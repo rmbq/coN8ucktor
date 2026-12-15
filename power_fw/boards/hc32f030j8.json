@@ -1,0 +1,23 @@
+{
+  "build": {
+    "cpu": "cortex-m0plus",
+    "extra_flags": "-DHC32F030J8TA",
+    "f_cpu": "48000000L",
+    "mcu": "hc32f030j8ta"
+  },
+  "debug": {
+    "jlink_device": "HC32F030J8TA"
+  },
+  "frameworks": [],
+  "name": "HDSC HC32F030J8TA (ISDT N Series power board, update region)",
+  "upload": {
+    "maximum_ram_size": 8192,
+    "maximum_size": 45056,
+    "protocol": "jlink",
+    "protocols": [
+      "jlink"
+    ]
+  },
+  "url": "https://www.hdsc.com.cn/",
+  "vendor": "HDSC"
+}
