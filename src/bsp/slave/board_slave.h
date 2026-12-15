@@ -34,7 +34,7 @@
 #define SBRD_UART_RX_PIN      10u
 #define SBRD_UART_AF          1u
 #define SBRD_UART_BAUD        115200u
-#define SBRD_CHAIN_IN_PORT    SBRD_PA     /* input, pull-up */
+#define SBRD_CHAIN_IN_PORT    SBRD_PA     /* input, pull-down (vendor PD register) */
 #define SBRD_CHAIN_IN_PIN     12u
 #define SBRD_CHAIN_OUT_PORT   SBRD_PA     /* low after cmd D0, high after D2 */
 #define SBRD_CHAIN_OUT_PIN    7u

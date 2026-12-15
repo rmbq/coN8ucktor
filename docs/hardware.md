@@ -165,7 +165,7 @@ Ports are coded as in the HC32F030 DDL: `GpioPortA = 0x00`, `B = 0x40`, `C = 0x8
 | PA9 | 30 | AF1 output | **UART0_TXD** to the host | `HostUart_Init` |
 | PA10 | 31 | AF1 input | **UART0_RXD** from the host | `HostUart_Init` |
 | PA11 | 32 | AF7 | TIM4_CHB: slot 3 charge | `PowerHw_PwmInit` |
-| PA12 | 33 | input, pull-up | **chain in** from the previous board / host PB5 | `Board_GpioInit` |
+| PA12 | 33 | input, pull-down (`Gpio_Init` pull value 2 sets the PD register, offset 0x24; confirmed by the HDSC device header) | **chain in** from the previous board / host PB5 | `Board_GpioInit` |
 | PA15 | 38 | output push-pull, starts low | LED matrix column, slots 0–1 | `Board_GpioInit` |
 | PB0 | 18 | AF4 | TIM5_CHB: slot 6 discharge | `PowerHw_PwmInit` |
 | PB1 | 19 | AF4 | TIM6_CHB: slot 7 discharge | `PowerHw_PwmInit` |
@@ -244,7 +244,7 @@ Observed on the unit: discharging = yellow (both bits, bits 3), finished = green
 | Item | Value |
 |---|---|
 | Host link | UART0, PA9 TX / PA10 RX, 115200 8N1, RX by DMA ring (`HostLink_DmaInit`), polled every 1 ms |
-| Daisy chain | PA12 in (pull-up), PA7 out; the host starts the chain with its PB5 |
+| Daisy chain | PA12 in (pull-down), PA7 out; the host starts the chain with its PB5 |
 | Watchdog | WDT (`wdt.c` line 93 config); fed in the main loop (`Wdt_Feed` writes `0x1E`, `0xE1`) |
 | Tick | SysTick 1 ms; flags for 10 ms / 100 ms / 1 s tasks |
 | Flash | bootloader `0x0000`–`0x37FF`; app from `0x3800` (region 0xB000); calibration and settings blocks with checksums |

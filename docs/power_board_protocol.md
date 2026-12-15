@@ -20,7 +20,7 @@ With this protocol your own screen firmware can drive the stock power boards. Th
 | TX / RX | PA10 TX, PA8 RX | PA9 TX (pin 30), PA10 RX (pin 31) |
 | Format | 115200 8N1 | 115200 8N1 |
 | Chain out | PB5 (starts the address chain) | PA7, pin 17 (to the next board) |
-| Chain in | – | PA12, pin 33, pull-up (from the screen board or the previous board) |
+| Chain in | – | PA12, pin 33, pull-down (from the screen board or the previous board) |
 
 - All power boards hear every frame, and each one answers only frames addressed to it (or broadcasts). **Inferred:** the boards share the screen board's TX and RX lines.
 - The chain lines are used only for address assignment (section 4).
@@ -260,18 +260,20 @@ Build frames with `Link_EncodeFrame` and parse with `Link_ParseByte`. For each b
 
 ## 8. Firmware update commands — host side certain, bootloader side not analysed
 
+Full sequence, timeouts and the rules for a replacement power board firmware: `docs/power_board_bootloader.md`.
+
 The stock screen firmware reflashes the power boards when their version differs from the image it carries (stored at screen flash `0x0003A000`):
 
 | Cmd | DATA after the command byte | Reply check |
 |---|---|---|
 | `F0` | none, broadcast | no reply; the board stops all outputs and resets into its bootloader after about 100 ms |
-| `F2` | `00`, u32 base `0x3800`, u32 size | `F3`, DATA[2] = 0 → erased |
+| `F2` | `00`, u32 base `0x3800`, u32 size `0xB000` | `F3`, DATA[2] = 0 → erased |
 | `F4` | `00`, u32 address, 128 data bytes | `F5`, DATA[6] = 0 → written |
 | `F6` | `35 00`, u32 base, u32 size, u32 sum of 32-bit words | `F7`, DATA[2] = 0 → match |
 | `FC` | `CA` | `FD`; the board starts the application |
 
 - Only `F0` is handled by the application. `F2`–`FC` are answered by the power board bootloader (`0x0000`–`0x37FF`), which is not in the update file and has not been analysed.
-- The erase range the bootloader accepts is not known. Before relying on it, check that an update leaves the calibration sector at `0xFC00` intact (`docs/calibration_readout.md`).
+- The stock update erases and writes `0x3800`–`0xE7FF` only, `0x1400` bytes below the calibration sector at `0xFC00`. Which other ranges the bootloader accepts is not known: send exactly these values, and back up the calibration first (`docs/calibration_readout.md`).
 
 ## 9. Self-test, calibration and id commands — avoid in normal use
 

@@ -34,7 +34,13 @@ The slave keeps SWD enabled while the stock firmware runs. The pins are not repu
 
 Power the board as usual, or power the MCU rail only. Do not connect the probe's 3.3 V output to a powered board. Read the whole flash; this also backs up the bootloader:
 
-pyOCD (generic Cortex-M target, no device pack needed for reading):
+pyOCD with the HDSC device pack (`HDSC.HC32F030` from https://www.keil.arm.com/packs/hc32f030-hdsc/devices/; its header is in `power_fw/vendor/hdsc_hc32f030_pack/`):
+
+```
+pyocd cmd --pack HDSC.HC32F030.1.0.1.pack -t hc32f030j8ta -c "savemem 0x0 0x10000 slave_flash.bin"
+```
+
+pyOCD without the pack (generic Cortex-M target, enough for reading):
 
 ```
 pyocd cmd -t cortex_m -c "savemem 0x0 0x10000 slave_flash.bin"
@@ -73,6 +79,7 @@ Keep `slave_flash.bin` safe. With a multi-board unit, back up every power board:
 ## 4. Flash your firmware without touching it
 
 - Link the application below `0xFC00`, starting at `0x3800` if you keep the bootloader. For example, `FLASH (rx) : ORIGIN = 0x3800, LENGTH = 0xFC00 - 0x3800`.
+- If the application will also be loaded through the bootloader (from the screen board), keep it within `0xB000` bytes: `LENGTH = 0xB000`. The stock update erases and writes only `0x3800`–`0xE7FF` (`docs/power_board_bootloader.md`).
 - Program with **sector erase** (erase only the sectors the image covers), never chip erase. pyOCD and J-Link erase by sector by default; Keil and other IDEs need "Erase Sectors", not "Erase Full Chip".
 - If the sector is lost anyway, write the backup back: program only `0xFC00`–`0xFC2F` from `slave_flash.bin`. Alternatively, embed the bytes from `python tools/calib_decode.py slave_flash.bin --c` in your firmware.
 

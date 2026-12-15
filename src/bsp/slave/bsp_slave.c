@@ -101,7 +101,7 @@ void SBSP_GpioInit(void)
 
     DDL_ZERO_STRUCT(c);
     c.enDir  = GpioDirIn;
-    c.enPuPd = GpioPu;                                   /* binary: 2 */
+    c.enPuPd = GpioPd;                                   /* binary: 2 = pull-down (PD register) */
     Gpio_Init((en_gpio_port_t)SBRD_CHAIN_IN_PORT, (en_gpio_pin_t)SBRD_CHAIN_IN_PIN, &c);
 }
 
