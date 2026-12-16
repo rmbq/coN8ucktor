@@ -73,7 +73,7 @@ Settings
   Capacity Plus      Off | On   (only for NiMH/NiCd/Eneloop with Charge; "N/A" otherwise)
   Input Power Limit  Auto (from the input voltage) | 18W
   Backlight          High | Medium | Low
-  Buzzer             High | Medium | Low | Off   (no volume control: the level sets the beep length)
+  Buzzer             High | Medium | Low | Off   (no volume control: the level sets the beep length; default Off)
   Language           English
   Self Check         input, power limit, budget, boards, link counters, board versions, calibration, temperature
   About              firmware version and build, version of the embedded power board image

@@ -51,7 +51,7 @@ const int N_LANGUAGES = sizeof LANGUAGES / sizeof LANGUAGES[0];
 settings_t g_set;
 
 #define SETTINGS_MAGIC 0x5343u   /* "CS" */
-#define SETTINGS_VER   2u
+#define SETTINGS_VER   3u       /* 3: buzzer default changed to Off */
 
 typedef struct {
     uint16_t   magic;
@@ -75,7 +75,7 @@ static void defaults(void)
     g_set.type = 0;           /* Auto */
     g_set.current = 8;        /* 1.0 A */
     g_set.backlight = 0;      /* High */
-    g_set.buzzer = 1;         /* Medium */
+    g_set.buzzer = 3;         /* Off */
 }
 
 void settings_load(void)
