@@ -36,4 +36,9 @@ void pbsim_toggle(int slot);
 void pbsim_heat(int slot);          /* push the cell temperature over the 61 C trip */
 int  pbsim_parse_chem(const char *name);   /* "nimh", "liion", ... -> code, -1 unknown */
 
+/* Bootloader (board 0..2). A board starts with the stock application 1.2.0.7. */
+void pbsim_enter_boot(int board);           /* as after a cut-off update: erased, in the bootloader */
+void pbsim_fail_writes(int board, int n);   /* the next n F4 writes answer status 1 */
+int  pbsim_board_info(int board, uint8_t version[4]);  /* 1 = in bootloader, 0 = application */
+
 #endif

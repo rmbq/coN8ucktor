@@ -23,6 +23,11 @@
  *   SELF CHECK / ABOUT       FUNC: back to the settings
  *   REBOOT CONFIRM           UP / DOWN choose Cancel / Reboot, FUNC short
  *                            does it, FUNC long cancels
+ *   POWER BOARD UPDATE CONFIRM   the same, Cancel / Update
+ *   POWER BOARD UPDATE       progress; comes up by itself while an update
+ *                            runs, no key works until it ends. Then FUNC
+ *                            short continues (failed: retries), FUNC long
+ *                            goes back to the working screen
  *
  * Settings, edits and pages return to the working screen after
  * UI_MENU_TIMEOUT_MS without a key. Standby (N8 manual): when no job runs

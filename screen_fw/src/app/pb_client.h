@@ -1,6 +1,8 @@
 /*
  * pb_client.h - screen-board side of the power board protocol
- * (docs/power_board_protocol.md): discovery with D0/D2, then D4/D5 polling.
+ * (docs/power_board_protocol.md): discovery with D0/D2, then D4/D5 polling,
+ * and the power board update through the vendor bootloader with the
+ * embedded image (pb_image.h, docs/power_board_bootloader.md section 4).
  */
 #ifndef PB_CLIENT_H
 #define PB_CLIENT_H
@@ -47,10 +49,47 @@ typedef struct {
 
 typedef struct {
     uint8_t   online;
-    uint8_t   version[4];     /* from D3 */
+    uint8_t   in_app;         /* D3 byte 1 != 0; 0 = the board is in its bootloader */
+    uint8_t   version[4];     /* from D3 (application only) */
     uint8_t   calib_ok;       /* D3 byte 24 == 0 */
     pb_slot_t slot[PB_SLOTS];
 } pb_board_t;
+
+/* Power board update. Started from the menu (pb_update_start), or once per
+ * start-up by itself when discovery finds a board in its bootloader (an
+ * update that was cut off). */
+typedef enum {
+    PB_UPD_NONE = 0,
+    PB_UPD_ENTER,             /* F0, until every board answers from its bootloader */
+    PB_UPD_ERASE,             /* F2 to each board                                  */
+    PB_UPD_WRITE,             /* F4, each page to every board                      */
+    PB_UPD_VERIFY,            /* F6 to each board                                  */
+    PB_UPD_START,             /* FC to each board                                  */
+    PB_UPD_CHECK,             /* rediscovery: every board runs the new version?    */
+    PB_UPD_DONE,              /* finished, boards polled again                     */
+    PB_UPD_FAILED,            /* gave up, see error                                */
+} pb_upd_phase_t;
+
+typedef enum {
+    PB_UPD_OK = 0,
+    PB_UPD_ERR_NO_BOOT,       /* the boards did not all reach their bootloader     */
+    PB_UPD_ERR_ERASE,         /* F3 status not 0, or no F3 in 5 s                  */
+    PB_UPD_ERR_WRITE,         /* F5 status not 0, or no F5 in 200 ms               */
+    PB_UPD_ERR_VERIFY,        /* F7 status not 0, or no F7 in 500 ms               */
+    PB_UPD_ERR_CHECK,         /* after the restart a board is missing, still in    */
+                              /* its bootloader or reports another version         */
+} pb_upd_err_t;
+
+#define PB_UPD_ATTEMPTS 3     /* erase-write-verify runs before giving up */
+
+typedef struct {
+    uint8_t  phase;           /* pb_upd_phase_t */
+    uint8_t  error;           /* pb_upd_err_t of the last failed run */
+    uint8_t  attempt;         /* 1.. PB_UPD_ATTEMPTS */
+    uint8_t  boards;          /* boards being updated */
+    uint8_t  automatic;       /* started by itself (board found in its bootloader) */
+    uint16_t done, total;     /* F4 frames acknowledged / to send */
+} pb_update_t;
 
 /* Settings sent with every poll (global per board, see protocol doc 5.1) */
 typedef struct {
@@ -61,10 +100,11 @@ typedef struct {
 } pb_config_t;
 
 typedef struct {
-    pb_board_t board[PB_MAX_BOARDS];
-    uint8_t    board_count;
-    uint32_t   frames_ok;
-    uint32_t   timeouts;
+    pb_board_t  board[PB_MAX_BOARDS];
+    uint8_t     board_count;
+    uint32_t    frames_ok;
+    uint32_t    timeouts;
+    pb_update_t update;
 } pb_state_t;
 
 void              pb_init(void);
@@ -72,5 +112,13 @@ void              pb_set_config(const pb_config_t *cfg);
 void              pb_step(void);          /* call often */
 const pb_state_t *pb_state(void);
 const char       *pb_phase_name(void);   /* "DISCOVER", "POLL", ... for the UI */
+
+/* Flash the embedded image (pb_image.h) to every power board. Returns 0 if
+ * the build has no image or an update is running. Running jobs stop: the
+ * boards reset into their bootloader. */
+int               pb_update_start(void);
+int               pb_update_running(void);   /* ENTER .. CHECK */
+const char       *pb_update_phase_name(uint8_t phase);
+const char       *pb_update_error_name(uint8_t error);
 
 #endif

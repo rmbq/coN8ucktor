@@ -24,6 +24,20 @@
  *   power      the board budget is shared by the running slots; each slot
  *              also limits its current to budget / voltage
  *   over-temperature (>= 61 C) stops a charge with finish code 3
+ *
+ * Bootloader (docs/power_board_bootloader.md; the real one is not analysed,
+ * so this follows what the stock screen firmware expects of it):
+ *   F0  the application stops every job and resets into the bootloader: the
+ *       address is lost, the board is rediscovered
+ *   D2  answered like the application, but D3 is only "D3 00" (byte 1 = 0
+ *       means bootloader; the rest of the real reply is unknown)
+ *   F2  00 base size        erase, F3 00 <status>
+ *   F4  00 address 128 B    write, F5 00 <address> <status>
+ *   F6  35 00 base size sum verify, F7 35 <status>
+ *   FC  CA                  FD, then the board starts the written image if
+ *                           its info table is valid (its version is taken
+ *                           from there); otherwise it stays in the bootloader
+ *   Status 0 = ok. pbsim_fail_writes() makes the next writes fail.
  */
 #include <ctype.h>
 #include <math.h>
@@ -33,6 +47,8 @@
 #include "pb_sim.h"
 
 #define SLOTS 8
+#define APP_BASE 0x3800u
+#define APP_SIZE 0xB000u
 
 typedef struct {
     int    present, chem, state, phase, cv, finish, type_used, hot;
@@ -50,6 +66,10 @@ typedef struct {
     int          flash_writes;
     double       temp;
     cell_t       c[SLOTS];
+    int          in_boot;               /* running the bootloader */
+    uint8_t      version[4];            /* of the application */
+    int          fail_writes;           /* F4 frames still to fail */
+    uint8_t      flash[APP_SIZE];       /* update region 0x3800..0xE7FF */
 } board_t;
 
 static board_t  s_b[PBSIM_MAX_BOARDS];
@@ -297,19 +317,101 @@ static void reply_d5(board_t *b, int slot)
     send(b->addr, d, sizeof d);
 }
 
+static uint32_t get32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+
+/* A reset: the address is lost (RAM), the chain output goes low. */
+static void board_reset(board_t *b)
+{
+    b->addressed = 0;
+    b->addr = 0;
+    b->rx.my_addr = 0;
+}
+
+/* The info table of the written image, found like the stock firmware does
+ * (vector slot 7); its software version, or 0 if the table is not valid. */
+static int image_version(const board_t *b, uint8_t ver[4])
+{
+    uint32_t t = get32(&b->flash[7 * 4]);
+    const uint8_t *p;
+    if (t < APP_BASE || t > APP_BASE + APP_SIZE - 28u || (t & 3u)) return 0;
+    p = &b->flash[t - APP_BASE];
+    if (get32(p) != 0xAA55CC33u || get32(p + 0x14) != APP_BASE || get32(p + 0x18) != APP_SIZE) return 0;
+    memcpy(ver, p + 0x10, 4);
+    return 1;
+}
+
+/* Bootloader commands to this board's address; 1 if handled. */
+static int boot_handle(int k, const link_frame_t *f)
+{
+    board_t *b = &s_b[k];
+    const uint8_t *d = f->data;
+    uint8_t r[8];
+    if (!b->in_boot || !b->addressed || f->dst != b->addr) return 0;
+
+    switch (d[0]) {
+    case 0xF2:                                             /* erase */
+        memset(r, 0, sizeof r);
+        r[0] = 0xF3;
+        if (f->len < 10 || get32(&d[2]) != APP_BASE || get32(&d[6]) != APP_SIZE) r[2] = 1;
+        else memset(b->flash, 0xFF, sizeof b->flash);
+        send(b->addr, r, 3);
+        return 1;
+    case 0xF4: {                                           /* write 128 bytes */
+        uint32_t a = f->len >= 6 ? get32(&d[2]) : 0;
+        memset(r, 0, sizeof r);
+        r[0] = 0xF5;
+        memcpy(&r[2], &d[2], 4);
+        if (f->len != 6 + 128 || a < APP_BASE || a + 128u > APP_BASE + APP_SIZE || (a & 127u)) r[6] = 1;
+        else if (b->fail_writes > 0) { b->fail_writes--; r[6] = 1; }
+        else memcpy(&b->flash[a - APP_BASE], &d[6], 128);
+        send(b->addr, r, 7);
+        return 1;
+    }
+    case 0xF6: {                                           /* verify the word sum */
+        uint32_t sum = 0;
+        for (uint32_t i = 0; i < APP_SIZE; i += 4) sum += get32(&b->flash[i]);
+        r[0] = 0xF7;
+        r[1] = 0x35;
+        r[2] = (f->len >= 15 && get32(&d[3]) == APP_BASE && get32(&d[7]) == APP_SIZE && get32(&d[11]) == sum) ? 0 : 1;
+        send(b->addr, r, 3);
+        return 1;
+    }
+    case 0xFC: {                                           /* start the application */
+        uint8_t ver[4];
+        r[0] = 0xFD;
+        send(b->addr, r, 1);
+        if (f->len >= 2 && d[1] == 0xCA && image_version(b, ver)) {
+            memcpy(b->version, ver, 4);
+            b->in_boot = 0;
+            fprintf(stderr, "pbsim: board %d starts application %u.%u.%u.%u\n", k + 1, ver[0], ver[1], ver[2], ver[3]);
+        }
+        board_reset(b);
+        return 1;
+    }
+    }
+    return 0;
+}
+
 static void handle(int k, const link_frame_t *f)
 {
     board_t *b = &s_b[k];
+    if (boot_handle(k, f)) return;
     switch (f->data[0]) {
+    case 0xF0:                                             /* reset into the bootloader */
+        if (!b->in_boot) {
+            for (int i = 0; i < SLOTS; i++) reset_job(&b->c[i]);
+            fprintf(stderr, "pbsim: board %d enters its bootloader\n", k + 1);
+        }
+        b->in_boot = 1;
+        board_reset(b);
+        break;
     case 0x00: {
         static const uint8_t pong[2] = { 0x01, 0x01 };
-        if (b->addressed) send(b->addr, pong, 2);
+        if (b->addressed && !b->in_boot) send(b->addr, pong, 2);
         break;
     }
     case 0xD0:
-        b->addressed = 0;
-        b->addr = 0;
-        b->rx.my_addr = 0;
+        board_reset(b);
         break;
     case 0xD2: {
         int chain_in = k == 0 || (s_b[k - 1].addressed && s_now - s_b[k - 1].addr_ms >= 50u);
@@ -321,9 +423,13 @@ static void handle(int k, const link_frame_t *f)
         b->rx.my_addr = b->addr;
         memset(d, 0, sizeof d);
         d[0] = 0xD3;
+        if (b->in_boot) {                                     /* bootloader: "D3 00" */
+            send(b->addr, d, 2);
+            break;
+        }
         d[1] = 0x01;
         memcpy(&d[2], "NNXSLAVEP", 9);
-        d[19] = 1; d[20] = 2; d[21] = 0; d[22] = 7;          /* version 1.2.0.7 */
+        memcpy(&d[19], b->version, 4);
         d[24] = 0x00;                                         /* calibration valid */
         d[25] = 0x53; d[26] = 0x49; d[27] = 0x4D; d[28] = (uint8_t)('0' + k);
         send(b->addr, d, sizeof d);
@@ -332,7 +438,7 @@ static void handle(int k, const link_frame_t *f)
     case 0xD4: {
         uint8_t task, type;
         uint16_t budget, current;
-        if (!b->addressed || f->dst != b->addr || f->len < 8) break;
+        if (b->in_boot || !b->addressed || f->dst != b->addr || f->len < 8) break;
         budget = (uint16_t)(f->data[2] | f->data[3] << 8);
         task = f->data[4];
         type = f->data[5];
@@ -374,6 +480,11 @@ void pbsim_init(int boards)
         s_b[k].current = 1000;
         s_b[k].budget = 17500;
         s_b[k].temp = 27.0;
+        s_b[k].version[0] = 1;      /* stock application 1.2.0.7 */
+        s_b[k].version[1] = 2;
+        s_b[k].version[2] = 0;
+        s_b[k].version[3] = 7;
+        memset(s_b[k].flash, 0xFF, sizeof s_b[k].flash);
     }
     s_tx_head = s_tx_tail = 0;
     s_last = 0;
@@ -390,6 +501,27 @@ void pbsim_set_boards(int n)
         s_b[k].addr = 0;
         memset(&s_b[k].rx, 0, sizeof s_b[k].rx);
     }
+}
+
+void pbsim_enter_boot(int board)
+{
+    if (board < 0 || board >= PBSIM_MAX_BOARDS) return;
+    for (int i = 0; i < SLOTS; i++) reset_job(&s_b[board].c[i]);
+    memset(s_b[board].flash, 0xFF, sizeof s_b[board].flash);
+    s_b[board].in_boot = 1;
+    board_reset(&s_b[board]);
+}
+
+void pbsim_fail_writes(int board, int n)
+{
+    if (board >= 0 && board < PBSIM_MAX_BOARDS) s_b[board].fail_writes = n;
+}
+
+int pbsim_board_info(int board, uint8_t version[4])
+{
+    if (board < 0 || board >= PBSIM_MAX_BOARDS) return -1;
+    memcpy(version, s_b[board].version, 4);
+    return s_b[board].in_boot;
 }
 
 int  pbsim_boards(void)    { return s_nb; }

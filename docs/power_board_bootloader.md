@@ -35,7 +35,7 @@ The update region `0x3800`–`0xE7FF` (`0xB000` bytes) comes from two places tha
 2. Busy-wait 100 ticks of the system tick counter at `0x2000174C` (about 100 ms).
 3. `Boot_EnterBootloader()`: disable interrupts, then write `0x05FA0004` to `AIRCR` (`0xE000ED0C`). This is a plain `NVIC_SystemReset`.
 
-The application writes **no flag** before the reset: no RAM magic, no flash flag. So the bootloader decides by itself, after the reset, whether to stay or to start the application. **Inferred:** it either reads the reset cause (software reset = stay) or listens for update commands during a time window after every reset. The screen board waits 1000 ms after `F0` before it sends the first `F2`.
+The application writes **no flag** before the reset: no RAM magic, no flash flag. So the bootloader decides by itself, after the reset, whether to stay or to start the application. **Inferred:** it either reads the reset cause (software reset = stay) or listens for update commands during a time window after every reset. The screen board waits 1000 ms after `F0`, then runs discovery again and expects every board to answer from its bootloader (section 4).
 
 **Unknown:** which of the two it is, and whether a power-on reset also enters the bootloader. This decides how a board with a broken application can be recovered (section 6).
 
@@ -60,11 +60,12 @@ The application writes **no flag** before the reset: no RAM magic, no flash flag
 
 ## 4. Stock update sequence (screen board side) — certain
 
-The screen board compares the version in each board's `D2` reply with the image it carries at its own flash `0x3A000`. On a mismatch it runs this sequence (`SlaveUpdate_Process` states 7 → 8 → 9 → 10 → 11):
+The screen board compares the version in each board's `D2` reply with the image it carries at its own flash `0x3A000`. It also starts an update when a board answers `D3` with byte 1 = 0, which means "in the bootloader" (`SlaveUpdate_Evaluate`). On a mismatch it runs this sequence (`SlaveUpdate_Process` states 7 → 8 → 9 → 10 → 11):
 
 | Step | Frame DATA | Sent to | Timeout | Success | On failure |
 |---|---|---|---|---|---|
-| Enter | `F0` | broadcast, once | – | then 1000 ms pause | – |
+| Enter | `F0` | broadcast | – | 1000 ms pause, then discovery (`D0`, `D2`) | – |
+| Wait for the bootloader | `D0`, `D2` | broadcast | 200 ms per `D2` | every board answers `D3` with byte 1 = 0 | a board still in its application: 500 ms, then `F0` again |
 | Erase | `F2 00`, u32 `0x00003800`, u32 `0x0000B000` | each board in turn | 5000 ms | `F3`, DATA[2] = 0 | update aborted, error 3 |
 | Write | `F4 00`, u32 address, 128 bytes | each board, then the next page | 200 ms | `F5`, DATA[6] = 0 | update aborted, error 5 |
 | Verify | `F6 35 00`, u32 `0x00003800`, u32 `0x0000B000`, u32 sum | each board in turn | 500 ms | `F7`, DATA[2] = 0 | update aborted, error 7 |
@@ -73,7 +74,12 @@ The screen board compares the version in each board's `D2` reply with the image 
 - **Write:** 352 pages of 128 bytes, slave address `0x3800`..`0xE780`, from screen flash `0x3A000`..`0x44FFF`. Each page goes to every board before the address advances.
 - **Verify sum:** the 32-bit sum of the `0x2C00` little-endian words of the whole `0xB000`-byte region (`Checksum32`). The bytes past the end of the image are the padding stored in the screen flash.
 - **After the last `FD`** the screen board resets itself (write to `AIRCR`). Discovery then runs again.
-- The frames are addressed to board addresses 3, 4, 5, … (index + 3), the same addresses that the `D2` discovery gave before `F0`.
+- **The bootloader takes part in discovery** (certain from the screen side): it answers `D0` and `D2` and chains the next board like the application, and its `D3` has byte 1 = 0 (the application sends 1). The screen board copies `D3` bytes 1..29 without checking the length, so the length of the bootloader's `D3` is not known.
+- The `F2`–`FC` frames are addressed to board addresses 3, 4, 5, … (index + 3): the addresses that the **bootloader** took in the discovery after `F0`.
+- The screen board checks only the command and the status byte of `F3`, `F5`, `F7` and `FD`, not the sender.
+- On a failure the screen board goes back to discovery. The boards are still in their bootloader, so the update starts again at the erase. It retries for ever.
+
+The custom screen firmware `screen_fw/` runs the same sequence with three changes: it starts only from its menu, or by itself once after start-up when a board answers from its bootloader; it gives up after 3 attempts; and after `FC` it checks each board's version instead of resetting itself (`screen_fw/README.md`, "Power board update").
 
 ## 5. Is the calibration safe during an update? — inferred: yes, with the stock parameters
 
@@ -92,7 +98,7 @@ These keep the stock update path working. They come from sections 2–4, and the
 3. **Keep the info table.** Use the same 28-byte layout, magic `0xAA55CC33`, base `0x3800` and size `0xB000`, and point vector slots 7–10 at it. Change only the name and the version.
 4. **Implement `F0` exactly like the stock firmware:** outputs off, about 100 ms, then `NVIC_SystemReset()`. This is the only known way back into the bootloader without SWD. A replacement application without `F0` can be updated again only over SWD, unless power-on also enters the bootloader (unknown).
 5. **Answer `D2` like the stock firmware**, including the version field, so that the stock screen firmware can still discover the board. The stock screen firmware reflashes every board whose version differs from its own image. With the stock screen firmware in place, a replacement power board firmware is therefore overwritten at the next start-up. Use it only together with a custom screen firmware, or report the stock version.
-6. **Keep the link address in RAM at `0x200015E4`** (precaution). On a multi-board unit, the bootloader must know its board address after the software reset, because the screen board sends `F2` to addresses 3, 4, 5, … and not as a broadcast. RAM survives a software reset, so the bootloader may read the address that the application left there. **Unknown;** this matters only for units with more than one power board.
+6. **The link address does not need to survive the reset.** After `F0` the screen board runs discovery again, and the bootloader takes its address from `D2` itself (section 4). Keeping the application's address in RAM at `0x200015E4` is not needed.
 
 **First test on one board, with a SWD probe connected and a full SWD backup made:** a small application that follows rules 1–4, keeps every output off, and only answers `00`, `D2`, `E0` and `F0`. Flash it through the stock path, check that it starts, then send `F0` and flash the stock image back. This proves the round trip before any power stage is driven.
 
@@ -102,7 +108,7 @@ These keep the stock update path working. They come from sections 2–4, and the
 - What it checks before it starts the application: magic, `F6` sum, a stored "valid" flag (where?), the size field.
 - Whether a power loss during an update leaves the board in the bootloader (recoverable) or starts a half-written application.
 - The base and size values that `F2`, `F4` and `F6` accept, and whether `F2` can erase `0xFC00`.
-- How it gets its board address after the reset (rule 6).
+- The full layout of its `D3` reply, and the source address it puts in its replies.
 - Any other commands (`F8`, `FA`, a read command).
 
 **How to get the image:**

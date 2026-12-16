@@ -14,6 +14,7 @@
 #include "gfx.h"
 #include "input.h"
 #include "pb_client.h"
+#include "pb_image.h"
 #include "settings.h"
 #include "history.h"
 #include "slot_info.h"
@@ -26,7 +27,9 @@
 #define F_INFO  (&Font_9x14)
 #define F_SMALL (&Font_7x10)
 
-enum { SCR_MAIN, SCR_OVERVIEW, SCR_MENU, SCR_SELFCHECK, SCR_ABOUT, SCR_CONFIRM, SCR_REBOOT };
+/* SCR_MENU .. SCR_PBCONFIRM return to the working screen after UI_MENU_TIMEOUT_MS */
+enum { SCR_MAIN, SCR_OVERVIEW, SCR_MENU, SCR_SELFCHECK, SCR_ABOUT, SCR_CONFIRM, SCR_PBCONFIRM,
+       SCR_REBOOT, SCR_PBUPDATE };
 
 /* ---- state ---------------------------------------------------------------- */
 static uint8_t  s_scr;
@@ -45,10 +48,11 @@ static uint8_t  s_beeps;         /* beeps still to sound */
 static uint32_t s_beep_at;
 static uint16_t s_beep_ms;
 static uint8_t  s_reboot_drawn;
+static uint8_t  s_upd_phase;     /* last seen power board update phase */
 
 /* settings menu */
 enum { MI_TASK, MI_TYPE, MI_CURRENT, MI_CAPPLUS, MI_LIMIT, MI_BACKLIGHT, MI_BUZZER,
-       MI_LANGUAGE, MI_SELFCHECK, MI_ABOUT, MI_REBOOT, MI_BACK, MI_COUNT };
+       MI_LANGUAGE, MI_SELFCHECK, MI_ABOUT, MI_PBUPDATE, MI_REBOOT, MI_BACK, MI_COUNT };
 #define MENU_ROWS 7
 static int     s_mcur, s_mtop;
 static uint8_t s_editing, s_edit_val;
@@ -119,6 +123,18 @@ static void fmt_mv(char *b, size_t n, uint32_t mv, int decimals)
 {
     if (decimals == 1) snprintf(b, n, "%lu.%luV", (unsigned long)(mv / 1000u), (unsigned long)(mv % 1000u / 100u));
     else snprintf(b, n, "%lu.%03luV", (unsigned long)(mv / 1000u), (unsigned long)(mv % 1000u));
+}
+
+static void fmt_version(char *b, size_t n, const uint8_t v[4])
+{
+    snprintf(b, n, "%u.%u.%u.%u", v[0], v[1], v[2], v[3]);
+}
+
+/* Firmware of a power board: its version, or "bootloader" */
+static void fmt_board_fw(char *b, size_t n, const pb_board_t *pb)
+{
+    if (pb->in_app) fmt_version(b, n, pb->version);
+    else            snprintf(b, n, "bootloader");
 }
 
 /* ---- slot tiles (N8 task bar, N16/N24 overview) --------------------------- */
@@ -442,11 +458,11 @@ static void overview_draw(void)
 
 static const char *const MENU_NAMES[MI_COUNT] = {
     "Task", "Battery Type", "Current", "Capacity Plus", "Input Power Limit", "Backlight",
-    "Buzzer", "Language", "Self Check", "About", "Reboot to bootloader", "Back",
+    "Buzzer", "Language", "Self Check", "About", "Power board update", "Reboot to bootloader", "Back",
 };
 static const char *const *const MENU_ICONS[MI_COUNT] = {
     IC_TASK, IC_BATTERY, IC_BOLT, IC_PLUS, IC_POWER, IC_SUN,
-    IC_SPEAKER, IC_LANG, IC_SEARCH, IC_ABOUT, IC_REBOOT, IC_BACK,
+    IC_SPEAKER, IC_LANG, IC_SEARCH, IC_ABOUT, IC_REBOOT, IC_REBOOT, IC_BACK,
 };
 
 /* Option list of an editable item, NULL for the others */
@@ -471,6 +487,13 @@ static void menu_value(int item, char *b, size_t n)
     uint8_t *val;
     const option_t *o = menu_options(item, &count, &val);
     int v = (s_editing && item == s_mcur) ? s_edit_val : (o ? *val : 0);
+    if (item == MI_PBUPDATE) {
+        char ver[20];
+        if (!pb_image()) { snprintf(b, n, "No image in this build"); return; }
+        fmt_version(ver, sizeof ver, pb_image()->version);
+        snprintf(b, n, "Image %s", ver);
+        return;
+    }
     if (!o) { snprintf(b, n, "..."); return; }
     if (item == MI_CAPPLUS && !settings_cap_plus_allowed(&g_set)) {
         snprintf(b, n, "N/A: Ni charge only");
@@ -585,6 +608,11 @@ static void menu_activate(void)
     case MI_SELFCHECK: go(SCR_SELFCHECK); break;
     case MI_ABOUT:     go(SCR_ABOUT); break;
     case MI_REBOOT:    s_confirm_btn = 0; go(SCR_CONFIRM); break;
+    case MI_PBUPDATE:
+        if (!pb_image() || !pb_state()->board_count) { beep(2); break; }
+        s_confirm_btn = 0;
+        go(SCR_PBCONFIRM);
+        break;
     default:           go(SCR_MAIN); break;
     }
 }
@@ -634,8 +662,9 @@ static void selfcheck_draw(void)
             int tmax = -128;
             for (int k = 0; k < PB_SLOTS; k++)
                 if (pb->slot[k].valid && pb->slot[k].temp_board > tmax) tmax = pb->slot[k].temp_board;
-            snprintf(b, sizeof b, "fw %u.%u.%u.%u", pb->version[0], pb->version[1], pb->version[2], pb->version[3]);
-            line(l, l, name, b, TH_FG); l++;
+            fmt_board_fw(b2, sizeof b2, pb);
+            snprintf(b, sizeof b, "fw %s", b2);
+            line(l, l, name, b, pb->in_app ? TH_FG : TH_WARN); l++;
             if (tmax > -128) snprintf(b, sizeof b, "calib %s, %d" GLYPH_DEGREE "C", pb->calib_ok ? "OK" : "MISSING", tmax);
             else             snprintf(b, sizeof b, "calib %s", pb->calib_ok ? "OK" : "MISSING");
             line(l, l, "", b, pb->calib_ok ? TH_CHARGING : TH_FAULT); l++;
@@ -660,13 +689,18 @@ static void about_draw(void)
     line(4 + 8, 6, "Link", "D0-D5 protocol", TH_FG);
     line(5 + 8, 7, "Font", "supErphoniX2", TH_FG);
     line(6 + 8, 8, "Theme", "conDUCKtor", TH_FG);
+    {
+        char b[20] = "none";
+        if (pb_image()) fmt_version(b, sizeof b, pb_image()->version);
+        line(8 + 8, 9, "PB image", b, pb_image() ? TH_FG : TH_DIM);
+    }
     line(7 + 8, 10, "Settings", "kept in RAM", TH_DIM);
 }
 
-/* ---- reboot confirm ------------------------------------------------------ */
+/* ---- reboot / power board update confirm --------------------------------- */
 static void confirm_button(int i)
 {
-    static const char *const names[2] = { "Cancel", "Reboot" };
+    const char *const names[2] = { "Cancel", s_scr == SCR_PBCONFIRM ? "Update" : "Reboot" };
     int x = i ? 128 : 16, y = 236, w = 96, h = 40, sel = s_confirm_btn == i;
     uint16_t bg = sel ? (i ? TH_FAULT : TH_ACCENT) : TH_BUTTON_BG, fg = sel ? TH_HEADER_BG : TH_FG;
     gfx_fill(x, y, w, h, bg);
@@ -690,6 +724,75 @@ static void confirm_draw(void)
         footer("UP/DOWN: choose  FUNC: do it");
     }
     if (s_full || s_dirty) { confirm_button(0); confirm_button(1); }
+}
+
+static void center(int y, const char *s, const FontDef *f, uint16_t fg)
+{
+    gfx_text((HAL_LCD_W - gfx_text_w(s, f)) / 2, y, s, f, fg, TH_BG);
+}
+
+static void pbconfirm_draw(void)
+{
+    const pb_state_t *st = pb_state();
+    char b[24], name[12];
+    if (s_full) {
+        page_header("Power boards", IC_REBOOT);
+        gfx_fill(0, MHDR_H, HAL_LCD_W, HAL_LCD_H - MHDR_H - 22, TH_BG);
+        center(46, "Update power boards?", F_ROW, TH_FG);
+        center(168, "Running jobs stop.", F_INFO, TH_WARN);
+        center(186, "Do not switch off", F_INFO, TH_WARN);
+        center(204, "until it is done.", F_INFO, TH_WARN);
+        footer("UP/DOWN: choose  FUNC: do it");
+    }
+    if (pb_image()) fmt_version(b, sizeof b, pb_image()->version);
+    line(0, 2, "Image", pb_image() ? b : "none", TH_ACCENT);
+    for (int i = 0; i < PB_MAX_BOARDS; i++) {
+        snprintf(name, sizeof name, "Board %d", i + 1);
+        if (i < st->board_count) fmt_board_fw(b, sizeof b, &st->board[i]);
+        line(1 + i, 3 + i, i < st->board_count ? name : "", i < st->board_count ? b : "", TH_FG);
+    }
+    if (s_full || s_dirty) { confirm_button(0); confirm_button(1); }
+}
+
+/* Progress of the power board update. Shown by itself while an update runs
+ * (also one started without the menu); keys do nothing until it ends. */
+static void pbupdate_draw(void)
+{
+    const pb_update_t *u = &pb_state()->update;
+    int running = pb_update_running();
+    int pct = u->phase == PB_UPD_WRITE ? (u->total ? u->done * 100 / u->total : 0)
+            : (u->phase >= PB_UPD_VERIFY && u->phase <= PB_UPD_DONE) ? 100 : 0;
+    uint16_t pc = u->phase == PB_UPD_FAILED ? TH_FAULT : u->phase == PB_UPD_DONE ? TH_CHARGING : TH_FG;
+    const char *foot = running ? "Please wait" : u->phase == PB_UPD_FAILED ? "FUNC: retry  hold FUNC: back"
+                                                                            : "FUNC: continue";
+    char b[40], v[20];
+
+    if (s_full) {
+        page_header("Power boards", IC_REBOOT);
+        gfx_fill(0, MHDR_H, HAL_LCD_W, HAL_LCD_H - MHDR_H - 22, TH_BG);
+        gfx_frame(10, 82, 220, 18, 1, TH_SEPARATOR);
+    }
+    if (field_changed(20, foot, 0)) footer(foot);
+    field(0, 10, 48, 220, pb_update_phase_name(u->phase), F_ROW, pc, TH_BG, ALIGN_LEFT);
+    if (field_changed(1, "", (uint32_t)pct + 1u + ((uint32_t)pc << 8))) {
+        int w = 216 * pct / 100;
+        gfx_fill(12, 84, w, 14, pc);
+        gfx_fill(12 + w, 84, 216 - w, 14, TH_BG);
+    }
+    snprintf(b, sizeof b, "%d%%", pct);
+    field(2, 10, 104, 220, b, F_INFO, TH_DIM, TH_BG, ALIGN_RIGHT);
+
+    if (pb_image()) fmt_version(v, sizeof v, pb_image()->version);
+    line(10, 5, "Image", pb_image() ? v : "none", TH_FG);
+    snprintf(b, sizeof b, "%u", u->boards ? u->boards : pb_state()->board_count);
+    line(11, 6, "Boards", b, TH_FG);
+    snprintf(b, sizeof b, "%u of %u%s", u->attempt, PB_UPD_ATTEMPTS, u->automatic ? " (auto)" : "");
+    line(12, 7, "Attempt", b, TH_FG);
+    /* the error of the last failed run; after a successful retry it is history */
+    line(13, 8, !u->error ? "" : u->phase == PB_UPD_DONE ? "Retried" : "Error",
+         u->error ? pb_update_error_name(u->error) : "", u->phase == PB_UPD_FAILED ? TH_FAULT : TH_WARN);
+    field(3, 10, 214, 220, running ? "Do not switch off" : u->phase == PB_UPD_DONE ? "Boards restarted" : "",
+          F_ROW, running ? TH_WARN : TH_DIM, TH_BG, ALIGN_CENTER);
 }
 
 static void reboot_draw(void)
@@ -756,6 +859,20 @@ void ui_key(key_event_t ev)
         else if (fshort) go(s_confirm_btn ? SCR_REBOOT : SCR_MENU);
         else if (flong) go(SCR_MENU);
         break;
+    case SCR_PBCONFIRM:
+        if (nav) s_confirm_btn ^= 1u;
+        else if (fshort && !s_confirm_btn) go(SCR_MENU);
+        else if (fshort) { if (pb_update_start()) go(SCR_PBUPDATE); else beep(2); }
+        else if (flong) go(SCR_MENU);
+        break;
+    case SCR_PBUPDATE:
+        if (pb_update_running()) break;                 /* no way out while it runs */
+        if (pb_state()->update.phase == PB_UPD_FAILED && fshort) {
+            if (pb_update_start()) go(SCR_PBUPDATE); else beep(2);
+        } else if (fshort || flong) {
+            go(SCR_MAIN);
+        }
+        break;
     default:
         break;
     }
@@ -795,6 +912,7 @@ void ui_init(void)
     s_sel = 0;
     s_standby = 0;
     s_reboot_drawn = 0;
+    s_upd_phase = PB_UPD_NONE;
     s_backlight = s_led = 0xFF;
     s_last_key = s_last_activity = s_last_refresh = hal_millis();
     memset(s_prev_class, SC_NONE, sizeof s_prev_class);
@@ -818,8 +936,22 @@ void ui_step(void)
         s_beep_at = now + s_beep_ms + 120u;
     }
 
+    /* power board update: its screen comes up by itself (also for an update
+     * started without the menu), the screen stays awake, the end beeps */
+    if (pb_update_running()) {
+        s_last_activity = now;
+        s_standby = 0;
+        if (s_scr != SCR_PBUPDATE) go(SCR_PBUPDATE);
+    }
+    if (pb_state()->update.phase != s_upd_phase) {
+        s_upd_phase = pb_state()->update.phase;
+        if (s_upd_phase == PB_UPD_DONE) beep(3);
+        if (s_upd_phase == PB_UPD_FAILED) beep(5);
+        s_dirty = 1;
+    }
+
     /* timeouts and standby */
-    if (s_scr >= SCR_MENU && s_scr <= SCR_CONFIRM && now - s_last_key >= UI_MENU_TIMEOUT_MS) go(SCR_MAIN);
+    if (s_scr >= SCR_MENU && s_scr <= SCR_PBCONFIRM && now - s_last_key >= UI_MENU_TIMEOUT_MS) go(SCR_MAIN);
     if (running) s_last_activity = now;
     if (!s_standby && now - s_last_activity >= UI_STANDBY_MS) s_standby = 1;
 
@@ -848,6 +980,8 @@ void ui_step(void)
     case SCR_SELFCHECK: selfcheck_draw(); break;
     case SCR_ABOUT:     about_draw(); break;
     case SCR_CONFIRM:   confirm_draw(); break;
+    case SCR_PBCONFIRM: pbconfirm_draw(); break;
+    case SCR_PBUPDATE:  pbupdate_draw(); break;
     case SCR_REBOOT:
         if (s_reboot_drawn) hal_reboot_bootloader();
         reboot_draw();

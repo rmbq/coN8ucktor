@@ -11,7 +11,8 @@ A PC simulator runs the same application code against simulated power boards, in
 | `src/app/` | Portable application, C99, built for the board and the simulator |
 | `src/app/app.[ch]` | Main loop: keys, power board client, settings sent to the boards, UI |
 | `src/app/ui.[ch]` | Screens, menus, key handling, redraw of changed fields only |
-| `src/app/pb_client.[ch]` | Power board discovery (D0/D2) and polling (D4/D5), stock timing |
+| `src/app/pb_client.[ch]` | Power board discovery (D0/D2) and polling (D4/D5), stock timing; power board update (F0–FC) |
+| `src/app/pb_image.[ch]` | The power board image embedded by `scripts/power_image.py` |
 | `src/app/settings.[ch]` | Settings and the option lists of the menu |
 | `src/app/history.[ch]` | Voltage curve of every slot |
 | `src/app/slot_info.[ch]` | Status texts and colours of a slot |
@@ -21,7 +22,7 @@ A PC simulator runs the same application code against simulated power boards, in
 | `src/app/hal.h` | What the application needs from a platform |
 | `src/board/` | Board target: `main.c`, `hal_board.c` (HAL on `../src/bsp/host`), `keys_board.c` (key decoder), `app_info.c` (vendor image info table) |
 | `src/sim/` | Simulator: `hal_sim.c`, `pb_sim.c` (power boards and batteries), `main_sdl.c`, `main_headless.c` |
-| `scripts/` | `vendor_header.py` (post-build), `sdl3.py` (SDL3 paths), `bmp2png.py`, `screenshots.sim` |
+| `scripts/` | `power_image.py` (pre-build, embeds the power board image), `vendor_header.py` (post-build), `sdl3.py` (SDL3 paths), `bmp2png.py`, `screenshots.sim` |
 
 Shared code from the repository comes in as PlatformIO libraries: `symlink://../src/bsp/host` (board support) and `symlink://../src/common` (link framing, `link_protocol.c` only, see its `library.json`).
 
@@ -39,6 +40,8 @@ The N8 has three front panel keys: UP, DOWN and FUNC. FUNC short is "enter/confi
 | Settings, editing | `< value >` | previous / next value (not applied yet) | confirm: apply and save | cancel |
 | Self Check, About | Information | – | back to settings | back to settings |
 | Reboot confirm | Cancel / Reboot buttons | choose | do it | cancel |
+| Power board update confirm | Image version, each board's version, Cancel / Update buttons | choose | do it | cancel |
+| Power board update | Phase, progress, boards, attempt, error | – | when finished: continue; when failed: retry | when finished or failed: back |
 
 - Settings, edits and pages return to the working screen after 30 s without a key; an edit in progress is dropped.
 - When a battery is inserted the working screen jumps to its slot and the charger beeps; a finished job beeps three times, a fault five times.
@@ -73,7 +76,8 @@ Settings
   Buzzer             High | Medium | Low | Off   (no volume control: the level sets the beep length)
   Language           English
   Self Check         input, power limit, budget, boards, link counters, board versions, calibration, temperature
-  About              firmware version and build
+  About              firmware version and build, version of the embedded power board image
+  Power board update     confirm screen, then the power boards are flashed with the embedded image
   Reboot to bootloader   confirm screen, then the screen board restarts into the vendor bootloader
   Back
 ```
@@ -84,7 +88,29 @@ Settings
 - Capacity Plus sends task code 4 (discharge, then charge) instead of Charge.
 - Self Check does not start the power board self-test (`FE` / task 5, protocol doc 9); it only shows what the screen board knows.
 - Input power limit, like the stock firmware: 6.0–10.0 V input 18 W, 10.0–13.0 V 36 W (18 W with the 18W option), anything else 10 W. The band changes only after the voltage has been clearly inside another band (±150 mV) for 1 s, so the budget does not jitter. Budget per board = limit / boards − 500 mW.
+- Self Check shows "fw bootloader" for a power board that answers from its bootloader. Such a board is not polled; the others are.
 - **Settings persistence on the board is RAM-only for now**: they are lost at reset. `hal_board.c` has a TODO; flash page `0x7A000` is the stock settings page and is not used yet. The simulator also keeps them in RAM (they survive its simulated reboot).
+
+## Power board update
+
+The firmware carries a power board image and flashes it through the vendor bootloader of the power boards, over the normal link. The sequence is the one of the stock screen firmware (`../docs/power_board_bootloader.md` section 4, `src/app/pb_client.c`):
+
+1. `F0` broadcast: every board turns its outputs off and resets into its bootloader. After 1 s the boards are discovered again (`D0`, `D2`). `F0` is repeated, up to 10 times, until every board answers `D3` from its bootloader (byte 1 = 0).
+2. To each board in turn: `F2` erase `0x3800`, size `0xB000` (5 s timeout).
+3. `F4`: 352 pages of 128 bytes. Each page goes to every board before the next page (200 ms timeout per frame).
+4. To each board: `F6` verify with the 32-bit sum of the image words (500 ms), then `FC CA` start (500 ms).
+5. The boards are discovered again. The update is done when every board runs the image's version.
+
+It differs from the stock firmware in these points:
+- **It never starts because a version differs.** It starts from the menu ("Power board update", confirm screen), or by itself once after start-up when a board answers from its bootloader (an update that was cut off).
+- A failed erase, write or verify is retried from step 2, in 3 attempts in all. After that the update stops and shows the error; FUNC retries. The stock firmware retries for ever.
+- After `FC` the screen board does not reset itself. It checks the versions instead (step 5).
+
+While the update runs, its screen comes up by itself and no key leaves it. Running jobs stop, because the boards reset. With the simulated boards an update of 2 boards takes about 3 s of simulated time. On the board it is slower: one `F4` frame takes 12 ms at 115200 baud, plus the board's flash write.
+
+**The image** is the padded build of `../power_fw`: `power_fw/.pio/build/power/firmware_padded.bin`, exactly `0xB000` bytes. `scripts/power_image.py` checks it like the stock firmware checks its copy (vector slot 7 points at the info table, magic `0xAA55CC33`, base `0x3800`, size `0xB000`) and embeds it as a C array (`$BUILD_DIR/gen/power_image_data.h`, about 45 KB of flash). **Build `power_fw` first.** Without the file the build goes on, prints a warning, and the menu item says "No image in this build". Another file can be set with `custom_power_image` in `platformio.ini`, or `none`.
+
+**Before the first update on real boards**, follow `../docs/power_board_bootloader.md` sections 5–6: SWD backup of the power board flash (calibration at `0xFC00`), SWD probe connected. The bootloader itself is not analysed. Its `D3` reply, its reply source address and its `F3`/`F5`/`F7` layouts are known only from what the stock screen firmware reads.
 
 ## Toolchain
 
@@ -96,7 +122,9 @@ Settings
 Build:
 
 ```
-cd screen_fw
+cd power_fw
+pio run -e power           # power board image, embedded by the screen build
+cd ../screen_fw
 pio run -e screen          # board firmware
 pio run -e sim             # simulator with a window (SDL3)
 pio run -e sim_headless    # simulator without a window
@@ -106,7 +134,7 @@ The board build prints `vendor_header.py: vector slots 7..10 = 0x....`. That ste
 
 ## Simulator
 
-Run `.pio/build/sim/program.exe` from `screen_fw` (SDL3.dll is copied next to it). The window shows the LCD at 2x; the backlight level dims it. The simulated power boards answer the real protocol, so discovery, polling, settings and job states go through the same code as on the board. Every settings flash write of a simulated board is logged on stderr.
+Run `.pio/build/sim/program.exe` from `screen_fw` (SDL3.dll is copied next to it). The window shows the LCD at 2x; the backlight level dims it. The simulated power boards answer the real protocol, so discovery, polling, settings and job states go through the same code as on the board. Every settings flash write of a simulated board is logged on stderr. The simulated boards start with the stock application 1.2.0.7 and have a simulated bootloader (`F0`–`FC`, `src/sim/pb_sim.c`), so the power board update runs end to end; after it they report the version of the written image.
 
 | Key | Action |
 |---|---|
@@ -147,6 +175,9 @@ Commands are separated by `;` or new lines; `#` starts a comment. The clock is v
 | `vin MV` | input voltage in mV |
 | `screenshot FILE` | save the screen as a 24-bit BMP |
 | `status` | print time, backlight, LED, boards, speed |
+| `pbboot N` | power board N (1–3) into its bootloader with an erased application, as after a cut-off update |
+| `pbfail N [COUNT]` | the next COUNT (default 1) `F4` writes to board N fail |
+| `pbinfo` | each simulated board (application version or bootloader) and the screen's update state |
 | `echo TEXT` | print TEXT |
 
 `scripts/screenshots.sim` captures every screen into `sim_out/` (ignored by git).
@@ -287,6 +318,7 @@ openocd -s <tool-openocd>/openocd/scripts -f tools/hc32_stlink.cfg -f tools/hc32
 2. The bottom bar shows the input voltage within a few percent, and the power limit for it.
 3. The keys: UP / DOWN change the slot, FUNC long opens the settings. If they do not react, check the pulse timing on PB4 against the decoder (`keys_board.c`).
 4. With a power board connected, Self Check shows "1 online" and the board's firmware version; the link counter counts up and "lost" stays at 0.
+   - A board that shows "fw bootloader" here, or a power board update that starts by itself, means a board is in its bootloader. Section "Power board update".
 5. Insert a battery: the charger beeps, the slot starts after about 0.5 s.
 
 If the screen stays dark or shows the stock firmware:

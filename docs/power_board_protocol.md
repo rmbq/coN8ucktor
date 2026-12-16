@@ -91,7 +91,7 @@ The screen board runs this at start and whenever a power board stops answering:
 | DATA | Content |
 |---|---|
 | 0 | `D3` |
-| 1 | `01` (application running; a board in its bootloader answers differently, inferred) |
+| 1 | `01` = application running. A board in its bootloader also answers `D2`, with `00` here: the stock screen firmware starts an update on it (`docs/power_board_bootloader.md` section 4). The rest of the bootloader's reply is not known. |
 | 2..10 | ASCII `NNXSLAVEP` |
 | 11..18 | 8 bytes from the bootloader's information table (not analysed) |
 | 19..22 | firmware version `01 02 00 07` = 1.2.0.7 |
@@ -271,7 +271,7 @@ Build frames with `Link_EncodeFrame` and parse with `Link_ParseByte`. For each b
 
 Full sequence, timeouts and the rules for a replacement power board firmware: `docs/power_board_bootloader.md`.
 
-The stock screen firmware reflashes the power boards when their version differs from the image it carries (stored at screen flash `0x0003A000`):
+The stock screen firmware reflashes the power boards when their version differs from the image it carries (stored at screen flash `0x0003A000`), or when a board answers from its bootloader. `screen_fw/` does the same update from its menu, with the image of `power_fw/` (`screen_fw/README.md`, "Power board update"):
 
 | Cmd | DATA after the command byte | Reply check |
 |---|---|---|
