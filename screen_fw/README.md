@@ -173,13 +173,13 @@ All three keys come in on one wire, PB4 (input, pull-up, idle high), as a pulse 
 
 | Address | Content |
 |---|---|
-| `0x00000000`–`0x00005FFF` | vendor bootloader, with the chip's ICG configuration at `0x400`. **Never written** |
+| `0x00000000`–`0x00005FFF` | vendor bootloader, with the chip's ICG configuration at `0x400`. **Never written** (except by the `screen_nobl` variant, below) |
 | `0x00006000` | this application: vector table, code, data |
 | up to `0x00079FFF` | application limit, `board_build.ld_args.flash_size = 488K` |
 | `0x0007A000`–`0x0007FFFF` | stock settings pages, not used here |
 
 - **Boot mode `secondary`:** the image has no ICG block, so the bootloader's ICG (watchdog, HRC frequency) stays in force.
-- **VTOR:** `main()` sets `SCB->VTOR = 0x6000`, as the stock `Reset_Handler` does.
+- **VTOR:** `main()` sets `SCB->VTOR = BRD_FLASH_APP_BASE` (`0x6000`), as the stock `Reset_Handler` does.
 - **Info table:** `src/board/app_info.c` holds the image information table in the stock format: magic `0xAA55CC33`, `"NXHOSTP"`, HW 1.0.1.0, SW 0.1.0.0. Its address goes in vector slots 7..10.
   - It is unknown whether the bootloader checks this table before it starts the application. It is kept identical in form to be safe.
 
@@ -213,6 +213,29 @@ Wiring to the DT52048:
    ```
    - pyOCD writes `firmware.bin` at `0x6000` with sector erase. The bootloader and the settings pages are not touched.
    - If the probe cannot connect while the stock app runs, keep the board in reset during the connect, or use the under-reset option shown above.
+
+## Variant without the vendor bootloader
+
+Two build environments make the same firmware:
+
+| Environment | Base | Boot mode | Use |
+|---|---|---|---|
+| `screen` | `0x6000` | secondary | stock bootloader kept; program with sector erase only |
+| `screen_nobl` | `0x0` | primary, own ICG at `0x400` | chip erased; the image replaces the bootloader |
+
+`screen_nobl` defines `NO_BOOTLOADER`. That sets `BRD_FLASH_APP_BASE` to `0x0` (`src/bsp/host/board_host.h`), so `main()` sets `VTOR = 0`, and the info table and `scripts/vendor_header.py` follow the new base. Its ICG block comes from the DDL defaults: neither watchdog is started by hardware, and HRC is 16 MHz. The clock setup reads the HRC frequency from `0x404`, so it adapts.
+
+Without the bootloader, two things stop working: the USB update path (ISD Go) and the "Reboot to bootloader" item. That item only restarts the firmware.
+
+Erase the whole chip, then program the image at `0x0` (pyOCD from pip, run from `screen_fw`):
+```
+python -m pyocd erase --chip -t hc32f460xe -O connect_mode=under-reset
+pio run -e screen_nobl
+python -m pyocd flash -t hc32f460xe --base-address 0x0 .pio/build/screen_nobl/firmware.bin
+```
+- Without a backup, the chip erase deletes the bootloader for good. The way back is a full-flash backup made before the erase (see above).
+- The erase fails with "core #0 is not halted" if the stock firmware is still running. Hold NRST low while pyOCD connects.
+- Once the stock firmware is gone, SWD stays on: later flashes need neither the chip erase nor NRST.
 
 ## What to check on the first run
 

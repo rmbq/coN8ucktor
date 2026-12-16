@@ -116,8 +116,15 @@ static inline uint32_t brd_read_low32(uint32_t addr)
 #define BRD_USB_FUNC           10u
 
 /* ---- Memory map ---------------------------------------------------------- */
+#ifdef NO_BOOTLOADER
+/* Build without the vendor bootloader (env screen_nobl): the application
+ * starts at 0x0 in primary boot mode, with its own ICG block at 0x400. */
+#define BRD_FLASH_BOOT_END     0x00000000u
+#define BRD_FLASH_APP_BASE     0x00000000u
+#else
 #define BRD_FLASH_BOOT_END     0x00006000u     /* keep the vendor bootloader */
 #define BRD_FLASH_APP_BASE     0x00006000u
+#endif
 #define BRD_FLASH_APP_END      0x0007A000u
 #define BRD_FLASH_SETTINGS     0x0007A000u
 #define BRD_FLASH_SETTINGS_LOG 0x0007C000u

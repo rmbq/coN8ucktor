@@ -7,6 +7,7 @@
  * form to the stock one.
  */
 #include <stdint.h>
+#include "board_host.h"
 
 #define FW_INFO_MAGIC 0xAA55CC33u
 
@@ -26,8 +27,8 @@ const TFlashInfoTable g_app_info = {
     .DeviceID          = "NXHOSTP",
     .HwMajorVersion    = 1, .HwMinorVersion = 0, .HwRevisionVersion = 1, .HwLayoutNumber = 0,
     .SwMajorVersion    = 0, .SwMinorVersion = 1, .SwRevisionVersion = 0, .SwBuildNumber = 0,
-    .AppStartAddress   = 0x00006000u,
-    .AppSize           = 0x00074000u,
+    .AppStartAddress   = BRD_FLASH_APP_BASE,
+    .AppSize           = BRD_FLASH_APP_END - BRD_FLASH_APP_BASE,
 };
 
 /* The linker drops unreferenced data; main() calls this once. */

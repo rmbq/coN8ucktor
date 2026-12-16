@@ -10,7 +10,9 @@ import subprocess
 
 Import("env")  # noqa: F821  (provided by PlatformIO/SCons)
 
-APP_BASE = 0x6000
+# Image base from board_upload.offset_address: 0x6000 behind the vendor
+# bootloader (env screen), 0x0 without it (env screen_nobl).
+APP_BASE = int(str(env.BoardConfig().get("upload.offset_address", "0x6000")), 0)  # noqa: F821
 SLOTS = range(7, 11)
 SYMBOL = "g_app_info"
 

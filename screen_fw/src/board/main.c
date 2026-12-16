@@ -8,12 +8,13 @@
 #include "hc32_ddl.h"
 #include "app.h"
 #include "hal_board.h"
+#include "board_host.h"
 
 extern void app_info_keep(void);
 
 int main(void)
 {
-    SCB->VTOR = 0x00006000u;           /* as the stock Reset_Handler does; before any interrupt */
+    SCB->VTOR = BRD_FLASH_APP_BASE;    /* as the stock Reset_Handler does; before any interrupt */
     app_info_keep();                   /* keep the image info table in the link */
 
     hal_board_init();
