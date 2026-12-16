@@ -23,7 +23,7 @@ Each power board (HC32F030) stores its factory calibration in flash. Your firmwa
 
 ## 3. Make a backup first (SWD, read-only)
 
-The slave keeps SWD enabled while the stock firmware runs. The pins are not repurposed.
+**Not possible on a stock board (found on hardware, 2026-12).** The HC32F030 leaves the factory locked: SWD does not connect at all (not even with NRST held low), and the HC32 ROM ISP loader (BOOT0, pin 44, high at reset) answers reads with zeros. Unlocking erases the whole chip, calibration included. The procedure below works only on an unlocked chip, for example one already erased and running `power_fw`.
 
 | Signal | HC32F030 LQFP48 pin |
 |---|---|
