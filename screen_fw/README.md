@@ -227,6 +227,16 @@ Two build environments make the same firmware:
 
 Without the bootloader, two things stop working: the USB update path (ISD Go) and the "Reboot to bootloader" item. That item only restarts the firmware.
 
+### Check "Reboot to bootloader" on a screen_nobl board
+
+The item writes 6 half-words `0x1234` to the retention SRAM at `0x200F0000`, then resets with `AIRCR = 0x05FA0004`: the same request, address and reset as the stock `PcCmd_AppUpdateReset` (`0x0001A50C`). On a screen_nobl board the firmware restarts, but the request stays in the retention SRAM, so it can be read back over SWD:
+
+```
+.\tools\hc32f460_bootreq_check.ps1
+```
+
+The script clears the request area, waits while you run the item on the board, and reads it again: all 6 half-words must be `0x1234`. It connects without a reset and writes only those 12 bytes, never the flash.
+
 ### Unlock and erase the stock chip
 
 The stock chip is protected. While NRST is held low, the debugger reaches the core (CPUID `0x410FC241`), but the flash already reads 0. Once the chip leaves reset, every bus access over SWD reads 0 and writes are ignored, with no SWD error. Neither the halt nor the flash controller can be reached, so these all fail:
