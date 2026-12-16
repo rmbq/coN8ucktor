@@ -227,15 +227,49 @@ Two build environments make the same firmware:
 
 Without the bootloader, two things stop working: the USB update path (ISD Go) and the "Reboot to bootloader" item. That item only restarts the firmware.
 
-Erase the whole chip, then program the image at `0x0` (pyOCD from pip, run from `screen_fw`):
+### Unlock and erase the stock chip
+
+The stock chip is protected. While NRST is held low, the debugger reaches the core (CPUID `0x410FC241`), but the flash already reads 0. Once the chip leaves reset, every bus access over SWD reads 0 and writes are ignored, with no SWD error. Neither the halt nor the flash controller can be reached, so these all fail:
+- `pyocd erase --chip`, with "cannot write registers … because core #0 is not halted";
+- a mass erase through the flash controller (EFM) registers;
+- any read-out: a flash backup is not possible on a protected chip.
+
+Only the debug controller at `0xE0042000` stays reachable. `MCUSTAT` (`+0x10`) reads `0x1` in reset and `0x8` when locked. Its full-erase request `FMCCTL.ERASEREQ` (`+0x18`, bit 0) erases the flash and removes the protection, but only when it is sent **while NRST is held low**:
+
+| Request sent | `FMCCTL` | Result |
+|---|---|---|
+| after the release (locked) | `0x4` within 1 ms | refused, chip stays locked |
+| with NRST low | `0x1` (pending), then `0x2` (ERASEACK) after the release | flash erased, unlocked after a power cycle |
+
+Tested on the screen board with an ST-Link V2 clone. The clone cannot drive NRST, so a wire from NRST to GND is held by hand. Tools: `tools/hc32_stlink.cfg`, `tools/hc32_catch_boot.tcl`, `tools/hc32f460_erase.tcl`, wrapped by `tools/hc32f460_unlock_erase.ps1`. The script needs the OpenOCD of the PlatformIO package `tool-openocd` (2025 build). The older `tool-openocd@3.1200.0` fails with "Debug adapter doesn't support 'swd' transport".
+
+**This deletes the stock firmware and the vendor bootloader for good:** a protected chip cannot be backed up first.
+
+Run from the repository root:
+
+1. Hold NRST at GND, start the script, press Enter, and keep holding until `>>> RILASCIA NRST ORA` appears (about 5 s). Then release. The run ends with `Erase acknowledged (ERASEACK)`.
+   ```
+   .\tools\hc32f460_unlock_erase.ps1
+   ```
+2. Power-cycle the board (off, then on). Then check, without touching NRST: every line must show `CPUID=0x410fc241` and `[0x0]=0xffffffff`. `DHCSR=0x01090001` (core in lockup) is normal on a blank chip.
+   ```
+   .\tools\hc32f460_unlock_erase.ps1 -Check
+   ```
+3. Build and flash (pyOCD from pip: `pip install pyocd`):
+   ```
+   cd screen_fw
+   pio run -e screen_nobl
+   python -m pyocd flash -t hc32f460xe --base-address 0x0 .pio/build/screen_nobl/firmware.bin
+   python -m pyocd reset -t hc32f460xe
+   ```
+
+Once the stock firmware is gone, SWD stays on. Later flashes need only step 3, with neither the erase nor NRST.
+
+The same steps by hand, without the script:
 ```
-python -m pyocd erase --chip -t hc32f460xe -O connect_mode=under-reset
-pio run -e screen_nobl
-python -m pyocd flash -t hc32f460xe --base-address 0x0 .pio/build/screen_nobl/firmware.bin
+openocd -s <tool-openocd>/openocd/scripts -f tools/hc32_stlink.cfg -f tools/hc32_catch_boot.tcl -f tools/hc32f460_erase.tcl -c "init; hc32f460_unlock_erase reset; shutdown"
+openocd -s <tool-openocd>/openocd/scripts -f tools/hc32_stlink.cfg -f tools/hc32_catch_boot.tcl -c "init; hc32_watch 8 250 99; shutdown"
 ```
-- Without a backup, the chip erase deletes the bootloader for good. The way back is a full-flash backup made before the erase (see above).
-- The erase fails with "core #0 is not halted" if the stock firmware is still running. Hold NRST low while pyOCD connects.
-- Once the stock firmware is gone, SWD stays on: later flashes need neither the chip erase nor NRST.
 
 ## What to check on the first run
 

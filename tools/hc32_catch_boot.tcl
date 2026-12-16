@@ -64,6 +64,43 @@ proc hc32_watch {{count 32} {period_ms 250} {release_at 8}} {
     catch {poll on}
 }
 
+# Protection probe (read only). hc32_watch on the screen board shows that
+# CPUID and DHCSR read 0 right after the NRST release, with the DP healthy
+# (CTRL/STAT 0xF0000040, no sticky error): the chip itself blocks the bus
+# behind the AHB-AP once it leaves reset. This lists every access port, and
+# reads the HDSC debug-control block at 0xE0042000 (MCUSTPCTL at +0x20 and
+# MCUTRACECTL at +0x24 are known; the words below them are expected to hold
+# the protection status and an erase request), before and after the release.
+# Result on the screen board: only AP0 exists (IDR 0x24770011). The DBGC
+# block stays readable while locked; 0xE0042010 (MCUSTAT) reads 0x1 in reset
+# and 0x8 when locked. That led to hc32f460_unlock_erase (hc32f460_erase.tcl).
+proc hc32_lock_probe {{release_wait_ms 4000}} {
+    catch {poll off}
+    set dump {apply {{when} {
+        echo "--- $when"
+        for {set ap 0} {$ap < 4} {incr ap} {
+            set idr err
+            catch {set idr [format 0x%08x [hc32.dap apid $ap]]}
+            echo "  AP$ap IDR = $idr"
+        }
+        for {set off 0} {$off <= 0x24} {incr off 4} {
+            set a [expr {0xE0042000 + $off}]
+            set v err
+            catch {set v [format 0x%08x [lindex [read_memory $a 32 1] 0]]}
+            echo [format "  \[0x%08x\] = %s" $a $v]
+        }
+        set cpuid err
+        catch {set cpuid [format 0x%08x [lindex [read_memory 0xE000ED00 32 1] 0]]}
+        echo "  CPUID = $cpuid"
+    }}}
+
+    {*}$dump "NRST low"
+    echo ">>> RILASCIA NRST ORA ($release_wait_ms ms)"
+    sleep $release_wait_ms
+    {*}$dump "after the release"
+    catch {poll on}
+}
+
 # Vector-catch test. While NRST is still low, set DEMCR.VC_CORERESET and
 # DHCSR.C_HALT, read them back, then wait for the release. If the core halts
 # at its first instruction, no firmware has run and the flash can be dumped.
