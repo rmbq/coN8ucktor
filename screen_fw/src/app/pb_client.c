@@ -114,6 +114,8 @@ static int upd_begin(uint8_t automatic)
     u->phase     = PB_UPD_ENTER;
     u->attempt   = 1;
     u->automatic = automatic;
+    u->rx_bytes0 = s_st.rx_bytes;
+    u->rx_frames0 = s_st.rx_frames;
     s_tries      = 0;
     s_expect     = 0;
     s_phase      = PH_BOOT;
@@ -194,6 +196,12 @@ static void discovery_done(void)
     /* normal operation */
     if (n == 0) { wait_then(500, PH_RESET); return; }
     if (in_boot && u->phase == PB_UPD_NONE && upd_begin(1)) return;   /* cut-off update */
+#ifdef PB_UPDATE_ON_MISMATCH
+    /* Opt-in build (env screen_nobl_pbupdate): like the stock firmware, update
+     * by itself when a board runs another version than the image. Still once
+     * per start-up at most, so a failure does not loop. */
+    if (good < n && u->phase == PB_UPD_NONE && upd_begin(1)) return;
+#endif
     s_board = app_board_from(0);
     s_slot  = 0;
     if (s_board >= n) { wait_then(2000, PH_RESET); return; }         /* nothing to poll */
@@ -206,11 +214,23 @@ static void handle_frame(const link_frame_t *f)
     const uint8_t *d = f->data;
     pb_update_t *u = &s_st.update;
 
-    if (f->len == 0 || d[0] != s_expect) return;          /* echo or stale */
+    if (f->len == 0) return;
+    /* every frame for us, for the update screen (what did the board send?);
+     * our own frames, if the bus echoes them, are not counted */
+    if (f->src == LINK_ADDR_HOST) return;
+    s_st.rx_frames++;
+    s_st.last_rx[0] = f->src;
+    s_st.last_rx[1] = f->dst;
+    s_st.last_rx[2] = f->len;
+    for (int i = 0; i < 5; i++) s_st.last_rx[3 + i] = i < f->len ? d[i] : 0;
+
+    if (d[0] != s_expect) return;                         /* echo or stale */
 
     switch (d[0]) {
     case 0xD3:                                            /* a board took an address */
-        if (f->src != LINK_ADDR_SLAVE(s_st.board_count)) return;
+        /* Not checked: the sender. The stock screen firmware checks only the
+         * command (SlaveLink_HandleReply 0x19B20), and the bootloader may
+         * answer from another address than the one in D2. */
         s_st.frames_ok++;
         if (s_st.board_count < PB_MAX_BOARDS) {
             pb_board_t *b = &s_st.board[s_st.board_count++];
@@ -355,7 +375,11 @@ void pb_step(void)
     int n;
     while ((n = hal_link_read(buf, sizeof buf)) > 0)
         for (int i = 0; i < n; i++) {
-            link_frame_t *f = Link_ParseByte(&s_rx, buf[i]);
+            link_frame_t *f;
+            s_st.rx_bytes++;
+            memmove(s_st.rx_tail, s_st.rx_tail + 1, sizeof s_st.rx_tail - 1);
+            s_st.rx_tail[sizeof s_st.rx_tail - 1] = buf[i];
+            f = Link_ParseByte(&s_rx, buf[i]);
             if (f) handle_frame(f);
         }
 

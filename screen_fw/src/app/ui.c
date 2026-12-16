@@ -793,6 +793,22 @@ static void pbupdate_draw(void)
          u->error ? pb_update_error_name(u->error) : "", u->phase == PB_UPD_FAILED ? TH_FAULT : TH_WARN);
     field(3, 10, 214, 220, running ? "Do not switch off" : u->phase == PB_UPD_DONE ? "Boards restarted" : "",
           F_ROW, running ? TH_WARN : TH_DIM, TH_BG, ALIGN_CENTER);
+
+    /* Link diagnostics on failure: what came back from the boards since the
+     * update started, the last frame for us and the last raw bytes. */
+    if (u->phase == PB_UPD_FAILED) {
+        const pb_state_t *st = pb_state();
+        const uint8_t *r = st->last_rx, *t = st->rx_tail;
+        snprintf(b, sizeof b, "%luB %lufr", (unsigned long)(st->rx_bytes - u->rx_bytes0),
+                 (unsigned long)(st->rx_frames - u->rx_frames0));
+        line(14, 10, "Rx", b, TH_DIM);
+        if (st->rx_frames) snprintf(b, sizeof b, "%X>%X L%u %02X %02X", r[0], r[1], r[2], r[3], r[4]);
+        else               snprintf(b, sizeof b, "none");
+        line(15, 11, "Last", b, TH_DIM);
+        snprintf(b, sizeof b, "raw %02X %02X %02X %02X %02X %02X %02X %02X",
+                 t[0], t[1], t[2], t[3], t[4], t[5], t[6], t[7]);
+        field(4, 10, 274, 220, b, F_SMALL, TH_DIM, TH_BG, ALIGN_LEFT);
+    }
 }
 
 static void reboot_draw(void)

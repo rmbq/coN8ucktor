@@ -89,6 +89,8 @@ typedef struct {
     uint8_t  boards;          /* boards being updated */
     uint8_t  automatic;       /* started by itself (board found in its bootloader) */
     uint16_t done, total;     /* F4 frames acknowledged / to send */
+    uint32_t rx_bytes0;       /* pb_state_t rx_bytes / rx_frames at the start */
+    uint32_t rx_frames0;
 } pb_update_t;
 
 /* Settings sent with every poll (global per board, see protocol doc 5.1) */
@@ -105,6 +107,11 @@ typedef struct {
     uint32_t    frames_ok;
     uint32_t    timeouts;
     pb_update_t update;
+    /* link diagnostics, shown on the update screen */
+    uint32_t    rx_bytes;     /* raw bytes received */
+    uint8_t     rx_tail[8];   /* the last raw bytes, oldest first */
+    uint32_t    rx_frames;    /* valid frames for us, not from us */
+    uint8_t     last_rx[8];   /* last of them: src, dst, len, DATA[0..4] */
 } pb_state_t;
 
 void              pb_init(void);
