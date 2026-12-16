@@ -154,7 +154,7 @@ How the stock screen firmware fills the request:
 | 4 | s8 | slot temperature, °C (NTC of this slot pair) |
 | 5 | s8 | board temperature, °C (NTC 4) |
 | 6 | u8 | state 4 (charge done): finish code, table 5.6. Any other state: state of charge, % |
-| 7..8 | u16 | battery voltage, mV |
+| 7..8 | u16 | battery voltage, mV: the **rest voltage**, not the voltage under load. See the note below the table |
 | 9..10 | s16 | battery current, mA: positive = charging, negative = discharging |
 | 11..12 | s16 | same value as 9..10 |
 | 13..14 | u16 | internal resistance, mΩ (0 until measured) |
@@ -169,6 +169,15 @@ How the stock screen firmware fills the request:
 | 33 | u8 | byte at RAM `0x200011B6` (not traced) |
 | 34..35 | u16 | half-word at RAM `0x200011B2` (not traced) |
 | 36..37 | u16 | half-word at RAM `0x200011B4` (not traced) |
+
+**Voltage `s[7..8]` is the rest voltage.** The value comes from offset `+0x24` of the slot record in `PowerHw_ChannelStateMachine`. The chain is: `Channel_FillStatus` ← channel meter ← `Channel_ReadMeasurements` ← `PowerStage_ReadHw`. Only two places write that field:
+- battery detection (state 2): the voltage when the slot first sees a battery;
+- the end of the measurement pause (state 5): the slow-filtered voltage after both stages have been off for about 1 s. This is the same `V_rest` used for the internal resistance (`docs/measurement_and_control.md` section 6).
+
+The voltage under load (`V_load`, offset `+0x22`) is never sent. Consequences:
+- During a charge the reported voltage is lower than the cell terminal voltage under current. A multimeter on a charging cell reads higher than the screen.
+- The value changes only once per pause. Between pauses it stays constant.
+- A NiMH cell near full flattens out at about 1.39–1.40 V in this field (observed on the bench), while under charge current a NiMH cell is typically at 1.45–1.5 V.
 
 The stock screen firmware copies `s[0..37]` into a 40-byte record per slot (`Channels_StoreStatus`), with the same order and widths.
 

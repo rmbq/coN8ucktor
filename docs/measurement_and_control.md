@@ -152,6 +152,8 @@ R_int_mOhm = (V_load_mV - V_rest_mV) * 1000 / I_load_mA
 
 The result is stored per slot (`+0x2E`) and reported to the host in the `D5` status.
 
+`V_rest` is also latched into `+0x24` at the end of state 5. That field is the battery voltage the host receives in `D5` `s[7..8]`; `V_load` (`+0x22`) is never reported (`docs/power_board_protocol.md` section 5.2).
+
 ---
 
 ## 7. Power stage regulation — certain
