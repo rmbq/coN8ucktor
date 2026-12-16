@@ -8,6 +8,11 @@
    which is what the screen board writes to the power board. Print the 32 bit
    little-endian word sum of the padded image: that is the sum of the F6
    verify command (docs/power_board_bootloader.md section 4, Checksum32).
+3. Write firmware_standalone.bin, for a chip without the vendor bootloader
+   (erased through the HC32 ROM ISP loader, then written from address 0):
+   a boot stub at 0x0 that loads MSP and the reset vector from 0x3800 and
+   jumps there, 0xFF up to 0x3800, then the image. The application itself is
+   the same as in firmware.bin; it still sets VTOR to 0x3800.
 """
 import os
 import struct
@@ -19,6 +24,22 @@ APP_BASE = 0x3800
 APP_SIZE = 0xB000          # update region 0x3800..0xE7FF
 SLOTS = range(7, 11)
 SYMBOL = "g_app_info"
+
+# Boot stub for address 0, assembled with arm-none-eabi-gcc 12.3.1:
+#   0x00  .word 0x20002000        initial MSP (top of the 8 KB RAM)
+#   0x04  .word 0x11              reset   -> 0x10 (Thumb)
+#   0x08  .word 0x1D, 0x1D        NMI, HardFault -> hang
+#   0x10  ldr  r0, =0x3800
+#   0x12  ldr  r1, [r0]           application MSP
+#   0x14  msr  msp, r1
+#   0x18  ldr  r1, [r0, #4]       application reset handler
+#   0x1A  bx   r1
+#   0x1C  b    .                  hang
+#   0x20  .word 0x3800            literal pool
+BOOT_STUB = bytes.fromhex(
+    "00200020" "11000000" "1d000000" "1d000000"
+    "0348" "0168" "81f30888" "4168" "0847" "fee7" "0000" "00380000")
+assert len(BOOT_STUB) == 0x24
 
 
 def symbol_address(elf_path):
@@ -84,6 +105,12 @@ def patch(target, source, env):  # noqa: ARG001
     print("vendor_header.py: %s = %d bytes (image %d + 0xFF padding), "
           "F6 word sum 0x%08X" % (os.path.basename(pad_path), len(padded),
                                   len(blob), word_sum(padded)))
+
+    std_path = os.path.join(build_dir, env.subst("${PROGNAME}_standalone.bin"))
+    std = BOOT_STUB + b"\xFF" * (APP_BASE - len(BOOT_STUB)) + bytes(blob)
+    open(std_path, "wb").write(std)
+    print("vendor_header.py: %s = %d bytes (boot stub at 0x0, image at 0x%X)"
+          % (os.path.basename(std_path), len(std), APP_BASE))
 
 
 env.AddPostAction("$BUILD_DIR/${PROGNAME}.bin", patch)  # noqa: F821

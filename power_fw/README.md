@@ -22,7 +22,7 @@ It follows the same approach as `screen_fw`: the pins and the hardware come from
 | `src/board/` | HC32F030 target: `startup.c` (vector table, `VTOR` first), `main.c` (init order), `hal_board.c` (register-level HAL), `app_info.c` (image info table), `hc32f030_regs.h` |
 | `src/sim/` | Simulator: `hal_sim.c` (8 slots, cell models, stages, ADC), `main_sim.c` (scenario runner) |
 | `boards/hc32f030j8.json`, `ld/hc32f030_app.ld` | Board definition and linker script: application at `0x3800`, at most `0xB000` bytes |
-| `scripts/vendor_header.py` | Post-build: info table address into vector slots 7–10, `firmware_padded.bin` (0xFF padding to `0xB000`), prints the `F6` verify sum |
+| `scripts/vendor_header.py` | Post-build: info table address into vector slots 7–10, `firmware_padded.bin` (0xFF padding to `0xB000`), prints the `F6` verify sum, `firmware_standalone.bin` (boot stub at `0x0` + image at `0x3800`, for an erased chip) |
 | `scripts/cmsis_include.py` | Adds the CMSIS core headers needed by the device header |
 | `vendor/hdsc_hc32f030_pack/` | HDSC device pack `HDSC.HC32F030` 1.0.1 (Keil), unmodified: register header `HC32F030J8TA.h`, startup, SVD, flash algorithm |
 
@@ -84,6 +84,8 @@ The settings are global per board, as in the stock protocol: one task, one batte
    - the first-start current into a discharged 1.2 V cell at the lowest and highest input voltage.
    - then **one cell at 100–300 mA**, with a meter in series: compare the reported current with the meter on every slot (100 / 500 / 1000 mA). The firmware cannot detect a current channel that reads low (it trusts the factory gain); only the capacity limit backs it up. Raise to 1 A and several slots only after that.
 4. **Load it through the stock update path** (`../docs/power_board_bootloader.md` sections 4 and 6), or over SWD with sector erase only, never chip erase. Keep `firmware_padded.bin` and the printed sum for the `F6` verify step.
+
+**Erased boards (no vendor bootloader).** The power board MCU ships locked: SWD is off, and the HC32 ROM ISP loader (BOOT0, pin 44, high at reset; UART on PA13/PA14 or PA9/PA10, 9600 baud) reads back only zeros. Unlocking erases the whole chip, the vendor bootloader and the factory calibration included. On such a board, write `firmware_standalone.bin` from address 0, for example with [hc32flash](https://github.com/kicer/hc32flash): `python hc32flash.py -d HC32F030x8 -p COMx -u -w firmware_standalone.bin`. It holds a boot stub at `0x0` that jumps to the unchanged image at `0x3800`. The firmware then runs with default calibration (the `D3` reply reports it as invalid), and the board can no longer be updated from the screen board: reflash it through the ROM loader, or over SWD, which works once the chip is unlocked. Release BOOT0 before the reset that should start the firmware.
 
 **The stock screen firmware reflashes power boards with a different version.** This image reports version 0.1.0.0, so the stock screen firmware will overwrite it with the stock image at its next start. Use it with `../screen_fw`.
 
