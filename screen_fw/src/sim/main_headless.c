@@ -38,6 +38,7 @@
 #include <string.h>
 #include "app.h"
 #include "hal.h"
+#include "input.h"
 #include "pb_client.h"
 #include "pb_sim.h"
 #include "sim.h"
@@ -50,6 +51,7 @@ static void run_ms(uint32_t ms)
         s_t++;
         sim_set_time(s_t);
         pbsim_step(s_t);
+        input_tick(s_t);                 /* keys are tracked once per ms, as from SysTick */
         app_step();
         if (sim_take_reboot()) app_init();
     }

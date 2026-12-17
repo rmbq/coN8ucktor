@@ -3,7 +3,7 @@
 #include "input.h"
 
 #define N_KEYS 3
-#define QLEN   4
+#define QLEN   8u            /* power of two */
 
 typedef struct {
     uint8_t  stable, raw, long_sent;
@@ -11,12 +11,21 @@ typedef struct {
 } key_t_;
 
 static key_t_      s_key[N_KEYS];
-static key_event_t s_q[QLEN];
-static uint8_t     s_qn;
+
+/* Event queue between input_tick() (interrupt on the board, the only
+ * producer) and input_poll() (main loop, the only consumer). The producer
+ * writes s_head only, the consumer s_tail only, so no lock is needed. A full
+ * queue drops the new event. */
+static key_event_t   s_q[QLEN];
+static volatile uint8_t s_head, s_tail;
 
 static void push(uint8_t key, uint8_t kind)
 {
-    if (s_qn < QLEN) { s_q[s_qn].key = key; s_q[s_qn].kind = kind; s_qn++; }
+    uint8_t h = s_head;
+    if ((uint8_t)(h - s_tail) >= QLEN) return;
+    s_q[h & (QLEN - 1u)].key = key;
+    s_q[h & (QLEN - 1u)].kind = kind;
+    s_head = (uint8_t)(h + 1u);
 }
 
 static void track(int i, uint8_t mask, int raw, uint32_t now)
@@ -50,20 +59,23 @@ static void track(int i, uint8_t mask, int raw, uint32_t now)
     }
 }
 
-key_event_t input_poll(void)
+void input_tick(uint32_t now)
 {
     static const uint8_t masks[N_KEYS] = { HAL_KEY_UP, HAL_KEY_DOWN, HAL_KEY_FUNC };
-    key_event_t ev = { 0, KEY_NONE };
-    uint32_t now = hal_millis();
     uint8_t raw = hal_keys();
 
     for (int i = 0; i < N_KEYS; i++)
         track(i, masks[i], (raw & masks[i]) != 0, now);
+}
 
-    if (s_qn) {
-        ev = s_q[0];
-        for (uint8_t i = 1; i < s_qn; i++) s_q[i - 1] = s_q[i];
-        s_qn--;
+key_event_t input_poll(void)
+{
+    key_event_t ev = { 0, KEY_NONE };
+    uint8_t t = s_tail;
+
+    if (t != s_head) {
+        ev = s_q[t & (QLEN - 1u)];
+        s_tail = (uint8_t)(t + 1u);
     }
     return ev;
 }

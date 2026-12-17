@@ -239,6 +239,10 @@ The stock screen UI also has texts for states 7/8 ("Storaging", "Storage Done") 
 | 4 | `Charge_CCCV`, `Charge_Algorithm` | charged capacity above 1.5 × the type's capacity limit (`Chem_GetCurrentStep` table) |
 | 5 | `Charge_Algorithm` | Ni charge end: voltage flat for 10 samples |
 | 8 | `Charge_CCCV`, `Charge_Algorithm` | voltage fell 20 mV below its peak during charge |
+| 6 | own (`power_fw`) | capacity cut-off of a slot job reached, a normal end (section 11) |
+| 9 | own (`power_fw`) | voltage too high at the start of a charge: the cell's rest voltage was already at or above the charge target + 100 mV before any current flowed. Wrong battery type or a faulty cell; nothing was charged. A fault (the screen shows "High V") |
+
+The stock codes do not use 6 and 9. With type Auto, a cell whose voltage is above NiMH and below Li ends the stock charge with code 1 at once (`Charge_AutoChemistry`); `power_fw` ends it with code 9 instead.
 
 ## 6. Timing used by the stock screen firmware — certain
 
@@ -367,6 +371,10 @@ Allowed voltages (`power_fw/src/app/config.h`, `CFG_SLOT_LIMIT_ROWS`):
 
 The charge target of a Li type or NiZn is never above the type's normal value. A Ni charge has no target: it ends on −ΔV (finish 2), flat voltage (5) or the capacity cut-off (finish 6, own code: a normal end). Without a cut-off the type's capacity limit stays (finish 4, a fault). As a backstop the charge also ends when the loaded voltage stays at 1.65 V or more for 5 s (finish 1; `CFG_SLOT_NI_VSTOP_MV`), instead of the type's 1.55 V used for `D4` jobs.
 
+A charge that starts with the cell already at or above the charge target + 100 mV (`CFG_OVERVOLT_MV`) ends at once with finish code 9, for every task that begins a charge phase (the target of a Ni charge is `CFG_SLOT_NI_VSTOP_MV` for slot jobs). The check runs once, on the rest voltage before any charge current flowed, so a voltage rise under load later in the charge does not trigger it; the in-charge overvoltage rules still end such a charge with code 1. The state is 4 with s[6] = 9 for every task, so the screen can show it.
+
+**`D6` without the start flag.** The values are stored and `D5` `s[33]` shows the new gen, but a job that is running keeps the values it started with (they are copied when the job starts): nothing changes in it, neither the current nor the voltages. A finished slot stays as it is. The new values are used the next time the slot starts a job: the next battery in that slot, or an idle slot with a battery in (for example one that was "Stop") that now has a job to run, which starts 0.5 s later. Use the start flag to make a running or finished slot take the values at once.
+
 The job is kept until the board restarts: a `D0` or a link loss does not clear it, and a new battery in the slot gets the same job.
 
 ### 11.2 `D7` reply
@@ -383,4 +391,6 @@ The job is kept until the board restarts: a `D0` or a link loss does not clear i
 
 `D5` `s[33]` reports the gen of the slot's job. `screen_fw` keeps the job of every slot and sends it again (without the start flag) when `s[33]` differs:
 - the board restarted (`s[33]` = 0): the job is sent again and starts by itself on an idle slot;
-- the screen restarted and does not know the board's job: it sends task `FE`, so the slot follows `D4` again. What runs there keeps running.
+- the screen restarted and does not know the board's job: it sends task `FE`, so the slot follows `D4` again. What runs there keeps running. With "Link slots" on (`screen_fw`, one shared job for all slots) it sends the shared job instead, without the start flag.
+
+With "Link slots" on, `screen_fw` sends the shared job to every slot as its own job. A change of its task or battery type goes with the start flag, any other change without it (so a running charge keeps its values, see the note on `D6` without the start flag above). It also sends task, type and current of the shared job in `D4`, for the boards that have no `D6`.

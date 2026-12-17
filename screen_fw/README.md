@@ -13,15 +13,15 @@ A PC simulator runs the same application code against simulated power boards, in
 | `src/app/ui.[ch]` | Screens, menus, key handling, redraw of changed fields only |
 | `src/app/pb_client.[ch]` | Power board discovery (D0/D2) and polling (D4/D5), stock timing; power board update (F0–FC) |
 | `src/app/pb_image.[ch]` | The power board image embedded by `scripts/power_image.py` |
-| `src/app/settings.[ch]` | Settings and the option lists of the menu |
-| `src/app/slot_job.[ch]` | The job of one slot: values, ranges and defaults per battery type, as the slot job screen edits them |
+| `src/app/settings.[ch]` | Settings (including the linked job) and the option lists of the menu; keeps linked slots in step with the linked job |
+| `src/app/slot_job.[ch]` | A job: values, ranges and defaults per battery type, as the slot job screen and the settings menu edit them |
 | `src/app/history.[ch]` | Voltage curve of every slot |
 | `src/app/slot_info.[ch]` | Status texts and colours of a slot |
-| `src/app/input.[ch]` | UP / DOWN / FUNC: debounce, long press, auto repeat |
+| `src/app/input.[ch]` | UP / DOWN / FUNC: debounce, long press, auto repeat, run from the 1 kHz tick into an event queue |
 | `src/app/gfx.[ch]`, `icons.h` | Drawing straight to the LCD (no frame buffer), icons |
 | `src/app/fonts.[ch]`, `theme.h` | conDUCKtor fonts (supErphoniX2) and palette, ported to C |
 | `src/app/hal.h` | What the application needs from a platform |
-| `src/board/` | Board target: `main.c`, `hal_board.c` (HAL on `../src/bsp/host`), `keys_board.c` (key decoder), `app_info.c` (vendor image info table) |
+| `src/board/` | Board target: `main.c`, `hal_board.c` (HAL on `../src/bsp/host`), `keys_board.c` (key decoder and its debug record), `app_info.c` (vendor image info table) |
 | `src/sim/` | Simulator: `hal_sim.c`, `pb_sim.c` (power boards and batteries), `main_sdl.c`, `main_headless.c` |
 | `scripts/` | `power_image.py` (pre-build, embeds the power board image), `vendor_header.py` (post-build), `sdl3.py` (SDL3 paths), `bmp2png.py`, `screenshots.sim` |
 
@@ -35,11 +35,11 @@ The N8 has three front panel keys: UP, DOWN and FUNC. FUNC short is "enter/confi
 
 | Screen | Shows | UP / DOWN | FUNC short | FUNC long |
 |---|---|---|---|---|
-| Working screen | Slot bar (the 8 slots of one power board, the shown slot with its number), battery type, status, capacity / %, job time, V / A, internal resistance / temperature, voltage curve, energy / power / board temperature, input voltage / power limit, input power | previous / next slot | the slot's job (stock power boards: channel overview) | settings |
-| Channel overview | All slots of all boards as tiles, 4 per row (N16/N24 "Overview of channel state"); opened from the settings menu | move the cursor | that slot's job (stock power boards: show that slot) | settings |
-| Slot job | Job, battery, charge target, −ΔV, cut-off, charge and discharge current (only the rows the job uses), Start, Back | previous / next row | edit the row; on Start: send the job | back to the working screen |
+| Working screen | Slot bar (the 8 slots of one power board, the shown slot with its number), battery type, status, capacity / %, job time, V / A, internal resistance / temperature, voltage curve, energy / power / board temperature, input voltage / power limit, input power | previous / next slot | channel overview (Link slots Off, power_fw boards: the slot's job) | settings |
+| Channel overview | All slots of all boards as tiles, 4 per row (N16/N24 "Overview of channel state"); opened from the working screen or the settings menu | move the cursor | show that slot on the working screen (Link slots Off, power_fw boards: that slot's job) | settings |
+| Slot job (Link slots Off) | Job, battery, charge target, −ΔV, cut-off, charge and discharge current (only the rows the job uses), Start, Back | previous / next row | edit the row; on Start: send the job | back to the working screen |
 | Slot job, editing | `< value >` | change the value (numbers: UP = more) | confirm | cancel the edit |
-| Settings | Item list with values | previous / next item | edit the value, or open the item | back to the working screen |
+| Settings | Item list with values; with Link slots On, the rows of the linked job after it | previous / next item | edit the value, or open the item | back to the working screen |
 | Settings, editing | `< value >` | previous / next value (not applied yet) | confirm: apply and save | cancel |
 | Self Check, About | Information | – | back to settings | back to settings |
 | Reboot confirm | Cancel / Reboot buttons | choose | do it | cancel |
@@ -51,13 +51,26 @@ The N8 has three front panel keys: UP, DOWN and FUNC. FUNC short is "enter/confi
 - Standby (N8 manual): when no job runs and nothing happened for 5 minutes, the backlight drops to 5 %. A key, an inserted or a removed battery wakes it; the waking key does nothing else.
 - Status LED: breathing while a job runs, on while finished batteries wait for removal, off otherwise.
 
-### Slot jobs
+### Link slots, linked job and slot jobs
 
-With `power_fw` on the power boards (it sets bit 0 of `D3` byte 23), every slot can have its own job. A FUNC tap on the working screen, or on a tile of the overview, opens the job of that slot:
+**Link slots** is the first item of the settings menu. Default On, as on the stock charger.
+
+- **On:** all slots run one shared job, the *linked job*. The menu shows its values as rows right after "Link slots", the same rows the slot job editor has (the table below, without Start and Back). Rows come and go with the job and the type: Charge with NiMH shows −dV peak and Capacity, Charge with Li-Ion shows Charge to. Task list: Charge, Discharge, Analysis, Activation, Cap. Plus (Cap. Plus only for NiMH and NiCd; a type change to another type turns it back into Charge). A FUNC tap on a slot does not open a job screen: on the working screen it opens the channel overview, on the overview it returns to the working screen on that slot.
+- **Off:** the job rows are hidden. Every slot has its own job, set by a FUNC tap on the slot (power_fw boards, below). In that editor the task list has no "Menu default" (there is no menu job to follow); "Stop" stays. A slot that has no job of its own yet starts from the linked job's values and runs them (D4).
+- **Stock power boards** have no per-slot jobs. While one is online its slots always follow the settings (D4), so Link slots shows `On (stock PB)` and cannot be changed (FUNC beeps twice). If no online board takes per-slot jobs, the rows that D4 cannot carry (Charge to, −dV peak, Capacity, Cut-off) are hidden: D4 has task, battery type and one current only.
+
+Editing a job row: FUNC edits a working copy (UP / DOWN change it, the rows follow), FUNC short confirms, FUNC long cancels. A confirmed value is saved and sent at once; nothing is sent while it is being chosen.
+
+What reaches the power boards:
+- **D4 (every board, also stock ones):** task, battery type and current of the linked job. The current is the charge current, or the discharge current for the task Discharge. It changes only when a value is confirmed.
+- **D6 (power_fw boards), while linked:** the linked job goes to every slot as its own job. A confirmed change of the task or the battery type is sent with the start flag: running and finished slots stop and start the new job 0.5 s later (like a D4 task change). Any other change (currents, voltages, −dV, capacity) is sent without the start flag. Switching Link On sends the job to every slot without the start flag. Switching Off sends nothing: slots keep the job they have. A slot that shows up later (a board coming online, or after a screen restart) gets the linked job without the start flag, and the screen compares every slot's job with the linked one in each step.
+- **What a D6 without the start flag does** (`power_fw/src/app/job.c`, `job_slot_config`): the power board only stores the values and reports the new gen in `D5` `s[33]`. A running job keeps the values it started with, because they are copied when the job starts. A finished slot stays finished. The new values are used by the slot's next job: the next battery in that slot, or a slot that is idle with a battery in and has now a job to run (it starts 0.5 s later). So a changed current or voltage does not change a charge that is already running; only a changed task or type does, because it is sent with the start flag.
+
+**Slot jobs** (Link slots Off, `power_fw` on the power boards: it sets bit 0 of `D3` byte 23). A FUNC tap on the working screen, or on a tile of the overview, opens the job of that slot:
 
 | Row | Values | Shown for |
 |---|---|---|
-| Job | Charge, Discharge, Analysis, Activation, Cap. Plus, Stop, Menu default | always |
+| Job | Charge, Discharge, Analysis, Activation, Cap. Plus, Stop | always |
 | Battery | the types of the settings menu | every job |
 | Charge to | Li-Ion 3.600–4.200 V, LiHv 3.800–4.350 V, LiFePO4 3.200–3.650 V, NiZn 1.700–1.900 V; 10 mV steps | jobs with a charge, Li types and NiZn |
 | −dV peak | 3–20 mV, default 10 mV | jobs with a charge, NiMH/NiCd and Auto |
@@ -66,13 +79,13 @@ With `power_fw` on the power boards (it sets bit 0 of `D3` byte 23), every slot 
 | Chg current | 0.10–1.50 A, 50 mA steps | jobs with a charge |
 | Dis current | 0.10–1.00 A, 50 mA steps (the power board's limit) | jobs with a discharge |
 
-- A NiMH or NiCd charge has no target voltage: it ends on −ΔV, flat voltage or the capacity cut-off. With the capacity Off, the power board's capacity limit of the type stays. As a backstop the power board also ends it when the loaded voltage stays at 1.65 V for 5 s (1.55 V for slots that follow the menu, as stock).
-- The screen opens with the slot's job, or, if it has none, with the task, type and current of the settings menu and the type's voltages. A new battery type sets that type's voltages.
-- **Start** sends the job (`D6`, protocol doc section 11): the slot stops what it was doing and starts the new job 0.5 s later. It also restarts a finished slot with the same battery.
-- The job stays with the slot: the next battery in that slot gets it too. **Stop** keeps the slot idle (header "Stopped"). **Menu default** gives the slot back to the settings menu.
-- Slots with their own job ignore the menu's Task, Battery Type and Current, and keep running when those change. The menu settings apply to the other slots.
-- The screen keeps the jobs in RAM and sends them again after a power board restart. After a screen restart the slots follow the menu again (running jobs go on).
-- With stock power boards FUNC opens the overview, as before.
+- A NiMH or NiCd charge has no target voltage: it ends on −ΔV, flat voltage or the capacity cut-off. With the capacity Off, the power board's capacity limit of the type stays. As a backstop the power board also ends it when the loaded voltage stays at 1.65 V for 5 s (1.55 V for slots that follow D4, as stock).
+- A charge that starts with the cell above the type's voltage ends at once with finish code 9, "High V" (see "Slot tiles").
+- The screen opens with the slot's job, or, if it has none, with the linked job.
+- **Start** sends the job (`D6`, protocol doc section 11) with the start flag: the slot stops what it was doing and starts the new job 0.5 s later. It also restarts a finished slot with the same battery.
+- The job stays with the slot: the next battery in that slot gets it too. **Stop** keeps the slot idle (header "Stopped").
+- Slots with their own job ignore D4 and keep running when it changes.
+- The screen keeps the jobs in RAM and sends them again after a power board restart. After a screen restart, with Link Off, the slots follow D4 again (running jobs go on); with Link On they get the linked job.
 
 ### Slot tiles (task colours)
 
@@ -87,17 +100,24 @@ With `power_fw` on the power boards (it sets bit 0 of `D3` byte 23), every slot 
 | grey-pink, bars + % | battery present, job not started yet |
 | dark with dashes | no battery |
 
-The header shows the end reason of a finished charge: `Full`, `Full -dV`, `Full flat`, `Over temp`, `Over cap.`, `V drop` (finish codes, protocol doc 5.6).
+The header shows the end reason of a finished charge: `Full`, `Full -dV`, `Full flat`, `Full (mAh)`, `Over temp`, `Over cap.`, `V drop`, `High V` (finish codes, protocol doc 5.6). `High V` (finish code 9, power_fw) means the cell's voltage was already above what the chosen battery type can reach when the charge started, so it was never charged: wrong battery type or a faulty cell. It counts as a fault: the working screen shows `0mAh / Err` in the fault colour and the tile is coral with `!`.
 
 ### Menu tree
 
 ```
 Settings
+  Link slots         Off | On   (default On; "On (stock PB)" and fixed while a stock power board is online)
+  -- only with Link slots On: the linked job, only the rows its task and type use --
+  Job                Charge | Discharge | Analysis | Activation | Cap. Plus   (Cap. Plus only for NiMH/NiCd)
+  Battery            Auto | NiMH | NiCd | Li-Ion | NiZn | LiFePO4 | LiHv   (no Eneloop: it is NiMH)
+  Charge to          Li-Ion, LiHv, LiFePO4, NiZn
+  -dV peak           NiMH, NiCd, Auto
+  Capacity           NiMH, NiCd, Auto: Off | 100 ... 5000 mAh
+  Cut-off            jobs with a discharge
+  Chg current        0.10A ... 1.50A (50 mA steps), jobs with a charge
+  Dis current        0.10A ... 1.00A (the power board caps discharge at 1.0A), jobs with a discharge
+  --
   Channel overview   all slots of all boards
-  Task               Charge | Discharge | Analysis | Activation
-  Battery Type       Auto | NiMH | NiCd | Li-Ion | NiZn | LiFePO4 | LiHv   (no Eneloop: it is NiMH)
-  Current            0.1A ... 1.5A (the power board caps discharge at 1.0A)
-  Capacity Plus      Off | On   (only for NiMH/NiCd with Charge; "N/A" otherwise)
   Input Power Limit  Auto (from the input voltage) | 18W
   Backlight          High | Medium | Low
   Buzzer             High | Medium | Low | Off   (no volume control: the level sets the beep length; default Off)
@@ -110,9 +130,10 @@ Settings
 ```
 
 - **Settings reach the power boards only when confirmed** (FUNC short in the edit). The power boards rewrite their settings flash on every change of task, type, current or budget, so nothing is sent while a value is being chosen.
-- Changing task or battery type aborts the running jobs on every board (power board behaviour); batteries still inserted start again with the new settings.
-- The settings are global: one task, type and current for all slots of all boards that have no job of their own (see "Slot jobs").
-- Capacity Plus sends task code 4 (discharge, then charge) instead of Charge.
+- Changing task or battery type aborts the running jobs on every board (power board behaviour); batteries still inserted start again with the new settings. See "Link slots" for what a change of another value does.
+- The linked job is global: with Link slots On it is every slot's job; with Off it is the job of the slots that have none of their own.
+- The task Cap. Plus is task code 4 (discharge, then charge).
+- The settings blob has version 5 (Link slots and the linked job); an older or invalid blob gives the defaults: Link On, Charge, Auto, 1.0 A charge and discharge, −dV 10 mV, capacity Off.
 - Self Check does not start the power board self-test (`FE` / task 5, protocol doc 9); it only shows what the screen board knows.
 - Input power limit, like the stock firmware: 6.0–10.0 V input 18 W, 10.0–13.0 V 36 W (18 W with the 18W option), anything else 10 W. The band changes only after the voltage has been clearly inside another band (±150 mV) for 1 s, so the budget does not jitter. Budget per board = limit / boards − 500 mW.
 - Self Check shows "fw bootloader" for a power board that answers from its bootloader. Such a board is not polled; the others are.
@@ -227,6 +248,8 @@ All three keys come in on one wire, PB4 (input, pull-up, idle high), as a pulse 
 - The key is taken when two consecutive pulses agree (a bad reading only delays it). A tap too short for that still gives a momentary press of the key read, on its release, like the stock decoder. A jump of two or more levels during a press is a slide: one momentary UP (rising) or DOWN (falling) press, the rest of that touch is ignored.
 - The key is released by a level-0 pulse, or when no pulse has come for 120 ms (a safety timeout the stock code does not have).
 - Debounce, long press and repeat are then done by `src/app/input.c`, like in the simulator.
+- **`input.c` runs from the same 1 kHz tick** (`input_tick()`, called right after `keys_board_tick()` in `SysTick_Handler`), not from the main loop. The main loop draws the LCD straight over SPI, so one iteration can take tens to hundreds of ms, while a FUNC tap is visible on the key lines for only about 80–150 ms: a loop that polls the keys misses it (UP / DOWN are usually held, so they survived). `input_tick()` puts the events into an 8-entry queue (the interrupt writes the head, the main loop's `input_poll()` the tail; a full queue drops the new event) and `app_step()` only takes them out. The simulator calls `input_tick()` once per simulated millisecond, from its single thread.
+- **Debug record:** `g_keys_dbg` (`keys_board.h`) holds the last 32 pulses, each with its high time in ms and what the decoder did with it (pressed, confirmed, bad reading, slide, release, tap, timeout). It shows the real pulse timing of a key that does not react. Read it over SWD while the firmware runs: `tools/screen_keys_state.tcl` (usage in the file; it uses the symbol address of the ELF, `arm-none-eabi-nm -S firmware.elf | grep g_keys_dbg`, written into the script, so check it after a rebuild).
 
 ## Image layout
 

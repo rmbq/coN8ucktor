@@ -14,8 +14,9 @@ int slot_is_done(uint8_t st)
            st == PB_ST_ACTIVATION_DONE || st == PB_ST_CHG_ACT_DONE;
 }
 
-/* Finish codes 3 (over temperature), 4 (over capacity), 8 (voltage drop) are faults */
-static int is_fault_code(uint8_t c) { return c == 3 || c == 4 || c == 8; }
+/* Finish codes 3 (over temperature), 4 (over capacity), 8 (voltage drop) and
+ * 9 (voltage too high at the start of a charge: power_fw) are faults */
+static int is_fault_code(uint8_t c) { return c == 3 || c == 4 || c == 8 || c == 9; }
 
 slot_class_t slot_class(const pb_slot_t *s)
 {
@@ -38,6 +39,7 @@ const char *slot_finish_text(const pb_slot_t *s)
     case 5: return "Full flat";
     case 6: return "Full (mAh)";            /* power_fw: capacity cut-off of a slot job */
     case 8: return "V drop";
+    case 9: return "High V";                /* power_fw: cell above the type's voltage at the start */
     default: return "Done";
     }
 }

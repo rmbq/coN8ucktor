@@ -5,23 +5,28 @@
  *             type, status, capacity / %, time, V / A, IR / temperature,
  *             voltage curve, input voltage / power limit
  *               UP / DOWN    previous / next slot (held: repeats)
- *               FUNC short   the slot's job (power_fw boards); channel
- *                            state overview with stock power boards
+ *               FUNC short   with Link slots Off: the slot's job (power_fw
+ *                            boards). Linked, or with stock power boards:
+ *                            the channel state overview
  *               FUNC long    settings
  *   OVERVIEW  all slots of all boards as tiles (N16/N24 "Overview of
  *             channel state"); also from the settings menu
  *               UP / DOWN    move the cursor
- *               FUNC short   that slot's job (power_fw boards), else show
- *                            that slot on the working screen
+ *               FUNC short   with Link slots Off: that slot's job (power_fw
+ *                            boards). Else show that slot on the working
+ *                            screen
  *               FUNC long    settings
- *   SLOT JOB  job, battery type, charge target, -dV, cut-off, currents of
+ *   SLOT JOB  (Link slots Off) job, battery type, charge target, -dV, cut-off, currents of
  *             one slot (only the values the job uses), Start / Back
  *               UP / DOWN    previous / next row; while editing: change
  *                            the value (numbers: UP = more)
  *               FUNC short   edit the row / confirm the value; on Start:
  *                            send the job, the slot starts it at once
  *               FUNC long    cancel the edit / back to the working screen
- *   SETTINGS  list of items with their values
+ *   SETTINGS  list of items with their values. First "Link slots"; with it
+ *             On, the rows of the linked job follow (job, battery, charge
+ *             target, -dV, capacity, cut-off, currents: only those the
+ *             job uses). The list is rebuilt when they change.
  *               UP / DOWN    previous / next item
  *               FUNC short   edit the value / open the item
  *               FUNC long    back to the working screen

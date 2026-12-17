@@ -20,6 +20,7 @@
 #include <SDL3/SDL.h>
 #include "app.h"
 #include "hal.h"
+#include "input.h"
 #include "pb_sim.h"
 #include "sim.h"
 
@@ -44,6 +45,7 @@ int main(int argc, char **argv)
     int quit = 0, speed_i = 0, vin_i = 1, shot = 0;
     uint8_t keys = 0;
     uint64_t last_frame = 0;
+    uint32_t last_tick;
     (void)argc; (void)argv;
 
     if (!SDL_Init(SDL_INIT_VIDEO)) {
@@ -60,6 +62,7 @@ int main(int argc, char **argv)
     pbsim_init(1);
     sim_set_time((uint32_t)SDL_GetTicks() + 1u);
     app_init();
+    last_tick = (uint32_t)SDL_GetTicks() + 1u;
     title(win);
 
     while (!quit) {
@@ -106,6 +109,10 @@ int main(int argc, char **argv)
         now = (uint32_t)SDL_GetTicks() + 1u;
         sim_set_time(now);
         pbsim_step(now);
+        /* keys: one input_tick() per millisecond, from this thread only (the
+         * board does it from SysTick); a long frame is caught up, up to 100 ms */
+        if ((uint32_t)(now - last_tick) > 100u) last_tick = now - 100u;
+        while (last_tick != now) input_tick(++last_tick);
         app_step();
         if (sim_take_reboot()) app_init();
 

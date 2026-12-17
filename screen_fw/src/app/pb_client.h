@@ -156,6 +156,15 @@ int  pb_job_get(int g, pb_job_t *out);           /* 1 if the slot has its own jo
 /* Sends the job; the slot's running job stops and the new one starts (after
  * 0.5 s with a battery in). Returns 0 if the slot's board cannot take it. */
 int  pb_job_start(int g, const pb_job_t *job);
+/* The same with the start flag as asked. Without it (start = 0) the board
+ * only stores the job: what the slot runs now keeps its values, and the new
+ * ones apply to the slot's next job (protocol doc 11.1). */
+int  pb_job_set(int g, const pb_job_t *job, int start);
+/* The job every slot gets that this screen knows nothing about yet (after a
+ * screen restart, or a board that shows up later), instead of "follow D4".
+ * Sent without the start flag. NULL: none (follow D4). Used while slots are
+ * linked. */
+void pb_set_link_job(const pb_job_t *job);
 int  pb_job_rejected(int g);                     /* the board refused the last job (out of range) */
 
 #endif

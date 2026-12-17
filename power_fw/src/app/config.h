@@ -378,6 +378,10 @@
                                            * jobs keep the type's value. */
 #define CFG_FINISH_CAP_SET         6      /* [own] finish code: the capacity cut-off was reached
                                            * (normal end; the stock codes do not use 6) */
+#define CFG_FINISH_HIGH_V          9      /* [own] finish code: the cell's voltage at the start of a charge was
+                                           * already at or above the target + CFG_OVERVOLT_MV, so nothing was
+                                           * charged (wrong battery type, or a fault). A fault, not "Full".
+                                           * The stock codes do not use 9. */
 #define CFG_CAPS                   0x01   /* D3 byte 23 (stock: 0): bit 0 = D6 per-slot jobs */
 
 /* ======================================================================== */
@@ -390,6 +394,6 @@
 /* ======================================================================== */
 /* Identity                                                                 */
 /* ======================================================================== */
-#define CFG_VERSION_BYTES          { 0x00, 0x02, 0x00, 0x00 }   /* [own] 0.2.0.0: per-slot jobs (D6) */
+#define CFG_VERSION_BYTES          { 0x00, 0x02, 0x01, 0x00 }   /* [own] 0.2.1.0: finish code 9 (voltage too high at start); 0.2.0.0: per-slot jobs (D6) */
 
 #endif /* CONFIG_H */

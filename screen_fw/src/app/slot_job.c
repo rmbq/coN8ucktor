@@ -28,7 +28,7 @@ static const lim_t LIM[10] = {
 
 static const uint8_t TASK_LIST[] = {
     PB_TASK_CHARGE, PB_TASK_DISCHARGE, PB_TASK_ANALYSIS, PB_TASK_ACTIVATION,
-    PB_TASK_CHARGE_ACTIVATION, PB_JOB_NONE, PB_JOB_GLOBAL,
+    PB_TASK_CHARGE_ACTIVATION, PB_JOB_NONE,
 };
 #define N_TASK_LIST ((int)(sizeof TASK_LIST / sizeof TASK_LIST[0]))
 
@@ -39,6 +39,17 @@ static int has_dis(uint8_t t) { return t == PB_TASK_DISCHARGE || t == PB_TASK_AC
                                        t == PB_TASK_ANALYSIS || t == PB_TASK_CHARGE_ACTIVATION; }
 static int is_ni(uint8_t type) { return type >= 6 && type <= 9; }
 static int wrap(int v, int d, int n) { return ((v + d) % n + n) % n; }
+static int is_ni_cap_plus(uint8_t type) { return type == 9 || type == 8; }        /* NiMH, NiCd */
+
+/* Is the task on offer in the Job row of this list for this job? */
+static int task_offered(uint8_t task, const pb_job_t *j, sj_list_t list)
+{
+    if (list == SJ_LIST_LINKED) {
+        if (task == PB_JOB_NONE) return 0;
+        if (task == PB_TASK_CHARGE_ACTIVATION) return is_ni_cap_plus(j->type);
+    }
+    return 1;
+}
 
 static uint16_t clamp(int v, unsigned lo, unsigned hi)
 {
@@ -53,16 +64,35 @@ static void type_defaults(pb_job_t *j)
     j->cut_mv = lim(j->type)->cut_def;
 }
 
+void sj_default(pb_job_t *j)
+{
+    memset(j, 0, sizeof *j);
+    j->task = PB_TASK_CHARGE;
+    j->type = 0;                             /* Auto: no voltages of its own */
+    j->dv_mv = SJ_DV_DEFAULT;
+    j->chg_ma = 1000;
+    j->dis_ma = 1000;
+}
+
+int sj_valid(const pb_job_t *j)
+{
+    const lim_t *l;
+    int known = 0;
+    for (int i = 0; i < N_BATT_TYPES; i++) if (BATT_TYPES[i].value == j->type) known = 1;
+    if (j->task > PB_TASK_CHARGE_ACTIVATION || !known) return 0;
+    l = lim(j->type);
+    if (l->chg_max ? (j->chg_mv < l->chg_min || j->chg_mv > l->chg_max) : j->chg_mv != 0) return 0;
+    if (l->cut_max ? (j->cut_mv < l->cut_min || j->cut_mv > l->cut_max) : j->cut_mv != 0) return 0;
+    if (j->dv_mv < SJ_DV_MIN || j->dv_mv > SJ_DV_MAX) return 0;
+    if (j->cap_mah && (j->cap_mah < SJ_CAP_MIN || j->cap_mah > SJ_CAP_MAX)) return 0;
+    if (j->chg_ma < SJ_CHG_MA_MIN || j->chg_ma > SJ_CHG_MA_MAX) return 0;
+    if (j->dis_ma < SJ_DIS_MA_MIN || j->dis_ma > SJ_DIS_MA_MAX) return 0;
+    return 1;
+}
+
 void sj_init(pb_job_t *j, int g)
 {
-    if (!pb_job_get(g, j)) {
-        uint16_t ma = settings_current_ma();
-        memset(j, 0, sizeof *j);
-        j->task = settings_task_code();
-        j->type = settings_type_code();
-        j->chg_ma = clamp(ma, SJ_CHG_MA_MIN, SJ_CHG_MA_MAX);
-        j->dis_ma = clamp(ma, SJ_DIS_MA_MIN, SJ_DIS_MA_MAX);
-    }
+    if (!pb_job_get(g, j)) *j = g_set.job;
     if (!j->chg_mv) j->chg_mv = lim(j->type)->chg_def;
     if (!j->cut_mv) j->cut_mv = lim(j->type)->cut_def;
     if (!j->dv_mv) j->dv_mv = SJ_DV_DEFAULT;
@@ -88,14 +118,32 @@ int sj_rows(const pb_job_t *j, uint8_t rows[SJ_ROW_COUNT])
     return n;
 }
 
-void sj_step(pb_job_t *j, int row, int dir)
+int sj_menu_rows(const pb_job_t *j, int d4_only, uint8_t rows[SJ_ROW_COUNT])
+{
+    uint8_t all[SJ_ROW_COUNT];
+    int n = 0, total = sj_rows(j, all);
+    for (int i = 0; i < total; i++) {
+        uint8_t r = all[i];
+        if (r == SJ_START || r == SJ_BACK) continue;
+        if (d4_only && (r == SJ_CHG_V || r == SJ_DV || r == SJ_CAP || r == SJ_CUT_V)) continue;
+        rows[n++] = r;
+    }
+    return n;
+}
+
+void sj_step(pb_job_t *j, int row, int dir, sj_list_t list)
 {
     const lim_t *l = lim(j->type);
     switch (row) {
     case SJ_TASK: {
         int i = 0;
         while (i < N_TASK_LIST && TASK_LIST[i] != j->task) i++;
-        j->task = TASK_LIST[wrap(i < N_TASK_LIST ? i : 0, -dir, N_TASK_LIST)];
+        if (i >= N_TASK_LIST) i = 0;
+        for (int n = 0; n < N_TASK_LIST; n++) {          /* the next task that is on offer */
+            i = wrap(i, -dir, N_TASK_LIST);
+            if (task_offered(TASK_LIST[i], j, list)) break;
+        }
+        j->task = TASK_LIST[i];
         break;
     }
     case SJ_TYPE: {
@@ -103,6 +151,7 @@ void sj_step(pb_job_t *j, int row, int dir)
         while (i < N_BATT_TYPES && BATT_TYPES[i].value != j->type) i++;
         j->type = (uint8_t)BATT_TYPES[wrap(i < N_BATT_TYPES ? i : 0, -dir, N_BATT_TYPES)].value;
         type_defaults(j);
+        if (!task_offered(j->task, j, list)) j->task = PB_TASK_CHARGE;     /* Cap. Plus needs NiMH / NiCd */
         break;
     }
     case SJ_CHG_V: j->chg_mv = clamp(j->chg_mv + dir * (int)CHG_STEP, l->chg_min, l->chg_max); break;
@@ -128,7 +177,6 @@ const char *sj_task_name(uint8_t task)
     case PB_TASK_ACTIVATION:        return "Activation";
     case PB_TASK_CHARGE_ACTIVATION: return "Cap. Plus";
     case PB_JOB_NONE:               return "Stop";
-    case PB_JOB_GLOBAL:             return "Menu default";
     default:                        return "?";
     }
 }

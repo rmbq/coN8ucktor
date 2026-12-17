@@ -98,6 +98,7 @@ void app_step(void)
         cfg.budget_mw = s_budget_mw;
         pb_set_config(&cfg);
     }
+    settings_link_sync();            /* linked slots: every slot's job follows the linked job */
     pb_step();
 
     ui_step();

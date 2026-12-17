@@ -9,7 +9,7 @@
 #define DT CFG_JOB_TICK_MS
 
 enum { RUN_START = 0, RUN_ON = 1, RUN_STOP = 2 };
-enum { FLAG_NOBAT = 1, FLAG_TEMP = 4, FLAG_CAP = 8, FLAG_PEAK = 0x10 };
+enum { FLAG_NOBAT = 1, FLAG_TEMP = 4, FLAG_CAP = 8, FLAG_PEAK = 0x10, FLAG_HIGHV = 0x20 };
 
 typedef struct {
     uint32_t count;
@@ -36,6 +36,7 @@ typedef struct {
     int32_t  i_ma;
     /* outputs */
     uint8_t  soc, finish, done, taper, cv, chem_det, ratchet;
+    uint8_t  chg_new;         /* a charge phase began and its first step has not run yet */
     int32_t  i_set;           /* commanded current, negative = discharge */
     uint16_t cmd_ma;
     int32_t  p_mw;
@@ -180,6 +181,7 @@ static void begin_charge(job_t *c, unsigned slot, uint8_t type)
     c->chem_det = 0;
     c->v_peak = 0;
     c->cv = 0; c->done = 0; c->finish = 0; c->taper = 0;
+    c->chg_new = 1;
     c->lim_temp = c->lim_cv = CFG_I_CHG_MAX_MA;
     c->t_derate = c->t_cv = c->t_peak = c->t_vmax = c->t_holdoff = c->t_flat = 0;
     c->flat_n = c->flat_i = 0;
@@ -277,12 +279,35 @@ static int cap_exceeded(const job_t *c, unsigned pct)
     return (int32_t)(lim * pct / 100u) < c->mah;
 }
 
+/* [own] A cell whose voltage is above anything this chemistry can reach was
+ * never charged: it is the wrong type, or faulty. Checked once, on the first
+ * step of a charge phase, with the rest voltage measured before any charge
+ * current flowed (the stage is only just commanded), so a voltage rise under
+ * load later in the charge cannot trip it. Ends with finish code 9, not 1:
+ * "Full" would claim a charge that never happened. The in-charge overvoltage
+ * rules below (finish 1) are for a charge that has run. */
+static int high_at_start(job_t *c, unsigned slot, uint32_t v)
+{
+    /* Measured against the chemistry's own maximum, not a lower target a slot
+     * job may set: a cell already above a chosen lower target is simply full
+     * (the rules below end it with code 1). */
+    uint32_t max = chem_get(c->type_use)->charge_mv;
+    if (c->v_tgt > max) max = c->v_tgt;
+    if (!c->chg_new) return 0;
+    c->chg_new = 0;
+    if (v < max + CFG_OVERVOLT_MV) return 0;
+    c->flags |= FLAG_HIGHV;
+    finish(c, slot, CFG_FINISH_HIGH_V);
+    return 1;
+}
+
 /* ---- Li CC/CV [V Charge_CCCV 0x4718] ------------------------------------ */
 static void charge_cccv(job_t *c, unsigned slot)
 {
     uint32_t v = c->v_rest;
 
     if (c->done) { stage_command(slot, STG_OFF, 0); return; }
+    if (high_at_start(c, slot, v)) return;
     if (!c->chem_det) c->chem_det = detect_update(&c->det, c->v_rest);
 
     charge_derate(c, slot, CFG_T_HOT_MS_LI);
@@ -365,6 +390,7 @@ static void charge_ni(job_t *c, unsigned slot)
     uint32_t dv = c->p_dv ? c->p_dv : CFG_NI_DV_MV;
     uint32_t dv_low = CFG_NI_DV_LOW_MV * dv / CFG_NI_DV_MV;   /* the low-voltage rule scales with it */
     if (c->done) return;
+    if (high_at_start(c, slot, v)) return;
 
     c->t_holdoff += DT;
     if (c->t_holdoff >= CFG_NI_HOLDOFF_MS) {
@@ -437,8 +463,13 @@ static void charge_auto(job_t *c, unsigned slot)
     if (c->auto_det == 0) {
         if (c->v_rest < CFG_AUTO_LI_MIN_MV) {
             if (c->v_rest >= chem_get(9)->charge_mv + CFG_AUTO_NI_MARGIN_MV) {
+                /* Unknown: above any NiMH, below any Li cell. The stock firmware ends
+                 * this with code 1 ("Full"). Here it is code 9 on purpose: nothing
+                 * was charged, and "Full" would be wrong. */
                 c->auto_det = 6; c->type_use = 6;
-                finish(c, slot, 1);
+                c->chg_new = 0;
+                c->flags |= FLAG_HIGHV;
+                finish(c, slot, CFG_FINISH_HIGH_V);
                 return;
             }
             c->auto_det = 9;
@@ -804,7 +835,8 @@ static void process_slot(job_t *c, unsigned slot)
     default: break;
     }
     if (c->flags) {
-        if (c->task == 2) c->jstate = 14;           /* [own] the stock job stays "running" forever */
+        if (c->flags & FLAG_HIGHV) c->jstate = 4;   /* [own] the finish code shows only in state 4, for every task */
+        else if (c->task == 2) c->jstate = 14;           /* [own] the stock job stays "running" forever */
         else if (c->task == 3) c->jstate = 12;
         else if (c->task == 4) c->jstate = 16;
         else if (c->task == 1 && c->jstate == 5) c->jstate = 6;

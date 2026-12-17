@@ -35,10 +35,33 @@ typedef enum {
 #define SJ_CAP_STEP    100u
 #define SJ_ROWS_MAX    9          /* most rows one job shows */
 
+/* Which tasks the Job row offers, and with it how a new type is handled.
+ *   SJ_LIST_SLOT    the slot job editor (link off): Charge, Discharge, Analysis,
+ *                   Activation, Cap. Plus, Stop
+ *   SJ_LIST_LINKED  the settings menu (link on): the same without Stop, and
+ *                   Cap. Plus only for NiMH and NiCd; a type that is neither
+ *                   turns Cap. Plus back into Charge
+ * "Menu default" is never offered: with link on there are no per-slot jobs,
+ * with link off there is no menu job to follow. */
+typedef enum { SJ_LIST_SLOT, SJ_LIST_LINKED } sj_list_t;
+
 /* The job the screen starts from for slot g: its own job if it has one,
- * else one made from the settings menu (task, type, current). Voltages that
- * are not set get the type's defaults, so every value can be shown. */
+ * else the linked job of the settings. Voltages that are not set get the
+ * type's defaults, so every value can be shown. */
 void sj_init(pb_job_t *j, int g);
+
+/* The job of a factory-fresh charger: Charge, Auto, 1.0 A charge and
+ * discharge, -dV 10 mV, capacity cut-off off. */
+void sj_default(pb_job_t *j);
+
+/* 1 if every value of the job is in the range sj_step can produce (a job as
+ * stored in the settings: task 0..4, a known type, voltages of that type). */
+int  sj_valid(const pb_job_t *j);
+
+/* Rows the settings menu shows for a linked job: sj_rows() without Start and
+ * Back. d4_only: no power board takes per-slot jobs, so the rows D4 cannot
+ * carry (Charge to, -dV peak, Capacity, Cut-off) are left out. */
+int  sj_menu_rows(const pb_job_t *j, int d4_only, uint8_t rows[SJ_ROW_COUNT]);
 
 /* Visible rows of a job, in order; returns their number. */
 int  sj_rows(const pb_job_t *j, uint8_t rows[SJ_ROW_COUNT]);
@@ -46,7 +69,7 @@ int  sj_rows(const pb_job_t *j, uint8_t rows[SJ_ROW_COUNT]);
 /* Change the value of a row by one step. dir +1 = UP. Numbers go up with
  * UP; the task and type lists go to the previous entry with UP, as in the
  * settings menu. A new type sets that type's voltages. */
-void sj_step(pb_job_t *j, int row, int dir);
+void sj_step(pb_job_t *j, int row, int dir, sj_list_t list);
 
 const char *sj_row_name(int row);
 void        sj_row_value(const pb_job_t *j, int row, char *b, size_t n);

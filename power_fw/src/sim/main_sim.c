@@ -330,6 +330,32 @@ static void sc_overtemp(void)
            (unsigned)(sim_now() - t0), (int8_t)S(slot, 4));
 }
 
+/* A cell far above the type's voltage at the start of a charge was never
+ * charged: finish code 9 (voltage too high), not 1 ("Full"), with nothing
+ * counted. Here a Li-Ion cell (3.7 V) under a NiMH charge, with D4 and with a
+ * slot job. */
+static int send_d6(int slot, int gen, int flags, int task, int type, int chg, int dv, int cut, int ichg, int idis);
+
+static void sc_high_v_start(void)
+{
+    int ok, slot = 2, st;
+    begin();
+    g_type = 9;
+    sim_cell_set((unsigned)slot, CELL_LIION, 2000, 0.5, 100);
+    ok = until_state(slot, 4, 4, 10000);
+    trace("D4", slot);
+    report("high voltage at start (D4) finish 9", ok && S(slot, 6) == 9 && s32(slot, 23) == 0,
+           "state=%d finish=%d cap=%d mAh V=%d", S(slot, 1), S(slot, 6), s32(slot, 23), u16(slot, 7));
+    begin();
+    g_type = 2;
+    st = send_d6(3, 1, JOB_FLAG_START, 0, 9, 0, 10, 0, 1000, 500);
+    sim_cell_set(3, CELL_LIION, 2000, 0.5, 100);
+    ok = until_state(3, 4, 4, 10000);
+    trace("slot job", 3);
+    report("high voltage at start (slot job)", st == 0 && ok && S(3, 6) == 9 && s32(3, 23) == 0,
+           "D7 %d state=%d finish=%d cap=%d mAh", st, S(3, 1), S(3, 6), s32(3, 23));
+}
+
 static void sc_caplimit(void)
 {
     int ok, slot = 6;
@@ -895,6 +921,7 @@ int main(int argc, char **argv)
     RUN(sc_removal);
     RUN(sc_overtemp);
     RUN(sc_caplimit);
+    RUN(sc_high_v_start);
     RUN(sc_undervoltage);
     RUN(sc_fe_ac_f0);
     RUN(sc_task5);

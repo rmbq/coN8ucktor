@@ -30,74 +30,112 @@ wait 6000
 screenshot sim_out/06_main_done.bmp
 hot 1
 wait 1500
-# FUNC on a slot: its job (power_fw boards)
-key func
-wait 300
-screenshot sim_out/07a_slot_job.bmp
-key func
-key down
-key func
-key down
-key down
-wait 200
-screenshot sim_out/07b_slot_job_discharge.bmp
-key long
-# the overview is in the settings menu (first item)
-key long
+# Link slots is On by default: all slots share one job, so FUNC on a slot
+# opens the overview, and FUNC on a tile goes back to the working screen
 key func
 wait 300
 screenshot sim_out/07_overview.bmp
-key up
-key up
 key func
-key long
 wait 300
 screenshot sim_out/08_main_fault.bmp
+# settings, Link On, Charge + Auto: the rows of the linked job follow
 key long
 wait 300
-screenshot sim_out/09_menu_page1.bmp
+screenshot sim_out/09_menu_link_on.bmp
+key down
 key down
 key func
 key down
 wait 200
-screenshot sim_out/10_menu_edit_task.bmp
+screenshot sim_out/10_menu_edit_battery.bmp
+# Charge + NiMH: -dV peak and Capacity
 key func
-wait 200
-screenshot sim_out/11_menu_task_set.bmp
-key long
 wait 300
+screenshot sim_out/11_menu_link_on_nimh.bmp
+key long
+# a cell above the NiMH voltage: the charge ends at once with "High V"
+speed 1
+insert 4 nizn 100
+wait 2500
+speed 120
+screenshot sim_out/12_main_high_v.bmp
+# Charge + Li-Ion: Charge to
+key long
+key func
+key down
+key down
+key func
+wait 300
+screenshot sim_out/13_menu_link_on_liion.bmp
+key down
+key down
+key down
+key down
+key down
+key down
+wait 300
+screenshot sim_out/14_menu_link_on_scrolled.bmp
+# Link Off: the job rows go, every slot has its own job
+key up
+key up
+key up
+key up
+key up
+key up
+key up
+key up
+key func
+key up
+wait 200
+screenshot sim_out/15_menu_edit_link.bmp
+key func
+wait 300
+screenshot sim_out/16_menu_link_off.bmp
+key long
+# FUNC on a slot: its own job (no "Menu default" in the list)
+key func
+wait 300
+screenshot sim_out/17_slot_job.bmp
+key func
+key down
+key func
+key down
+key down
+wait 200
+screenshot sim_out/18_slot_job_discharge.bmp
+key long
 insert 7 nimh 90
 wait 4000
-screenshot sim_out/12_main_discharging.bmp
+screenshot sim_out/19_main_slot7_inserted.bmp
 key long
 key up
 key up
 wait 200
-screenshot sim_out/13_menu_page2.bmp
+screenshot sim_out/20_menu_page2.bmp
 key up
 key up
 key func
 wait 300
-screenshot sim_out/14_about.bmp
+screenshot sim_out/21_about.bmp
 key func
 key up
 key func
 wait 600
-screenshot sim_out/15_selfcheck.bmp
+screenshot sim_out/22_selfcheck.bmp
 key func
 key down
 key down
 key func
 wait 300
-screenshot sim_out/16_reboot_confirm.bmp
+screenshot sim_out/23_reboot_confirm.bmp
 key down
 wait 200
-screenshot sim_out/17_reboot_selected.bmp
+screenshot sim_out/24_reboot_selected.bmp
 key func
 wait 100
-screenshot sim_out/18_rebooting.bmp
+screenshot sim_out/25_rebooting.bmp
 wait 2000
-screenshot sim_out/19_after_reboot.bmp
+screenshot sim_out/26_after_reboot.bmp
 boards 3
 insert 9 liion 30
 insert 12 nimh 50
@@ -107,7 +145,7 @@ wait 4000
 key long
 key func
 wait 300
-screenshot sim_out/20_overview_3boards.bmp
+screenshot sim_out/27_overview_3boards.bmp
 key down
 key down
 key down
@@ -117,8 +155,8 @@ key down
 key down
 key down
 wait 300
-screenshot sim_out/21_overview_cursor_slot9.bmp
+screenshot sim_out/28_overview_cursor_slot9.bmp
 key func
 key long
 wait 300
-screenshot sim_out/22_main_board2.bmp
+screenshot sim_out/29_main_board2.bmp

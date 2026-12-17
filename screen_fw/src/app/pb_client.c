@@ -54,6 +54,8 @@ typedef struct {
 } job_slot_t;
 static job_slot_t s_jobs[PB_MAX_BOARDS * PB_SLOTS];
 static uint8_t    s_jslot;            /* slot of the D6 in flight */
+static pb_job_t   s_link_job;         /* job for slots not known yet, see pb_set_link_job */
+static uint8_t    s_link_valid;
 
 static void send(uint8_t dst, const uint8_t *data, uint8_t len)
 {
@@ -114,7 +116,8 @@ static uint8_t next_gen(uint8_t g) { return (uint8_t)(g == 255u ? 1u : g + 1u); 
 
 /* Slot of board b whose job must be sent, -1 if none. A slot the board
  * reports a job for, which this screen does not know (it restarted), is
- * set back to the global settings, without stopping what runs there. */
+ * set back to the global settings (or the linked job), without stopping what
+ * runs there. */
 static int job_pick(uint8_t b)
 {
     const pb_board_t *pb = &s_st.board[b];
@@ -124,8 +127,12 @@ static int job_pick(uint8_t b)
         const pb_slot_t *s = &pb->slot[k];
         if (!s->valid || js->rejected || js->gen == s->job_gen) continue;
         if (js->gen == 0) {
-            memset(&js->job, 0, sizeof js->job);
-            js->job.task = PB_JOB_GLOBAL;
+            if (s_link_valid) {
+                js->job = s_link_job;           /* linked slots: the shared job, not "follow D4" */
+            } else {
+                memset(&js->job, 0, sizeof js->job);
+                js->job.task = PB_JOB_GLOBAL;
+            }
             js->gen = next_gen(s->job_gen);
             js->start = 0;
         }
@@ -401,6 +408,7 @@ void pb_init(void)
     memset(&s_st, 0, sizeof s_st);
     memset(&s_rx, 0, sizeof s_rx);
     memset(s_jobs, 0, sizeof s_jobs);
+    s_link_valid = 0;
     s_rx.my_addr = LINK_ADDR_HOST;
     s_cfg.task = PB_TASK_CHARGE;
     s_cfg.type = 0;
@@ -433,7 +441,15 @@ int pb_job_get(int g, pb_job_t *out)
     return 1;
 }
 
-int pb_job_start(int g, const pb_job_t *job)
+int pb_job_start(int g, const pb_job_t *job) { return pb_job_set(g, job, 1); }
+
+void pb_set_link_job(const pb_job_t *job)
+{
+    if (job) s_link_job = *job;
+    s_link_valid = job != 0;
+}
+
+int pb_job_set(int g, const pb_job_t *job, int start)
 {
     job_slot_t *js;
     uint8_t gen;
@@ -443,7 +459,8 @@ int pb_job_start(int g, const pb_job_t *job)
     if (gen == js->gen) gen = next_gen(gen);
     js->job = *job;
     js->gen = gen;
-    js->start = 1;
+    if (js->rejected) js->start = 0;                 /* a refused job's restart was never done */
+    js->start = (uint8_t)(js->start || start);       /* a restart not acknowledged yet is not lost */
     js->rejected = 0;
     return 1;
 }

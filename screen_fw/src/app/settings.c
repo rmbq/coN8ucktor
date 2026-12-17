@@ -3,16 +3,7 @@
 #include "hal.h"
 #include "pb_client.h"
 #include "settings.h"
-
-/* Tasks in the N8 manual's order, with their power board codes (protocol doc 5.3).
- * Capacity Plus turns Charge into code 4 (settings_task_code). */
-const option_t TASKS[] = {
-    { "Charge",     PB_TASK_CHARGE     },
-    { "Discharge",  PB_TASK_DISCHARGE  },
-    { "Analysis",   PB_TASK_ANALYSIS   },
-    { "Activation", PB_TASK_ACTIVATION },
-};
-const int N_TASKS = sizeof TASKS / sizeof TASKS[0];
+#include "slot_job.h"
 
 /* Battery types in the stock screen menu order (Charger_ModeToSlaveMode) with
  * their power board codes (protocol doc 5.4). Eneloop (code 7) is not offered:
@@ -22,15 +13,6 @@ const option_t BATT_TYPES[] = {
     { "Li-Ion",  2 }, { "NiZn",   5 }, { "LiFePO4", 3 }, { "LiHv",    1 },
 };
 const int N_BATT_TYPES = sizeof BATT_TYPES / sizeof BATT_TYPES[0];
-
-/* N8: charge 0.1-1.5 A, discharge 0.1-1.0 A per slot; the power board caps
- * the discharge current at 1.0 A itself. */
-const option_t CURRENTS_MA[] = {
-    { "0.1A", 100 }, { "0.2A", 200 }, { "0.3A", 300 }, { "0.4A", 400 }, { "0.5A", 500 },
-    { "0.6A", 600 }, { "0.7A", 700 }, { "0.8A", 800 }, { "1.0A", 1000 }, { "1.2A", 1200 },
-    { "1.5A", 1500 },
-};
-const int N_CURRENTS = sizeof CURRENTS_MA / sizeof CURRENTS_MA[0];
 
 const option_t ON_OFF[] = { { "Off", 0 }, { "On", 1 } };
 const int N_ON_OFF = 2;
@@ -52,7 +34,8 @@ const int N_LANGUAGES = sizeof LANGUAGES / sizeof LANGUAGES[0];
 settings_t g_set;
 
 #define SETTINGS_MAGIC 0x5343u   /* "CS" */
-#define SETTINGS_VER   4u       /* 3: buzzer default changed to Off; 4: Eneloop removed from the types */
+#define SETTINGS_VER   5u       /* 3: buzzer default changed to Off; 4: Eneloop removed from the types;
+                                 * 5: Link slots and the linked job replace task, type, current, Capacity Plus */
 
 typedef struct {
     uint16_t   magic;
@@ -72,9 +55,8 @@ static uint8_t sum8(const settings_t *s)
 static void defaults(void)
 {
     memset(&g_set, 0, sizeof g_set);
-    g_set.task = 0;           /* Charge */
-    g_set.type = 0;           /* Auto */
-    g_set.current = 8;        /* 1.0 A */
+    g_set.link = 1;           /* On, like the stock charger */
+    sj_default(&g_set.job);   /* Charge, Auto, 1.0 A both ways, -dV 10 mV, capacity cut-off Off */
     g_set.backlight = 0;      /* High */
     g_set.buzzer = 3;         /* Off */
 }
@@ -85,8 +67,7 @@ void settings_load(void)
     defaults();
     if (!hal_settings_load(&b, sizeof b)) return;
     if (b.magic != SETTINGS_MAGIC || b.version != SETTINGS_VER || b.sum != sum8(&b.s)) return;
-    if (b.s.task >= N_TASKS || b.s.type >= N_BATT_TYPES || b.s.current >= N_CURRENTS ||
-        b.s.cap_plus >= N_ON_OFF || b.s.power_limit >= N_POWER_LIMITS ||
+    if (b.s.link >= N_ON_OFF || !sj_valid(&b.s.job) || b.s.power_limit >= N_POWER_LIMITS ||
         b.s.backlight >= N_BACKLIGHTS || b.s.buzzer >= N_BUZZERS || b.s.language >= N_LANGUAGES)
         return;
     g_set = b.s;
@@ -103,20 +84,66 @@ void settings_save(void)
     hal_settings_save(&b, sizeof b);
 }
 
-int settings_cap_plus_allowed(const settings_t *s)
+int settings_link_forced(void)
 {
-    uint16_t t = BATT_TYPES[s->type].value;
-    return TASKS[s->task].value == PB_TASK_CHARGE && (t == 9 || t == 8);
+    const pb_state_t *st = pb_state();
+    for (int i = 0; i < st->board_count; i++)
+        if (st->board[i].in_app && !(st->board[i].caps & PB_CAP_SLOT_JOBS)) return 1;
+    return 0;
 }
 
-uint8_t settings_task_code(void)
+int settings_linked(void) { return g_set.link || settings_link_forced(); }
+
+int settings_d4_only(void)
 {
-    uint8_t t = (uint8_t)TASKS[g_set.task].value;
-    return (g_set.cap_plus && settings_cap_plus_allowed(&g_set)) ? PB_TASK_CHARGE_ACTIVATION : t;
+    const pb_state_t *st = pb_state();
+    int online = 0;
+    for (int i = 0; i < st->board_count; i++) {
+        if (!st->board[i].in_app) continue;
+        if (st->board[i].caps & PB_CAP_SLOT_JOBS) return 0;
+        online = 1;
+    }
+    return online;               /* nothing online: nothing known, show everything */
 }
 
-uint8_t  settings_type_code(void)  { return (uint8_t)BATT_TYPES[g_set.type].value; }
-uint16_t settings_current_ma(void) { return CURRENTS_MA[g_set.current].value; }
+void settings_linked_job(pb_job_t *j)
+{
+    *j = g_set.job;
+    sj_finish(j);
+}
+
+void settings_apply_linked(int start)
+{
+    pb_job_t j;
+    settings_linked_job(&j);
+    for (int g = 0; g < PB_MAX_BOARDS * PB_SLOTS; g++)
+        if (pb_job_supported(g)) pb_job_set(g, &j, start);
+}
+
+static int job_same(const pb_job_t *a, const pb_job_t *b)      /* not memcmp: padding */
+{
+    return a->task == b->task && a->type == b->type && a->dv_mv == b->dv_mv && a->chg_mv == b->chg_mv &&
+           a->cut_mv == b->cut_mv && a->chg_ma == b->chg_ma && a->dis_ma == b->dis_ma && a->cap_mah == b->cap_mah;
+}
+
+void settings_link_sync(void)
+{
+    pb_job_t j, cur;
+    if (!settings_linked()) { pb_set_link_job(0); return; }
+    settings_linked_job(&j);
+    pb_set_link_job(&j);            /* slots the board already runs a job for, when this screen restarted */
+    for (int g = 0; g < PB_MAX_BOARDS * PB_SLOTS; g++)
+        if (pb_job_supported(g) && (!pb_job_get(g, &cur) || !job_same(&cur, &j)))
+            pb_job_set(g, &j, 0);
+}
+
+/* D4 carries one current: the charge current, except for a plain discharge */
+uint8_t  settings_task_code(void)  { return g_set.job.task; }
+uint8_t  settings_type_code(void)  { return g_set.job.type; }
+uint16_t settings_current_ma(void)
+{
+    return g_set.job.task == PB_TASK_DISCHARGE ? g_set.job.dis_ma : g_set.job.chg_ma;
+}
 
 const char *batt_type_name(uint8_t code)
 {

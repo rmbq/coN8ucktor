@@ -28,6 +28,10 @@
  *   power      the board budget is shared by the running slots; each slot
  *              also limits its current to budget / voltage
  *   over-temperature (>= 61 C) stops a charge with finish code 3
+ *   a cell whose voltage is already above the type's charge voltage + 100 mV
+ *              when a charge starts is not charged: finish code 9 (power_fw
+ *              CFG_FINISH_HIGH_V). With type Auto a cell between NiMH and Li
+ *              voltage ends the same way (the stock board says code 1).
  *
  * Bootloader (docs/power_board_bootloader.md; the real one is not analysed,
  * so this follows what the stock screen firmware expects of it):
@@ -158,11 +162,34 @@ static void reset_job(cell_t *c)
     c->cap_ctr = c->e_ctr = c->job_s = 0;
 }
 
+/* power_fw: the rest voltage at the start of a charge phase is already at or
+ * above the target + 100 mV (CFG_OVERVOLT_MV): nothing was ever charged, so
+ * the end is code 9, not "Full" */
+static int high_at_start(const board_t *b, const cell_t *c)
+{
+    double o = ocv(c->chem, c->soc), full, cut;
+    limits(c->type_used, &full, &cut);
+    if (!eff_type(b, c) && !is_li(c->chem)) return o >= 1570.0;      /* Auto: unknown band */
+    if (own(b, c) && c->type_used >= 6 && full < 1650.0) full = 1650.0;   /* power_fw slot job voltage stop */
+    return o >= full + 100.0;
+}
+
+static void high_end(cell_t *c, int done_state)
+{
+    c->state = done_state;
+    c->finish = 9;
+    c->i_ma = 0;
+    c->cv = 0;
+}
+
 static void start_job(board_t *b, cell_t *c)
 {
+    job_t j;
     reset_job(c);
-    c->state = job_of(eff_task(b, c)).run;
+    j = job_of(eff_task(b, c));
+    c->state = j.run;
     c->type_used = eff_type(b, c) ? eff_type(b, c) : (is_li(c->chem) ? 4 : 6);
+    if (j.phases[0] == 'C' && high_at_start(b, c)) high_end(c, 4);
 }
 
 static void end_phase(board_t *b, cell_t *c, int finish)
@@ -173,6 +200,7 @@ static void end_phase(board_t *b, cell_t *c, int finish)
     if (c->state == j.run && j.phases[c->phase + 1]) {
         c->phase++;
         c->cap_ctr = c->e_ctr = 0;
+        if (j.phases[c->phase] == 'C' && high_at_start(b, c)) high_end(c, 4);
         return;
     }
     c->state = j.done;

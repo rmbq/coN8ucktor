@@ -51,12 +51,20 @@ static uint16_t s_beep_ms;
 static uint8_t  s_reboot_drawn;
 static uint8_t  s_upd_phase;     /* last seen power board update phase */
 
-/* settings menu */
-enum { MI_OVERVIEW, MI_TASK, MI_TYPE, MI_CURRENT, MI_CAPPLUS, MI_LIMIT, MI_BACKLIGHT, MI_BUZZER,
-       MI_LANGUAGE, MI_SELFCHECK, MI_ABOUT, MI_PBUPDATE, MI_REBOOT, MI_BACK, MI_COUNT };
+/* Settings menu. The list of visible items is rebuilt when link, task or
+ * type change (menu_update), so there is no fixed item count. An item is a
+ * MI_* id, or MI_JOB | row for a row of the linked job (sj_row_t). */
+enum { MI_LINK, MI_OVERVIEW, MI_LIMIT, MI_BACKLIGHT, MI_BUZZER, MI_LANGUAGE, MI_SELFCHECK, MI_ABOUT,
+       MI_PBUPDATE, MI_REBOOT, MI_BACK, MI_COUNT };
+#define MI_JOB    0x80u
 #define MENU_ROWS 7
-static int     s_mcur, s_mtop;
+#define MENU_MAX  28
+static uint8_t s_mitem[MENU_MAX];        /* the visible items, in order */
+static int     s_mn;
+static int     s_mcur, s_mtop;           /* cursor and first visible row, as indexes into s_mitem */
 static uint8_t s_editing, s_edit_val;
+static pb_job_t s_mjob;                  /* the linked job while one of its rows is edited */
+static int      s_mdrawn_top = -1, s_mdrawn_cur = -1;
 static uint8_t s_confirm_btn;
 
 /* slot job screen */
@@ -347,7 +355,8 @@ static void main_draw(uint32_t now)
             snprintf(b, sizeof b, "%ldmAh / %s", (long)s->cap_mah, slot_class(s) == SC_FAULT ? "Err" : "Full");
         else
             snprintf(b, sizeof b, "%ldmAh / %u%%", (long)s->cap_mah, s->soc_or_code);
-        field(FD_ROW0, PX + 22, ROW_Y0, 168, b, F_ROW, TH_FG, TH_BG, ALIGN_LEFT);
+        field(FD_ROW0, PX + 22, ROW_Y0, 168, b, F_ROW, slot_class(s) == SC_FAULT ? TH_FAULT : TH_FG, TH_BG,
+              ALIGN_LEFT);
         snprintf(b, sizeof b, "%02lu:%02lu:%02lu", t / 3600u, t / 60u % 60u, t % 60u);
         field(FD_ROW1, PX + 22, ROW_Y0 + ROW_DY, 168, b, F_ROW, TH_FG, TH_BG, ALIGN_LEFT);
         {
@@ -475,22 +484,64 @@ static void overview_draw(void)
 #define MROW_H  40
 
 static const char *const MENU_NAMES[MI_COUNT] = {
-    "Channel overview", "Task", "Battery Type", "Current", "Capacity Plus", "Input Power Limit", "Backlight",
-    "Buzzer", "Language", "Self Check", "About", "Power board update", "Reboot to bootloader", "Back",
+    "Link slots", "Channel overview", "Input Power Limit", "Backlight", "Buzzer", "Language", "Self Check",
+    "About", "Power board update", "Reboot to bootloader", "Back",
 };
 static const char *const *const MENU_ICONS[MI_COUNT] = {
-    IC_GRID, IC_TASK, IC_BATTERY, IC_BOLT, IC_PLUS, IC_POWER, IC_SUN,
-    IC_SPEAKER, IC_LANG, IC_SEARCH, IC_ABOUT, IC_REBOOT, IC_REBOOT, IC_BACK,
+    IC_PLUG, IC_GRID, IC_POWER, IC_SUN, IC_SPEAKER, IC_LANG, IC_SEARCH, IC_ABOUT, IC_REBOOT, IC_REBOOT, IC_BACK,
 };
+
+/* Icons of the linked job's rows, by sj_row_t */
+static const char *const *job_row_icon(int row)
+{
+    switch (row) {
+    case SJ_TASK:  return IC_TASK;
+    case SJ_TYPE:  return IC_BATTERY;
+    case SJ_DV:    return IC_WAVE;
+    case SJ_CAP:   return IC_CAPACITY;
+    default:       return IC_BOLT;
+    }
+}
+
+static int menu_is_job(int item) { return (item & (int)MI_JOB) != 0; }
+static int menu_cur_item(void)   { return s_mcur < s_mn ? s_mitem[s_mcur] : -1; }
+
+/* The linked job as the menu shows it: the working copy while a row of it is edited */
+static const pb_job_t *menu_job(void)
+{
+    return s_editing && menu_is_job(menu_cur_item()) ? &s_mjob : &g_set.job;
+}
+
+/* Rebuild the list of visible items. The cursor stays on the same item if it
+ * is still there; a row that went away leaves it at the same position. */
+static void menu_update(void)
+{
+    uint8_t item[MENU_MAX], rows[SJ_ROW_COUNT];
+    int n = 0, same, cur = menu_cur_item(), found = 0;
+
+    item[n++] = MI_LINK;
+    if (settings_linked()) {
+        int r = sj_menu_rows(menu_job(), settings_d4_only(), rows);
+        for (int i = 0; i < r; i++) item[n++] = (uint8_t)(MI_JOB | rows[i]);
+    }
+    for (int k = MI_OVERVIEW; k < MI_COUNT; k++) item[n++] = (uint8_t)k;
+
+    same = n == s_mn;
+    for (int i = 0; same && i < n; i++) if (item[i] != s_mitem[i]) same = 0;
+    if (same) return;
+    memcpy(s_mitem, item, (size_t)n);
+    s_mn = n;
+    for (int i = 0; i < n; i++) if (item[i] == cur) { s_mcur = i; found = 1; }
+    if (!found && s_mcur >= n) s_mcur = n - 1;
+    s_mdrawn_top = -1;
+    s_dirty = 1;
+}
 
 /* Option list of an editable item, NULL for the others */
 static const option_t *menu_options(int item, int *count, uint8_t **val)
 {
     switch (item) {
-    case MI_TASK:      *count = N_TASKS;        *val = &g_set.task;        return TASKS;
-    case MI_TYPE:      *count = N_BATT_TYPES;   *val = &g_set.type;        return BATT_TYPES;
-    case MI_CURRENT:   *count = N_CURRENTS;     *val = &g_set.current;     return CURRENTS_MA;
-    case MI_CAPPLUS:   *count = N_ON_OFF;       *val = &g_set.cap_plus;    return ON_OFF;
+    case MI_LINK:      *count = N_ON_OFF;       *val = &g_set.link;        return ON_OFF;
     case MI_LIMIT:     *count = N_POWER_LIMITS; *val = &g_set.power_limit; return POWER_LIMITS;
     case MI_BACKLIGHT: *count = N_BACKLIGHTS;   *val = &g_set.backlight;   return BACKLIGHTS;
     case MI_BUZZER:    *count = N_BUZZERS;      *val = &g_set.buzzer;      return BUZZERS;
@@ -504,7 +555,8 @@ static void menu_value(int item, char *b, size_t n)
     int count;
     uint8_t *val;
     const option_t *o = menu_options(item, &count, &val);
-    int v = (s_editing && item == s_mcur) ? s_edit_val : (o ? *val : 0);
+    int v = (s_editing && item == menu_cur_item()) ? s_edit_val : (o ? *val : 0);
+    if (menu_is_job(item)) { sj_row_value(menu_job(), item & 0x7F, b, n); return; }
     if (item == MI_PBUPDATE) {
         char ver[20];
         if (!pb_image()) { snprintf(b, n, "No image in this build"); return; }
@@ -514,8 +566,8 @@ static void menu_value(int item, char *b, size_t n)
     }
     if (item == MI_OVERVIEW) { snprintf(b, n, "All slots"); return; }
     if (!o) { snprintf(b, n, "..."); return; }
-    if (item == MI_CAPPLUS && !settings_cap_plus_allowed(&g_set)) {
-        snprintf(b, n, "N/A: Ni charge only");
+    if (item == MI_LINK && settings_link_forced()) {         /* a stock power board: cannot be unlinked */
+        snprintf(b, n, "On (stock PB)");
         return;
     }
     if (item == MI_LIMIT && o[v].value == 0) {
@@ -527,19 +579,23 @@ static void menu_value(int item, char *b, size_t n)
 
 static void menu_row(int r)
 {
-    int item = s_mtop + r, y = MROW_Y0 + r * MROW_H;
-    int sel = item == s_mcur;
+    int idx = s_mtop + r, y = MROW_Y0 + r * MROW_H;
+    int item = idx < s_mn ? s_mitem[idx] : -1;
+    int sel = idx == s_mcur;
     uint16_t bg = sel ? TH_SELECTED : TH_BG;
     char b[40];
 
     gfx_fill(0, y, 232, MROW_H - 1, bg);
     gfx_fill(0, y + MROW_H - 1, 232, 1, TH_SEPARATOR);
-    if (item >= MI_COUNT) return;
+    const char *name;
+    if (item < 0) return;
+    name = menu_is_job(item) ? sj_row_name(item & 0x7F) : MENU_NAMES[item];
     if (sel) gfx_fill(0, y, 4, MROW_H - 1, TH_ACCENT);
-    gfx_icon(12, y + 5, MENU_ICONS[item], ICON12_N, 1, sel ? TH_FG : TH_DIM, bg);
+    gfx_icon(12, y + 5, menu_is_job(item) ? job_row_icon(item & 0x7F) : MENU_ICONS[item], ICON12_N, 1,
+             sel ? TH_FG : TH_DIM, bg);
     {
-        const FontDef *nf = gfx_text_w(MENU_NAMES[item], F_ROW) <= 232 - 34 ? F_ROW : F_INFO;
-        gfx_text(34, y + 2 + (F_ROW->height - nf->height) / 2, MENU_NAMES[item], nf, TH_FG, bg);
+        const FontDef *nf = gfx_text_w(name, F_ROW) <= 232 - 34 ? F_ROW : F_INFO;
+        gfx_text(34, y + 2 + (F_ROW->height - nf->height) / 2, name, nf, TH_FG, bg);
     }
     menu_value(item, b, sizeof b);
     if (s_editing && sel) {
@@ -554,8 +610,8 @@ static void menu_row(int r)
 
 static void menu_scrollbar(void)
 {
-    int track = MENU_ROWS * MROW_H - 8, th = track * MENU_ROWS / MI_COUNT;
-    int ty = MROW_Y0 + 4 + (track - th) * s_mtop / (MI_COUNT - MENU_ROWS);
+    int track = MENU_ROWS * MROW_H - 8, th = track * MENU_ROWS / s_mn;
+    int ty = MROW_Y0 + 4 + (s_mn > MENU_ROWS ? (track - th) * s_mtop / (s_mn - MENU_ROWS) : 0);
     gfx_fill(232, MROW_Y0, 8, MENU_ROWS * MROW_H, TH_BG);
     gfx_fill(234, MROW_Y0 + 4, 4, track, TH_SEPARATOR);
     gfx_fill(234, ty, 4, th, TH_ACCENT);
@@ -569,10 +625,9 @@ static void page_header(const char *title, const char *const *icon)
     gfx_text(icon ? 30 : 10, 3, title, F_TITLE, TH_FG, TH_HEADER_BG);
 }
 
-static int s_mdrawn_top = -1, s_mdrawn_cur = -1;
-
 static void menu_draw(void)
 {
+    menu_update();
     if (s_full) {
         page_header("Settings", IC_GRID);
         gfx_fill(0, MROW_Y0 + MENU_ROWS * MROW_H, HAL_LCD_W, HAL_LCD_H - MROW_Y0 - MENU_ROWS * MROW_H, TH_BG);
@@ -590,40 +645,72 @@ static void menu_draw(void)
         menu_row(s_mcur - s_mtop);
     } else {
         /* the limit item shows the live value */
-        if (MI_LIMIT >= s_mtop && MI_LIMIT < s_mtop + MENU_ROWS) {
-            char b[40];
-            menu_value(MI_LIMIT, b, sizeof b);
-            if (field_changed(0, b, 0)) menu_row(MI_LIMIT - s_mtop);
-        }
+        for (int r = 0; r < MENU_ROWS && s_mtop + r < s_mn; r++)
+            if (s_mitem[s_mtop + r] == MI_LIMIT) {
+                char b[40];
+                menu_value(MI_LIMIT, b, sizeof b);
+                if (field_changed(0, b, 0)) menu_row(r);
+            }
     }
     s_mdrawn_top = s_mtop;
     s_mdrawn_cur = s_mcur;
+}
+
+/* Commit of a value of the linked job. A change of task or type restarts
+ * the slots (start flag); any other change is stored by the power boards for
+ * the slots' next job and does not touch what runs (D6 without start, see
+ * power_fw/README.md). */
+static void menu_commit_job(void)
+{
+    pb_job_t old = g_set.job;
+    int start;
+    g_set.job = s_mjob;
+    sj_finish(&g_set.job);
+    settings_save();
+    s_editing = 0;
+    start = old.task != g_set.job.task || old.type != g_set.job.type;
+    if (start) settings_apply_linked(1);
+    else       settings_link_sync();
+    s_dirty = 1;
 }
 
 static void menu_commit(void)
 {
     int count;
     uint8_t *val;
-    if (!menu_options(s_mcur, &count, &val)) return;
-    *val = s_edit_val;
-    settings_save();
+    if (menu_is_job(menu_cur_item())) { menu_commit_job(); return; }
+    if (!menu_options(menu_cur_item(), &count, &val)) return;
+    {
+        int was_linked = g_set.link;
+        *val = s_edit_val;
+        settings_save();
+        /* Switched on: every slot gets the linked job, nobody is restarted.
+         * Switched off: nothing is sent, the slots keep the job they have. */
+        if (menu_cur_item() == MI_LINK && g_set.link && !was_linked) settings_apply_linked(0);
+    }
     s_editing = 0;
     s_dirty = 1;
-    s_mdrawn_top = -1;           /* Capacity Plus and the limit may change with others */
 }
 
 static void menu_activate(void)
 {
-    int count;
+    int count, item = menu_cur_item();
     uint8_t *val;
-    if (menu_options(s_mcur, &count, &val)) {
-        if (s_mcur == MI_CAPPLUS && !settings_cap_plus_allowed(&g_set)) { beep(2); return; }
+    if (item < 0) return;
+    if (menu_is_job(item)) {
+        s_mjob = g_set.job;
+        s_editing = 1;
+        s_dirty = 1;
+        return;
+    }
+    if (menu_options(item, &count, &val)) {
+        if (item == MI_LINK && settings_link_forced()) { beep(2); return; }
         s_editing = 1;
         s_edit_val = *val;
         s_dirty = 1;
         return;
     }
-    switch (s_mcur) {
+    switch (item) {
     case MI_OVERVIEW:  s_cursor = s_sel; go(SCR_OVERVIEW); break;
     case MI_SELFCHECK: go(SCR_SELFCHECK); break;
     case MI_ABOUT:     go(SCR_ABOUT); break;
@@ -935,23 +1022,24 @@ void ui_key(key_event_t ev)
 
     switch (s_scr) {
     case SCR_MAIN:
-        /* FUNC on a slot: its job. Boards with the stock firmware have no
-         * per-slot jobs: the overview, as before. */
+        /* FUNC on a slot: with Link slots Off, its own job (power_fw boards).
+         * Linked slots have no job of their own, and boards with the stock
+         * firmware have no per-slot jobs: the overview. */
         if (nav) s_sel = step_wrap(s_sel, d, n_slots());
-        else if (fshort && pb_job_supported(s_sel)) job_open(s_sel);
+        else if (fshort && !settings_linked() && pb_job_supported(s_sel)) job_open(s_sel);
         else if (fshort) { s_cursor = s_sel; go(SCR_OVERVIEW); }
         else if (flong) go(SCR_MENU);
         break;
     case SCR_OVERVIEW:
         if (nav) s_cursor = step_wrap(s_cursor, d, n_slots());
-        else if (fshort && pb_job_supported(s_cursor)) { s_sel = s_cursor; job_open(s_cursor); }
+        else if (fshort && !settings_linked() && pb_job_supported(s_cursor)) { s_sel = s_cursor; job_open(s_cursor); }
         else if (fshort) { s_sel = s_cursor; go(SCR_MAIN); }
         else if (flong) go(SCR_MENU);
         break;
     case SCR_JOB:
         if (s_jedit) {
             int row = s_jrows[s_jcur];
-            if (nav) { sj_step(&s_jd, row, up ? 1 : -1); job_relayout(row); }
+            if (nav) { sj_step(&s_jd, row, up ? 1 : -1, SJ_LIST_SLOT); job_relayout(row); }
             else if (fshort) s_jedit = 0;
             else if (flong) { s_jd = s_jsave; s_jedit = 0; job_relayout(row); }
         } else if (nav) {
@@ -974,18 +1062,25 @@ void ui_key(key_event_t ev)
         }
         break;
     case SCR_MENU:
-        if (s_editing) {
-            int count;
+        menu_update();
+        if (s_editing && menu_is_job(menu_cur_item())) {
+            /* a row of the linked job: edit a working copy, the rows follow it */
+            int row = menu_cur_item() & 0x7F;
+            if (nav) { sj_step(&s_mjob, row, up ? 1 : -1, SJ_LIST_LINKED); menu_update(); }
+            else if (fshort) { menu_commit_job(); beep(1); }
+            else if (flong) { s_editing = 0; menu_update(); }
+        } else if (s_editing) {
+            int count, item = menu_cur_item();
             uint8_t *val;
-            menu_options(s_mcur, &count, &val);
+            menu_options(item, &count, &val);
             if (nav) {
                 s_edit_val = (uint8_t)step_wrap(s_edit_val, d, count);
-                if (s_mcur == MI_BACKLIGHT) s_backlight = 0xFF;      /* preview */
-                if (s_mcur == MI_BUZZER && BUZZERS[s_edit_val].value) hal_beep(BUZZERS[s_edit_val].value);
+                if (item == MI_BACKLIGHT) s_backlight = 0xFF;      /* preview */
+                if (item == MI_BUZZER && BUZZERS[s_edit_val].value) hal_beep(BUZZERS[s_edit_val].value);
             } else if (fshort) { menu_commit(); beep(1); }
             else if (flong) { s_editing = 0; s_backlight = 0xFF; }
         } else {
-            if (nav) s_mcur = step_wrap(s_mcur, d, MI_COUNT);
+            if (nav) s_mcur = step_wrap(s_mcur, d, s_mn);
             else if (fshort) menu_activate();
             else if (flong) go(SCR_MAIN);
         }
@@ -1038,6 +1133,8 @@ static void track_slots(int *running, int *done)
             if (s_scr == SCR_MAIN) { s_sel = g; s_dirty = 1; }
         } else if (p == SC_RUN && (c == SC_DONE || c == SC_FAULT)) {   /* finished */
             beep(c == SC_FAULT ? 5 : 3);
+        } else if (p == SC_WAIT && c == SC_FAULT) {                     /* ended at the start (high voltage) */
+            beep(5);
         } else if (c == SC_EMPTY && p != SC_NONE) {                     /* removed */
             s_last_activity = hal_millis();
             s_standby = 0;
@@ -1051,6 +1148,7 @@ void ui_init(void)
     s_full = 1;
     s_sel = 0;
     s_mcur = s_mtop = 0;
+    s_mn = 0;
     s_standby = 0;
     s_reboot_drawn = 0;
     s_upd_phase = PB_UPD_NONE;
@@ -1096,7 +1194,7 @@ void ui_step(void)
     if (running) s_last_activity = now;
     if (!s_standby && now - s_last_activity >= UI_STANDBY_MS) s_standby = 1;
 
-    bl = s_standby ? 5u : (uint8_t)BACKLIGHTS[(s_scr == SCR_MENU && s_editing && s_mcur == MI_BACKLIGHT)
+    bl = s_standby ? 5u : (uint8_t)BACKLIGHTS[(s_scr == SCR_MENU && s_editing && menu_cur_item() == MI_BACKLIGHT)
                                                 ? s_edit_val : g_set.backlight].value;
     if (bl != s_backlight) { s_backlight = bl; hal_backlight(bl); }
 

@@ -15,6 +15,7 @@
 #include "lcd_st7789.h"
 #include "hal.h"
 #include "hal_board.h"
+#include "input.h"
 #include "keys_board.h"
 
 #define LINK_UART      M4_USART2
@@ -38,6 +39,8 @@ void SysTick_Handler(void)             /* overrides the DDL's weak handler */
 {
     s_ms++;
     keys_board_tick(!BSP_KeyPressed()); /* BSP_KeyPressed() = line low */
+    input_tick(s_ms);                   /* debounce and queue key events here, not in the
+                                         * main loop: it can be busy for 100+ ms drawing */
 }
 
 uint32_t hal_millis(void) { return s_ms; }

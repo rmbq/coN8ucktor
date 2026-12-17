@@ -1,22 +1,30 @@
 /*
  * settings.h - user settings and the option lists the settings menu offers.
  *
- * Menu items follow the ISDT N8 manual: Task, Battery Type, Capacity Plus
- * (shown as "Activation Charge" on the stock screen), Input Power Limit,
- * Backlight, Buzzer, Language. The N8 manual does not list a current item,
- * but the power board protocol carries one (doc 5.1), so "Current" is added
- * after the battery type.
+ * Menu items follow the ISDT N8 manual (Task, Battery Type, Capacity Plus,
+ * Input Power Limit, Backlight, Buzzer, Language), with one addition: "Link
+ * slots".
+ *
+ * Link slots On (default, as the stock charger): all slots run one shared
+ * job, the "linked job" kept here. The menu shows its values (the rows of the
+ * slot job editor: task, battery, charge target, -dV, capacity, cut-off,
+ * currents). Boards with power_fw get it as every slot's own job (D6), stock
+ * boards get task, type and current of it in D4.
+ *
+ * Link slots Off: every slot has its own job, set from the slot (FUNC tap).
+ * The linked job then only gives the values a slot starts from in its editor
+ * and what slots without a job of their own do (D4).
  */
 #ifndef SETTINGS_H
 #define SETTINGS_H
 
 #include <stdint.h>
+#include "pb_client.h"
 
 typedef struct {
-    uint8_t task;          /* index into TASKS[]                              */
-    uint8_t type;          /* index into BATT_TYPES[]                         */
-    uint8_t current;       /* index into CURRENTS_MA[]                        */
-    uint8_t cap_plus;      /* Capacity Plus: charge = discharge, then charge  */
+    uint8_t  link;         /* Link slots: 0 Off, 1 On                         */
+    pb_job_t job;          /* the linked job: task 0..4 (4 = Cap. Plus), type */
+                           /* code, voltages, currents, as slot_job.h ranges  */
     uint8_t power_limit;   /* index into POWER_LIMITS[]                       */
     uint8_t backlight;     /* index into BACKLIGHTS[]                         */
     uint8_t buzzer;        /* index into BUZZERS[]                            */
@@ -25,9 +33,7 @@ typedef struct {
 
 typedef struct { const char *name; uint16_t value; } option_t;
 
-extern const option_t TASKS[];        extern const int N_TASKS;        /* value: task code   */
 extern const option_t BATT_TYPES[];   extern const int N_BATT_TYPES;   /* value: type code   */
-extern const option_t CURRENTS_MA[];  extern const int N_CURRENTS;     /* value: mA          */
 extern const option_t ON_OFF[];       extern const int N_ON_OFF;
 extern const option_t POWER_LIMITS[]; extern const int N_POWER_LIMITS; /* value: cap in W, 0 = auto */
 extern const option_t BACKLIGHTS[];   extern const int N_BACKLIGHTS;   /* value: percent     */
@@ -39,10 +45,29 @@ extern settings_t g_set;
 void settings_load(void);
 void settings_save(void);
 
-/* Capacity Plus is offered for NiMH and NiCd with the task Charge. */
-int  settings_cap_plus_allowed(const settings_t *s);
+/* Link slots in effect. A stock power board has no per-slot jobs: while one
+ * is online its slots always follow the settings (D4), so slots stay linked
+ * and the setting cannot be switched off (settings_link_forced). */
+int  settings_linked(void);
+int  settings_link_forced(void);
+/* No online board takes per-slot jobs: D4 carries only task, type and
+ * current, so the other values of the linked job have no effect. */
+int  settings_d4_only(void);
 
-/* Values sent to the power boards */
+/* The linked job as sent to a power_fw board (sj_finish applied) */
+void settings_linked_job(pb_job_t *j);
+
+/* Give the linked job to every slot that takes per-slot jobs (D6). With
+ * start, running and finished slots stop and start it; without, they keep
+ * what they run (see pb_job_set). */
+void settings_apply_linked(int start);
+
+/* Called every step: while linked, keep every slot's job equal to the linked
+ * job, so a board that shows up later gets it too (no start flag). */
+void settings_link_sync(void);
+
+/* Values sent to the power boards in D4, from the linked job. The current is
+ * the charge current, or the discharge current for the task Discharge. */
 uint8_t  settings_task_code(void);
 uint8_t  settings_type_code(void);
 uint16_t settings_current_ma(void);
