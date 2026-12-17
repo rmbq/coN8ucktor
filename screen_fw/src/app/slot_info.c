@@ -36,6 +36,7 @@ const char *slot_finish_text(const pb_slot_t *s)
     case 3: return "Over temp";
     case 4: return "Over cap.";
     case 5: return "Full flat";
+    case 6: return "Full (mAh)";            /* power_fw: capacity cut-off of a slot job */
     case 8: return "V drop";
     default: return "Done";
     }

@@ -23,6 +23,8 @@
  *   pbboot N                put power board N (1..3) into its bootloader with
  *                           an erased application, as after a cut-off update
  *   pbfail N [COUNT]        the next COUNT (default 1) writes to board N fail
+ *   pbstock N [0|1]         power board N (1..3) behaves like the stock
+ *                           firmware: no per-slot jobs (default 1 = stock)
  *   pbinfo                  print each simulated board (application version
  *                           or bootloader) and the screen's update state
  *
@@ -108,6 +110,8 @@ static int command(char *line)
         pbsim_enter_boot(atoi(argv[1]) - 1);
     } else if (!strcmp(argv[0], "pbfail") && argc >= 2) {
         pbsim_fail_writes(atoi(argv[1]) - 1, argc >= 3 ? atoi(argv[2]) : 1);
+    } else if (!strcmp(argv[0], "pbstock") && argc >= 2) {
+        pbsim_set_stock(atoi(argv[1]) - 1, argc >= 3 ? atoi(argv[2]) : 1);
     } else if (!strcmp(argv[0], "pbinfo")) {
         const pb_update_t *u = &pb_state()->update;
         for (int k = 0; k < pbsim_boards(); k++) {

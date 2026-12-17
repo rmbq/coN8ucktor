@@ -5,13 +5,22 @@
  *             type, status, capacity / %, time, V / A, IR / temperature,
  *             voltage curve, input voltage / power limit
  *               UP / DOWN    previous / next slot (held: repeats)
- *               FUNC short   channel state overview
+ *               FUNC short   the slot's job (power_fw boards); channel
+ *                            state overview with stock power boards
  *               FUNC long    settings
  *   OVERVIEW  all slots of all boards as tiles (N16/N24 "Overview of
- *             channel state")
+ *             channel state"); also from the settings menu
  *               UP / DOWN    move the cursor
- *               FUNC short   show that slot on the working screen
+ *               FUNC short   that slot's job (power_fw boards), else show
+ *                            that slot on the working screen
  *               FUNC long    settings
+ *   SLOT JOB  job, battery type, charge target, -dV, cut-off, currents of
+ *             one slot (only the values the job uses), Start / Back
+ *               UP / DOWN    previous / next row; while editing: change
+ *                            the value (numbers: UP = more)
+ *               FUNC short   edit the row / confirm the value; on Start:
+ *                            send the job, the slot starts it at once
+ *               FUNC long    cancel the edit / back to the working screen
  *   SETTINGS  list of items with their values
  *               UP / DOWN    previous / next item
  *               FUNC short   edit the value / open the item

@@ -89,7 +89,7 @@ static void handle(const link_frame_t *f, uint32_t now)
             memcpy(&r[2], "NNXSLAVEP", 9);
             memcpy(&r[11], bi, 8);
             memcpy(&r[19], ver, 4);
-            r[23] = 0;
+            r[23] = CFG_CAPS;                    /* stock: 0; bit 0 = D6 per-slot jobs */
             r[24] = measure_calib_valid() ? 0x00 : 0xFF;
             memcpy(&r[25], (const uint8_t *)measure_calib_block() + 0x24, 6);
         }
@@ -109,10 +109,32 @@ static void handle(const link_frame_t *f, uint32_t now)
             memset(s, 0, sizeof s);
             job_fill_status(d[1] & 7u, s);
             s[32] = ok == 0 ? 0xFF : 0;              /* task 5 (self-test): not supported */
+            s[33] = job_slot_gen(d[1] & 7u);         /* per-slot job in use (stock: a RAM byte) */
         }
         r[0] = 0xD5;
         memcpy(&r[1], s, 38);
         send(f->src, r, 39);
+        break;
+    }
+
+    case 0xD6: {                                /* per-slot job (own extension, protocol doc 11) */
+        job_slot_cfg_t k;
+        if (f->len < 17 || f->dst != s_my_addr || s_my_addr == 0) break;
+        k.gen    = d[2];
+        k.flags  = d[3];
+        k.task   = d[4];
+        k.type   = d[5];
+        k.chg_mv = (uint16_t)(d[6] | (d[7] << 8));
+        k.dv_mv  = d[8];
+        k.cut_mv = (uint16_t)(d[9] | (d[10] << 8));
+        k.chg_ma = (uint16_t)(d[11] | (d[12] << 8));
+        k.dis_ma = (uint16_t)(d[13] | (d[14] << 8));
+        k.cap_mah = (uint16_t)(d[15] | (d[16] << 8));
+        r[0] = 0xD7;
+        r[1] = d[1];
+        r[2] = d[2];
+        r[3] = (uint8_t)job_slot_config(d[1], &k);
+        send(f->src, r, 4);
         break;
     }
 

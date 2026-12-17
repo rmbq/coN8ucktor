@@ -22,6 +22,27 @@ void job_link_lost(void);
 void job_power_reset(void);
 /* D5 bytes s[0..31] of one slot. */
 void job_fill_status(unsigned slot, uint8_t *s);
+/* Per-slot job (D6, own protocol extension, docs/power_board_protocol.md 11).
+ * A slot with its own job ignores the task, type and current of D4 (the
+ * budget still applies). task 0..4 as in D4, JOB_TASK_GLOBAL: follow D4,
+ * JOB_TASK_NONE: start nothing. 0 in chg_mv, cut_mv, dv_mv: value of the type.
+ * Ni types take no charge target; their charge ends on -dV, flat voltage or
+ * the capacity cut-off cap_mah. */
+#define JOB_TASK_GLOBAL 0xFEu
+#define JOB_TASK_NONE   0xFFu
+#define JOB_FLAG_START  0x01u           /* abort the slot's job; it starts again with the new job */
+enum { JOB_CFG_OK = 0, JOB_CFG_RANGE = 1, JOB_CFG_BAD = 2 };
+typedef struct {
+    uint8_t  gen;                       /* 1..255, set by the screen; a repeated gen is ignored */
+    uint8_t  flags;                     /* JOB_FLAG_* */
+    uint8_t  task, type, dv_mv;
+    uint16_t chg_mv, cut_mv, chg_ma, dis_ma;
+    uint16_t cap_mah;                   /* Ni charge: capacity cut-off, 0 = type limit */
+} job_slot_cfg_t;
+/* Returns JOB_CFG_*. Takes effect at the next 100 ms tick. */
+int     job_slot_config(unsigned slot, const job_slot_cfg_t *cfg);
+uint8_t job_slot_gen(unsigned slot);    /* gen of the stored job, 0 = none received */
+
 /* For tests and traces */
 int  job_state(unsigned slot);
 int  job_finish_code(unsigned slot);

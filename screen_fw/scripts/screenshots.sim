@@ -8,7 +8,7 @@ wait 1500
 screenshot sim_out/02_main_empty.bmp
 insert 1 nimh 20
 insert 2 liion 40
-insert 3 eneloop 85
+insert 3 nimh 85
 insert 5 lifepo4 30
 insert 6 nimh 60
 speed 120
@@ -25,22 +25,38 @@ screenshot sim_out/05_main_slot1_nimh.bmp
 wait 15000
 remove 3
 wait 400
-insert 3 eneloop 97
+insert 3 nimh 97
 wait 6000
 screenshot sim_out/06_main_done.bmp
 hot 1
 wait 1500
+# FUNC on a slot: its job (power_fw boards)
+key func
+wait 300
+screenshot sim_out/07a_slot_job.bmp
+key func
+key down
+key func
+key down
+key down
+wait 200
+screenshot sim_out/07b_slot_job_discharge.bmp
+key long
+# the overview is in the settings menu (first item)
+key long
 key func
 wait 300
 screenshot sim_out/07_overview.bmp
 key up
 key up
 key func
+key long
 wait 300
 screenshot sim_out/08_main_fault.bmp
 key long
 wait 300
 screenshot sim_out/09_menu_page1.bmp
+key down
 key func
 key down
 wait 200
@@ -54,6 +70,7 @@ insert 7 nimh 90
 wait 4000
 screenshot sim_out/12_main_discharging.bmp
 key long
+key up
 key up
 wait 200
 screenshot sim_out/13_menu_page2.bmp
@@ -87,6 +104,7 @@ insert 12 nimh 50
 insert 17 nimh 10
 insert 20 lihv 60
 wait 4000
+key long
 key func
 wait 300
 screenshot sim_out/20_overview_3boards.bmp
@@ -101,5 +119,6 @@ key down
 wait 300
 screenshot sim_out/21_overview_cursor_slot9.bmp
 key func
+key long
 wait 300
 screenshot sim_out/22_main_board2.bmp

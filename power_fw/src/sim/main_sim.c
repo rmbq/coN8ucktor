@@ -29,6 +29,8 @@ static int g_d3_count, g_other_frames;
 static uint8_t g_d3[40];
 static uint32_t g_d3_ms;
 static int g_rx_bytes;
+static uint8_t g_d7[4];
+static int g_d7_count;
 
 static void host_send(uint8_t dst, const uint8_t *d, int len)
 {
@@ -54,6 +56,8 @@ static void host_rx(void)
                 if (slot < 8) { g_st[slot].valid = 1; memcpy(g_st[slot].s, &f->data[1], 38); }
             } else if (f->data[0] == 0xD3) {
                 g_d3_count++; memcpy(g_d3, f->data, f->len); g_d3_ms = sim_now();
+            } else if (f->data[0] == 0xD7 && f->len >= 4) {
+                g_d7_count++; memcpy(g_d7, f->data, 4);
             } else g_other_frames++;
         }
 }
@@ -159,7 +163,7 @@ static void sc_discovery(void)
     host_send(0, d2, 2); run_ms(30);
     reply_ms = g_d3_ms;
     ok = ok && g_d3_count == 1 && g_d3[1] == 1 && memcmp(&g_d3[2], "NNXSLAVEP", 9) == 0 &&
-         g_d3[19] == 0 && g_d3[20] == 1 && g_d3[24] == 0;
+         g_d3[19] == 0 && g_d3[20] == 2 && g_d3[23] == CFG_CAPS && g_d3[24] == 0;
     ok = ok && sim_chain_out() == 0;
     run_ms(100);
     rise = sim_chain_out_rise_ms();
@@ -735,6 +739,128 @@ static void sc_detect_no_charge(void)
            v0, sim_cell_v_mv(3), sim_max_v_mv(3), sim_cell_soc(3));
 }
 #endif
+/* ---- per-slot jobs (D6) ---------------------------------------------------- */
+/* Sends D6 and returns the D7 status, -1 without a reply. */
+static int send_d6c(int slot, int gen, int flags, int task, int type, int chg, int dv, int cut, int ichg, int idis, int cap)
+{
+    uint8_t d[17];
+    int before = g_d7_count;
+    d[0] = 0xD6; d[1] = (uint8_t)slot; d[2] = (uint8_t)gen; d[3] = (uint8_t)flags;
+    d[4] = (uint8_t)task; d[5] = (uint8_t)type;
+    d[6] = (uint8_t)chg; d[7] = (uint8_t)(chg >> 8); d[8] = (uint8_t)dv;
+    d[9] = (uint8_t)cut; d[10] = (uint8_t)(cut >> 8);
+    d[11] = (uint8_t)ichg; d[12] = (uint8_t)(ichg >> 8);
+    d[13] = (uint8_t)idis; d[14] = (uint8_t)(idis >> 8);
+    d[15] = (uint8_t)cap; d[16] = (uint8_t)(cap >> 8);
+    host_send(3, d, 17);
+    run_ms(30);
+    return g_d7_count > before && g_d7[1] == slot && g_d7[2] == gen ? g_d7[3] : -1;
+}
+
+static int send_d6(int slot, int gen, int flags, int task, int type, int chg, int dv, int cut, int ichg, int idis)
+{
+    return send_d6c(slot, gen, flags, task, type, chg, dv, cut, ichg, idis, 0);
+}
+
+/* NiMH charge with a capacity cut-off: ends at the set mAh, finish 6. A charge
+ * target for a Ni type, or a capacity out of range, is refused. */
+static void sc_slot_ni_cap(void)
+{
+    const int s = 1;
+    int st, bad_v, bad_c, cap;
+    begin();
+    g_step = 5;
+    bad_v = send_d6c(s, 1, JOB_FLAG_START, 0, 9, 1600, 10, 0, 1000, 500, 300);
+    bad_c = send_d6c(s, 2, JOB_FLAG_START, 0, 9, 0, 10, 0, 1000, 500, 6000);
+    st = send_d6c(s, 3, JOB_FLAG_START, 0, 9, 0, 10, 0, 1000, 500, 300);
+    sim_cell_set((unsigned)s, CELL_NIMH, 2000, 0.2, 60);           /* far from full: no -dV before 300 mAh */
+    until_state(s, 4, 4, 3600000);
+    cap = s32(s, 23);
+    trace("end", s);
+    report("slot job: NiMH capacity cut-off 300 mAh", bad_v == 1 && bad_c == 1 && st == 0 && S(s, 1) == 4 &&
+           S(s, 6) == CFG_FINISH_CAP_SET && cap >= 300 && cap <= 310,
+           "D7 %d/%d/%d state=%d finish=%d cap=%d mAh t=%us", bad_v, bad_c, st, S(s, 1), S(s, 6), cap,
+           (unsigned)(sim_now() / 1000));
+}
+
+/* Ni voltage stop of a slot job: 1650 mV instead of 1550 (loaded voltage, high
+ * contact resistance). A cell whose loaded voltage sits at about 1.6 V keeps
+ * charging under a slot job, and is stopped by the type's 1.55 V under D4. */
+static void sc_slot_ni_vstop(void)
+{
+    const int s = 6;
+    int fin_own, fin_d4, cap_own, cap_d4;
+    double vmax_own;
+    begin();
+    g_step = 5; g_type = 9; g_cur = 1000;
+    send_d6c(s, 1, JOB_FLAG_START, 0, 9, 0, 10, 0, 1000, 500, 600);
+    sim_cell_set((unsigned)s, CELL_NIMH, 2000, 0.3, 250);               /* about 1.6 V at 1 A */
+    until_state(s, 4, 4, 3600000);
+    fin_own = S(s, 6); cap_own = s32(s, 23); vmax_own = sim_max_v_mv((unsigned)s);
+    begin();
+    g_step = 5; g_type = 9; g_cur = 1000;
+    sim_cell_set((unsigned)s, CELL_NIMH, 2000, 0.3, 250);
+    until_state(s, 4, 4, 3600000);
+    fin_d4 = S(s, 6); cap_d4 = s32(s, 23);
+    report("slot job: Ni voltage stop 1.65 V", fin_own == CFG_FINISH_CAP_SET && cap_own >= 600 && vmax_own < 1750 &&
+           fin_d4 == 1 && cap_d4 < 600,
+           "slot job finish=%d at %d mAh (max terminal %.0f mV); D4 job finish=%d at %d mAh", fin_own, cap_own, vmax_own,
+           fin_d4, cap_d4);
+}
+
+static void sc_slot_jobs(void)
+{
+    const int sd = 2, sc = 3, sn = 4, sg = 5;
+    int okp, st_d, st_c, st_n, bad1, bad2, bad3, rep, aborted_own = 0, aborted_glob = 0, n_started = 0;
+    int imax_d = 0, imax_c = 0, left_done = 0, vend_d;
+    uint32_t t;
+    begin();                                             /* D4: charge, Li-Ion, 1000 mA */
+    g_step = 5;
+    st_d = send_d6(sd, 1, JOB_FLAG_START, 1, 9, 0, 0, 1000, 1000, 500);           /* NiMH discharge to 1.000 V, 500 mA */
+    st_c = send_d6(sc, 7, JOB_FLAG_START, 0, 2, 4000, 0, 0, 800, 500);            /* Li-Ion charge to 4.000 V, 800 mA */
+    st_n = send_d6(sn, 3, 0, JOB_TASK_NONE, 0, 0, 0, 0, 0, 0);                    /* no job */
+    bad1 = send_d6(6, 9, JOB_FLAG_START, 0, 2, 4300, 0, 0, 1000, 500);            /* above the Li-Ion target */
+    bad2 = send_d6(6, 9, JOB_FLAG_START, 1, 9, 0, 0, 700, 1000, 500);             /* cut-off below 0.8 V */
+    bad3 = send_d6(6, 9, JOB_FLAG_START, 1, 9, 0, 25, 0, 1000, 1200);             /* -dV and discharge current */
+    okp = st_d == 0 && st_c == 0 && st_n == 0 && bad1 == 1 && bad2 == 1 && bad3 == 1;
+    report("D6 accepted / out of range rejected", okp, "D7 status %d %d %d, bad %d %d %d", st_d, st_c, st_n, bad1, bad2, bad3);
+
+    sim_cell_set(sd, CELL_NIMH, 150, 0.6, 80);
+    sim_cell_set(sc, CELL_LIION, 300, 0.4, 100);
+    sim_cell_set(sn, CELL_LIION, 2000, 0.5, 100);
+    sim_cell_set(sg, CELL_LIION, 2000, 0.5, 100);
+    for (t = 0; t < 7200000; t += 100) {
+        run_ms(100);
+        if (t == 30000) g_task = 1;                      /* D4 task change: only slot sg follows */
+        if (t >= 30000 && t < 33000) {
+            if (S(sd, 1) == 0 || S(sc, 1) == 0) aborted_own = 1;
+            if (S(sg, 1) == 0) aborted_glob = 1;
+        }
+        if (t > 2000 && S(sn, 1) != 0) n_started = 1;
+        if (S(sd, 1) == 5 && -s16(sd, 9) > imax_d) imax_d = -s16(sd, 9);
+        if (S(sc, 1) == 3 && s16(sc, 9) > imax_c) imax_c = s16(sc, 9);
+        if (S(sd, 1) == 6 && S(sc, 1) == 4) break;
+    }
+    trace("dis", sd);
+    trace("chg", sc);
+    vend_d = u16(sd, 7);
+    report("slot job: NiMH discharge to 1.000 V", S(sd, 1) == 6 && vend_d < 1150 && vend_d > 750 && imax_d > 440 && imax_d < 540,
+           "state=%d V_end=%d mV I_max=%d mA cap=%d mAh", S(sd, 1), vend_d, imax_d, s32(sd, 23));
+    report("slot job: Li-Ion charge to 4.000 V", S(sc, 1) == 4 && S(sc, 6) == 1 && sim_max_v_mv(sc) <= 4110 && imax_c > 700 && imax_c < 850,
+           "state=%d finish=%d V_end=%d mV max terminal %.0f mV I_max=%d mA", S(sc, 1), S(sc, 6), u16(sc, 7), sim_max_v_mv(sc), imax_c);
+    report("slot jobs kept on D4 task change", !aborted_own && aborted_glob && S(sg, 1) == 5,
+           "own aborted=%d, D4 slot aborted=%d now state %d", aborted_own, aborted_glob, S(sg, 1));
+    report("slot job 'none' starts nothing", !n_started && S(sn, 1) == 0 && S(sn, 3) == 1 && S(sn, 33) == 3 && S(sc, 33) == 7,
+           "state=%d presence=%d gen s[33]=%d / %d", S(sn, 1), S(sn, 3), S(sn, 33), S(sc, 33));
+
+    rep = send_d6(sc, 7, JOB_FLAG_START, 0, 2, 4000, 0, 0, 800, 500);             /* repeated frame */
+    run_ms(1500);
+    okp = rep == 0 && S(sc, 1) == 4;
+    rep = send_d6(sc, 8, JOB_FLAG_START, 0, 2, 4100, 0, 0, 800, 500);             /* new job: starts again */
+    for (t = 0; t < 2000; t += 100) { run_ms(100); if (S(sc, 1) != 4) left_done = 1; }
+    report("slot job: repeat ignored, new gen restarts", okp && rep == 0 && left_done, "repeat kept state 4, new gen left done=%d", left_done);
+}
+
 int main(int argc, char **argv)
 {
     int i;
@@ -785,6 +911,9 @@ int main(int argc, char **argv)
     RUN(sc_auto_ceiling);
     RUN(sc_runaway);
     RUN(sc_rint_start);
+    RUN(sc_slot_jobs);
+    RUN(sc_slot_ni_cap);
+    RUN(sc_slot_ni_vstop);
     printf("%s (%d failed)\n", g_fail ? "FAILED" : "ALL PASSED", g_fail);
     return g_fail ? 1 : 0;
 }

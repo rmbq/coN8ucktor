@@ -45,6 +45,16 @@ static uint8_t  s_board, s_slot;      /* poll / update position */
 static uint16_t s_page;               /* update: page being written */
 static uint8_t  s_tries;              /* update: discovery rounds in ENTER / CHECK */
 
+/* per-slot jobs; gen 0 = none set since this screen started */
+typedef struct {
+    pb_job_t job;
+    uint8_t  gen;                     /* 1..255 */
+    uint8_t  start;                   /* send with the start flag until the board acknowledges */
+    uint8_t  rejected;                /* D7 status not 0: not sent again until changed */
+} job_slot_t;
+static job_slot_t s_jobs[PB_MAX_BOARDS * PB_SLOTS];
+static uint8_t    s_jslot;            /* slot of the D6 in flight */
+
 static void send(uint8_t dst, const uint8_t *data, uint8_t len)
 {
     link_tx_t tx;
@@ -96,6 +106,53 @@ static void store_status(pb_board_t *b, const uint8_t *s)
     t->cap_mah     = (int32_t)u32(&s[23]);
     t->time_s      = u32(&s[27]);
     t->selftest    = s[32];
+    t->job_gen     = (b->caps & PB_CAP_SLOT_JOBS) ? s[33] : 0;
+}
+
+/* ---- per-slot jobs ------------------------------------------------------- */
+static uint8_t next_gen(uint8_t g) { return (uint8_t)(g == 255u ? 1u : g + 1u); }
+
+/* Slot of board b whose job must be sent, -1 if none. A slot the board
+ * reports a job for, which this screen does not know (it restarted), is
+ * set back to the global settings, without stopping what runs there. */
+static int job_pick(uint8_t b)
+{
+    const pb_board_t *pb = &s_st.board[b];
+    if (!(pb->caps & PB_CAP_SLOT_JOBS) || !pb->in_app) return -1;
+    for (int k = 0; k < PB_SLOTS; k++) {
+        job_slot_t *js = &s_jobs[b * PB_SLOTS + k];
+        const pb_slot_t *s = &pb->slot[k];
+        if (!s->valid || js->rejected || js->gen == s->job_gen) continue;
+        if (js->gen == 0) {
+            memset(&js->job, 0, sizeof js->job);
+            js->job.task = PB_JOB_GLOBAL;
+            js->gen = next_gen(s->job_gen);
+            js->start = 0;
+        }
+        return k;
+    }
+    return -1;
+}
+
+static void send_job(uint8_t dst, uint8_t b, int k)
+{
+    const job_slot_t *js = &s_jobs[b * PB_SLOTS + k];
+    const pb_job_t *j = &js->job;
+    uint8_t d[17];
+    d[0] = 0xD6;
+    d[1] = (uint8_t)k;
+    d[2] = js->gen;
+    d[3] = js->start ? 0x01 : 0x00;
+    d[4] = j->task;
+    d[5] = j->type;
+    d[6] = (uint8_t)j->chg_mv; d[7] = (uint8_t)(j->chg_mv >> 8);
+    d[8] = j->dv_mv;
+    d[9] = (uint8_t)j->cut_mv; d[10] = (uint8_t)(j->cut_mv >> 8);
+    d[11] = (uint8_t)j->chg_ma; d[12] = (uint8_t)(j->chg_ma >> 8);
+    d[13] = (uint8_t)j->dis_ma; d[14] = (uint8_t)(j->dis_ma >> 8);
+    d[15] = (uint8_t)j->cap_mah; d[16] = (uint8_t)(j->cap_mah >> 8);
+    s_jslot = (uint8_t)k;
+    send(dst, d, sizeof d);
 }
 
 /* First board at or after i that runs its application; board_count if none. */
@@ -241,6 +298,7 @@ static void handle_frame(const link_frame_t *f)
             b->in_app = f->len >= 2 && d[1] != 0;
             if (b->in_app && f->len >= 23) memcpy(b->version, &d[19], 4);
             b->calib_ok = b->in_app && f->len >= 25 && d[24] == 0;
+            b->caps = b->in_app && f->len >= 24 ? d[23] : 0;
         }
         if (s_st.board_count < PB_MAX_BOARDS) wait_then(100, PH_QUERY);
         else                                  discovery_done();
@@ -257,6 +315,22 @@ static void handle_frame(const link_frame_t *f)
         }
         wait_then((uint32_t)(3u - s_st.board_count) * 20u, PH_POLL);
         break;
+
+    case 0xD7: {                                          /* per-slot job taken: slot gen status */
+        job_slot_t *js = &s_jobs[s_board * PB_SLOTS + (s_jslot & 7u)];
+        if (f->src != LINK_ADDR_SLAVE(s_board)) return;
+        s_st.frames_ok++;
+        if (f->len >= 4 && d[1] == s_jslot && d[2] == js->gen) {
+            if (d[3] == 0) {
+                s_st.board[s_board].slot[s_jslot & 7u].job_gen = d[2];
+                js->start = 0;
+            } else {
+                js->rejected = 1;
+            }
+        }
+        wait_then((uint32_t)(3u - s_st.board_count) * 20u, PH_POLL);
+        break;
+    }
 
     /* Update replies. Like the stock firmware, only the command and the
      * status byte are checked, not the sender: one board is addressed at a
@@ -326,6 +400,7 @@ void pb_init(void)
 {
     memset(&s_st, 0, sizeof s_st);
     memset(&s_rx, 0, sizeof s_rx);
+    memset(s_jobs, 0, sizeof s_jobs);
     s_rx.my_addr = LINK_ADDR_HOST;
     s_cfg.task = PB_TASK_CHARGE;
     s_cfg.type = 0;
@@ -339,6 +414,44 @@ void pb_set_config(const pb_config_t *cfg) { s_cfg = *cfg; }
 const pb_state_t *pb_state(void)            { return &s_st; }
 
 int pb_update_start(void) { return upd_begin(0); }
+
+int pb_job_supported(int g)
+{
+    int b = g / PB_SLOTS;
+    const pb_board_t *pb;
+    if (g < 0 || b >= s_st.board_count || pb_update_running()) return 0;
+    pb = &s_st.board[b];
+    return pb->in_app && (pb->caps & PB_CAP_SLOT_JOBS) && pb->slot[g % PB_SLOTS].valid;
+}
+
+int pb_job_get(int g, pb_job_t *out)
+{
+    if (g < 0 || g / PB_SLOTS >= s_st.board_count) return 0;
+    if (!(s_st.board[g / PB_SLOTS].caps & PB_CAP_SLOT_JOBS)) return 0;     /* board without per-slot jobs */
+    if (s_jobs[g].gen == 0 || s_jobs[g].job.task == PB_JOB_GLOBAL) return 0;
+    if (out) *out = s_jobs[g].job;
+    return 1;
+}
+
+int pb_job_start(int g, const pb_job_t *job)
+{
+    job_slot_t *js;
+    uint8_t gen;
+    if (!pb_job_supported(g)) return 0;
+    js = &s_jobs[g];
+    gen = next_gen(s_st.board[g / PB_SLOTS].slot[g % PB_SLOTS].job_gen);
+    if (gen == js->gen) gen = next_gen(gen);
+    js->job = *job;
+    js->gen = gen;
+    js->start = 1;
+    js->rejected = 0;
+    return 1;
+}
+
+int pb_job_rejected(int g)
+{
+    return g >= 0 && g < PB_MAX_BOARDS * PB_SLOTS && s_jobs[g].rejected;
+}
 
 int pb_update_running(void)
 {
@@ -414,7 +527,13 @@ void pb_step(void)
         expect(0xD3, 200);
         break;
 
-    case PH_POLL:                               /* D4 to one board, reply D5 within 100 ms */
+    case PH_POLL: {                             /* D4 to one board, reply D5 within 100 ms */
+        int k = job_pick(s_board);
+        if (k >= 0) {                           /* a per-slot job first: D6, reply D7 */
+            send_job(dst, s_board, k);
+            expect(0xD7, 100);
+            break;
+        }
         d[0] = 0xD4;
         d[1] = s_slot;
         d[2] = (uint8_t)s_cfg.budget_mw;  d[3] = (uint8_t)(s_cfg.budget_mw >> 8);
@@ -424,6 +543,7 @@ void pb_step(void)
         send(dst, d, 8);
         expect(0xD5, 100);
         break;
+    }
 
     case PH_BOOT:                               /* F0 broadcast, no reply; boards reset */
         d[0] = 0xF0;

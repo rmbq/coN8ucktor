@@ -14,7 +14,7 @@ It follows the same approach as `screen_fw`: the pins and the hardware come from
 | `src/app/hal.h` | What the application needs from a platform (the contract between `app` and `board`/`sim`) |
 | `src/app/config.h` | **Every threshold, limit and timing in one place**, each tagged with its source: vendor function, doc section, or own choice. The chemistry table is at the top. |
 | `src/app/chem.[ch]` | Access to the chemistry table |
-| `src/app/link.[ch]` | Stock protocol: `00`, `D0`/`D2` addressing and chain, `D4` → `D5`, `E0` → `E1`, `F0`. `FE` and `AC` are never executed. |
+| `src/app/link.[ch]` | Stock protocol: `00`, `D0`/`D2` addressing and chain, `D4` → `D5`, `E0` → `E1`, `F0`; and our own `D6` → `D7` (per-slot jobs). `FE` and `AC` are never executed. |
 | `src/app/measure.[ch]` | Filters, factory calibration, voltage, current, current zero, NTC temperatures, input voltage |
 | `src/app/stage.[ch]` | Per-slot power stage, every 10 ms: battery detection, soft start, charge and discharge current loops, live voltage samples, removal, protections |
 | `src/app/job.[ch]` | Per-slot job, every 100 ms: tasks, auto start, auto chemistry, CC/CV and Ni end detection, discharge end, temperature and capacity stops, power budget, meters, LEDs |
@@ -46,11 +46,13 @@ pio run -e sim          # simulator
 
 **Detect-only build** (`pio run -e power_detect`, simulator `sim_detect`), for the first tests on hardware: batteries are found and reported exactly as in `power`, but no charge or discharge job is ever started, whatever the screen asks. On an erased board, flash `.pio/build/power_detect/firmware_standalone.bin`.
 
-The scenarios cover the protocol (discovery, polling with the doc's example frame, `FE`/`AC` ignored, `F0`, task 5, out-of-range settings), every charge type, discharges to cutoff, analysis and the other multi-phase tasks, task and current changes, battery removal, and the protections: over-temperature, capacity limit, fast over-current trip, current-zero rejection, voltage ceiling with a stuck current sensor, open NTC, input under-voltage (slow and fast), link loss and ADC stall. They also check the peak true current and the peak terminal voltage.
+The scenarios cover the protocol (discovery, polling with the doc's example frame, `FE`/`AC` ignored, `F0`, task 5, out-of-range settings, per-slot jobs with `D6`), every charge type, discharges to cutoff, analysis and the other multi-phase tasks, task and current changes, battery removal, and the protections: over-temperature, capacity limit, fast over-current trip, current-zero rejection, voltage ceiling with a stuck current sensor, open NTC, input under-voltage (slow and fast), link loss and ADC stall. They also check the peak true current and the peak terminal voltage.
 
 ## Behaviour
 
-The settings are global per board, as in the stock protocol: one task, one battery type and one current for all 8 slots. A slot starts by itself 500 ms after a battery is detected.
+The `D4` settings are global per board, as in the stock protocol: one task, one battery type and one current for all 8 slots. A slot starts by itself 500 ms after a battery is detected.
+
+**Per-slot jobs** (`D6`, our own extension, `../docs/power_board_protocol.md` section 11; advertised in `D3` byte 23): the screen can give one slot its own job: task, battery type, charge target (Li types and NiZn), −ΔV and a capacity cut-off for Ni charges (finish code 6 when reached; their voltage stop is 1.65 V instead of the type's 1.55 V, as the loaded voltage includes the slot contacts), discharge cut-off (0.8 V at the lowest, Ni types), charge current 0.1–1.5 A and discharge current 0.1–1.0 A. Such a slot ignores task, type and current of `D4`, and a `D4` task or type change does not abort it. A `D6` with the start flag stops what the slot runs and starts the new job 0.5 s later. Task "none" keeps the slot idle. The allowed voltages per type are `CFG_SLOT_LIMIT_ROWS` in `src/app/config.h`; a Li or NiZn charge target is never above the type's normal value, and the Ni types take no charge target.
 
 **Battery detection** (stock `PowerHw_ChannelStateMachine` states 1–3; the slot voltage sense reads nothing while both stages of a slot are off, found on the first board):
 - An empty or unknown slot is probed: the charge stage is driven gently from about 0.6 V above the measured voltage, a little more every 10 ms (stock step). Above 4.5 V without current the slot is empty. The stage then stays off; the unloaded output keeps its voltage, and the next probe starts only when it falls below 4.4 V (a battery inserted, or slow decay). Own: the stock firmware keeps driving an empty slot; repeated short probes pumped the unloaded outputs to 7–10 V on the first board and were audible. At least 51 mA for 51 ms below 4.4 V is a battery.
@@ -93,7 +95,7 @@ The settings are global per board, as in the stock protocol: one task, one batte
 
 **Erased boards (no vendor bootloader).** The power board MCU ships locked: SWD is off, and the HC32 ROM ISP loader (BOOT0, pin 44, high at reset; UART on PA13/PA14 or PA9/PA10, 9600 baud) reads back only zeros. Unlocking erases the whole chip, the vendor bootloader and the factory calibration included. On such a board, write `firmware_standalone.bin` from address 0, for example with [hc32flash](https://github.com/kicer/hc32flash): `python hc32flash.py -d HC32F030x8 -p COMx -u -w firmware_standalone.bin`. It holds a boot stub at `0x0` that jumps to the unchanged image at `0x3800`. The firmware then runs with default calibration (the `D3` reply reports it as invalid), and the board can no longer be updated from the screen board: reflash it through the ROM loader, or over SWD, which works once the chip is unlocked. Release BOOT0 before the reset that should start the firmware.
 
-**The stock screen firmware reflashes power boards with a different version.** This image reports version 0.1.0.0, so the stock screen firmware will overwrite it with the stock image at its next start. Use it with `../screen_fw`.
+**The stock screen firmware reflashes power boards with a different version.** This image reports version 0.2.0.0, so the stock screen firmware will overwrite it with the stock image at its next start. Use it with `../screen_fw`.
 
 ## Open points
 

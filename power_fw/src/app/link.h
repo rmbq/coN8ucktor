@@ -1,6 +1,7 @@
 /*
  * link.h - stock screen <-> power board protocol (docs/power_board_protocol.md).
- * Commands answered: 00, D0, D2, D4, E0, F0. FE and AC never do anything.
+ * Commands answered: 00, D0, D2, D4, D6 (own extension: per-slot jobs), E0, F0.
+ * FE and AC never do anything.
  */
 #ifndef LINK_H
 #define LINK_H

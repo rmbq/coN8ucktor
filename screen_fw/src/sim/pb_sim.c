@@ -10,6 +10,10 @@
  *       current applies at once; any change counts as a settings flash write
  *       (logged on stderr, so jittering settings are easy to spot)
  *   auto start 500 ms after insertion; a finished slot waits for removal
+ *   D6  per-slot job, as power_fw answers it (protocol doc 11): D7 status,
+ *       the slot's job in D5 s[33], D3 byte 23 = 1. A slot with its own job
+ *       ignores the D4 task, type and current. pbsim_set_stock() makes a
+ *       board behave like the stock firmware (no D6, D3 byte 23 = 0).
  *
  * Battery model, per slot: chemistry, capacity, state of charge, internal
  * resistance, open-circuit voltage curve, temperature.
@@ -56,6 +60,11 @@ typedef struct {
     double idle_ms, v_mv, i_ma, cap_ctr, e_ctr, job_s, budget_mw, pin_mw;
 } cell_t;
 
+typedef struct {                        /* per-slot job (D6); task 0xFE = follow D4 */
+    uint8_t  gen, task, type, dv;
+    uint16_t chg_mv, cut_mv, chg_ma, dis_ma, cap;
+} sjob_t;
+
 typedef struct {
     int          addressed;
     uint8_t      addr;
@@ -70,6 +79,8 @@ typedef struct {
     uint8_t      version[4];            /* of the application */
     int          fail_writes;           /* F4 frames still to fail */
     uint8_t      flash[APP_SIZE];       /* update region 0x3800..0xE7FF */
+    int          stock;                 /* no per-slot jobs */
+    sjob_t       sj[SLOTS];
 } board_t;
 
 static board_t  s_b[PBSIM_MAX_BOARDS];
@@ -125,6 +136,17 @@ static job_t job_of(int task)
 
 static int running(int st) { return st == 3 || st == 5 || st == 11 || st == 13 || st == 15; }
 
+/* What a slot runs: its own job, or the board's D4 settings */
+static const sjob_t *own(const board_t *b, const cell_t *c)
+{
+    const sjob_t *j = &b->sj[c - b->c];
+    return j->task != 0xFE ? j : 0;
+}
+static int eff_task(const board_t *b, const cell_t *c) { return own(b, c) ? own(b, c)->task : b->task; }
+static int eff_type(const board_t *b, const cell_t *c) { return own(b, c) ? own(b, c)->type : b->type; }
+static double eff_chg_ma(const board_t *b, const cell_t *c) { return own(b, c) ? own(b, c)->chg_ma : b->current; }
+static double eff_dis_ma(const board_t *b, const cell_t *c) { return own(b, c) ? own(b, c)->dis_ma : b->current; }
+
 static void reset_job(cell_t *c)
 {
     c->state = 0;
@@ -139,13 +161,13 @@ static void reset_job(cell_t *c)
 static void start_job(board_t *b, cell_t *c)
 {
     reset_job(c);
-    c->state = job_of(b->task).run;
-    c->type_used = b->type ? b->type : (is_li(c->chem) ? 4 : 6);
+    c->state = job_of(eff_task(b, c)).run;
+    c->type_used = eff_type(b, c) ? eff_type(b, c) : (is_li(c->chem) ? 4 : 6);
 }
 
 static void end_phase(board_t *b, cell_t *c, int finish)
 {
-    job_t j = job_of(b->task);
+    job_t j = job_of(eff_task(b, c));
     c->cv = 0;
     c->i_ma = 0;
     if (c->state == j.run && j.phases[c->phase + 1]) {
@@ -166,17 +188,21 @@ static void cell_step(board_t *b, cell_t *c, double dt, double slot_budget)
 
     if (c->state == 0) {
         c->idle_ms += dt * 1000.0;
-        if (c->idle_ms > 500.0) start_job(b, c);
+        if (c->idle_ms > 500.0 && eff_task(b, c) != 0xFF) start_job(b, c);
     }
     o = ocv(c->chem, c->soc);
     limits(c->type_used, &full, &cut);
+    if (own(b, c) && own(b, c)->type == c->type_used) {     /* the slot job's voltages */
+        if (own(b, c)->chg_mv) full = own(b, c)->chg_mv;
+        if (own(b, c)->cut_mv) cut = own(b, c)->cut_mv;
+    }
 
     if (running(c->state)) {
-        char ph = job_of(b->task).phases[c->phase];
+        char ph = job_of(eff_task(b, c)).phases[c->phase];
         c->job_s += dt;
         c->budget_mw = slot_budget;
         if (ph == 'C') {
-            double iset = b->current, ipow = slot_budget * 1000.0 / (c->v_mv > 500 ? c->v_mv : 500);
+            double iset = eff_chg_ma(b, c), ipow = slot_budget * 1000.0 / (c->v_mv > 500 ? c->v_mv : 500);
             double imax = iset < ipow ? iset : ipow;
             if (c->type_used <= 5) {                         /* CC/CV: Li types and NiZn */
                 i = imax;
@@ -192,13 +218,14 @@ static void cell_step(board_t *b, cell_t *c, double dt, double slot_budget)
             } else {                                          /* Ni: CC until -dV */
                 c->i_ma = imax;
                 c->v_mv = o + imax * c->r_ohm;
-                if (c->soc >= 1.0) end_phase(b, c, 2);
+                if (own(b, c) && own(b, c)->cap && c->cap_ctr >= own(b, c)->cap) end_phase(b, c, 6);
+                else if (c->soc >= 1.0) end_phase(b, c, 2);
                 else if (c->v_mv > full) end_phase(b, c, 1);
             }
             c->soc += c->i_ma * dt / 3600.0 / c->cap_mah;
             c->pin_mw = c->v_mv * c->i_ma / 1000.0 / 0.88;
         } else {
-            i = b->current > 1000 ? 1000 : b->current;
+            i = eff_dis_ma(b, c) > 1000 ? 1000 : eff_dis_ma(b, c);
             c->i_ma = -i;
             c->v_mv = o - i * c->r_ohm;
             c->soc -= i * dt / 3600.0 / c->cap_mah;
@@ -297,7 +324,7 @@ static void reply_d5(board_t *b, int slot)
     d[0] = 0xD5;
     d[1] = (uint8_t)(slot & 7);
     d[2] = (uint8_t)c->state;
-    d[3] = (uint8_t)(c->present ? b->type ? b->type : c->type_used : b->type);
+    d[3] = (uint8_t)(c->present ? eff_type(b, c) ? eff_type(b, c) : c->type_used : eff_type(b, c));
     d[4] = (uint8_t)(c->present ? 1 : 4);
     d[5] = (uint8_t)(int8_t)lround(c->present ? c->temp : b->temp - 2);
     d[6] = (uint8_t)(int8_t)lround(b->temp);
@@ -314,6 +341,7 @@ static void reply_d5(board_t *b, int slot)
         put32(&d[24], lround(c->cap_ctr));
         put32(&d[28], lround(c->job_s));
     }
+    if (!b->stock) d[34] = b->sj[slot & 7].gen;          /* s[33]: the slot's job */
     send(b->addr, d, sizeof d);
 }
 
@@ -430,6 +458,7 @@ static void handle(int k, const link_frame_t *f)
         d[1] = 0x01;
         memcpy(&d[2], "NNXSLAVEP", 9);
         memcpy(&d[19], b->version, 4);
+        d[23] = (uint8_t)(b->stock ? 0x00 : 0x01);            /* per-slot jobs (D6) */
         d[24] = 0x00;                                         /* calibration valid */
         d[25] = 0x53; d[26] = 0x49; d[27] = 0x4D; d[28] = (uint8_t)('0' + k);
         send(b->addr, d, sizeof d);
@@ -444,8 +473,8 @@ static void handle(int k, const link_frame_t *f)
         type = f->data[5];
         current = (uint16_t)(f->data[6] | f->data[7] << 8);
         if (task != b->task || type != b->type) {
-            for (int i = 0; i < SLOTS; i++)
-                if (running(b->c[i].state)) reset_job(&b->c[i]);
+            for (int i = 0; i < SLOTS; i++)                /* slots with their own job keep it */
+                if (running(b->c[i].state) && b->sj[i].task == 0xFE) reset_job(&b->c[i]);
         }
         if (task != b->task || type != b->type || current != b->current || budget != b->budget) {
             b->flash_writes++;
@@ -454,6 +483,35 @@ static void handle(int k, const link_frame_t *f)
         }
         b->task = task; b->type = type; b->current = current; b->budget = budget;
         reply_d5(b, f->data[1]);
+        break;
+    }
+    case 0xD6: {                                              /* per-slot job, as power_fw */
+        const uint8_t *d = f->data;
+        uint8_t r[4];
+        int k2 = d[1], task;
+        sjob_t *j;
+        if (b->stock || b->in_boot || !b->addressed || f->dst != b->addr || f->len < 17) break;
+        r[0] = 0xD7; r[1] = d[1]; r[2] = d[2]; r[3] = 0;
+        task = d[4];
+        if (k2 >= SLOTS || d[2] == 0) r[3] = 2;
+        else if (d[2] != b->sj[k2].gen) {
+            uint16_t chg = (uint16_t)(d[6] | d[7] << 8), cut = (uint16_t)(d[9] | d[10] << 8);
+            uint16_t ic = (uint16_t)(d[11] | d[12] << 8), id = (uint16_t)(d[13] | d[14] << 8);
+            uint16_t cap = (uint16_t)(d[15] | d[16] << 8);
+            if (task <= 4 && (d[5] > 9 || ic < 100 || ic > 1500 || id < 100 || id > 1000 ||
+                              (cap && (cap < 100 || cap > 5000)) || (chg && d[5] >= 6) ||
+                              (d[8] && (d[8] < 3 || d[8] > 20)) || (cut && cut < 800))) r[3] = 1;
+            else if (task > 4 && task != 0xFE && task != 0xFF) r[3] = 1;
+            else {
+                j = &b->sj[k2];
+                j->gen = d[2]; j->task = (uint8_t)task; j->type = d[5]; j->dv = d[8];
+                j->chg_mv = chg; j->cut_mv = cut; j->chg_ma = ic; j->dis_ma = id; j->cap = cap;
+                if (d[3] & 1) reset_job(&b->c[k2]);
+                fprintf(stderr, "pbsim: board %d slot %d job %u: task %u type %u %u/%u mV %u/%u mA%s\n", k + 1, k2 + 1,
+                        j->gen, j->task, j->type, chg, cut, ic, id, (d[3] & 1) ? " (start)" : "");
+            }
+        }
+        send(b->addr, r, 4);
         break;
     }
     default:
@@ -485,6 +543,7 @@ void pbsim_init(int boards)
         s_b[k].version[2] = 0;
         s_b[k].version[3] = 7;
         memset(s_b[k].flash, 0xFF, sizeof s_b[k].flash);
+        for (int i = 0; i < SLOTS; i++) s_b[k].sj[i].task = 0xFE;
     }
     s_tx_head = s_tx_tail = 0;
     s_last = 0;
@@ -515,6 +574,14 @@ void pbsim_enter_boot(int board)
 void pbsim_fail_writes(int board, int n)
 {
     if (board >= 0 && board < PBSIM_MAX_BOARDS) s_b[board].fail_writes = n;
+}
+
+void pbsim_set_stock(int board, int on)
+{
+    if (board < 0 || board >= PBSIM_MAX_BOARDS) return;
+    s_b[board].stock = on;
+    for (int i = 0; i < SLOTS; i++) memset(&s_b[board].sj[i], 0, sizeof(sjob_t)), s_b[board].sj[i].task = 0xFE;
+    board_reset(&s_b[board]);
 }
 
 int pbsim_board_info(int board, uint8_t version[4])
@@ -553,7 +620,7 @@ int pbsim_insert(int slot, int chem, int soc_pct)
     else if (b->task == 1 || b->task == 2 || b->task == 4) c->soc = 0.92;
     else c->soc = 0.10 + ((slot * 37) % 50) / 100.0;
     c->temp = b->temp - 2;
-    c->type_used = b->type ? b->type : (is_li(chem) ? 4 : 6);
+    c->type_used = eff_type(b, c) ? eff_type(b, c) : (is_li(chem) ? 4 : 6);
     c->v_mv = ocv(chem, c->soc);
     return 1;
 }

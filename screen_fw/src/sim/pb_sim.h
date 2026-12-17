@@ -41,4 +41,8 @@ void pbsim_enter_boot(int board);           /* as after a cut-off update: erased
 void pbsim_fail_writes(int board, int n);   /* the next n F4 writes answer status 1 */
 int  pbsim_board_info(int board, uint8_t version[4]);  /* 1 = in bootloader, 0 = application */
 
+/* Per-slot jobs (D6, power_fw extension): every board takes them unless set
+ * to behave like the stock firmware (rediscovered). */
+void pbsim_set_stock(int board, int on);
+
 #endif

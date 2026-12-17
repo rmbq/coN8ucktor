@@ -349,6 +349,38 @@
 #define CFG_CYCLE_PHASES           6
 
 /* ======================================================================== */
+/* Per-slot jobs (D6) [own]: what the screen may set for one slot.          */
+/* Rows are the type codes 0..9: charge target min, max, discharge cut-off  */
+/* min, max (mV). A charge target never goes above the type's charge column.*/
+/* The Ni types (6..9) take no charge target (0, 0): they end on -dV, flat  */
+/* voltage or the capacity cut-off; their type voltage stays as a backstop. */
+/* Type 0 (Auto) takes no voltage values.                                   */
+/* Keep in step with screen_fw/src/app/slot_job.c.                          */
+/* ======================================================================== */
+#define CFG_SLOT_LIMIT_ROWS \
+    {    0,    0,    0,    0 }, /* 0 Auto */ \
+    { 3800, 4350, 2800, 3600 }, /* 1 LiHv */ \
+    { 3600, 4200, 2500, 3500 }, /* 2 Li-Ion */ \
+    { 3200, 3650, 2000, 3000 }, /* 3 LiFePO4 */ \
+    { 3600, 4200, 2500, 3500 }, /* 4 Li */ \
+    { 1700, 1900, 1100, 1500 }, /* 5 NiZn */ \
+    {    0,    0,  800, 1200 }, /* 6 Ni */ \
+    {    0,    0,  800, 1200 }, /* 7 Eneloop */ \
+    {    0,    0,  800, 1200 }, /* 8 NiCd */ \
+    {    0,    0,  800, 1200 }  /* 9 NiMH */
+#define CFG_SLOT_DV_MIN_MV         3      /* -dV of a Ni charge (normal rule, CFG_NI_DV_MV); */
+#define CFG_SLOT_DV_MAX_MV         20     /* the low-voltage rule scales with it */
+#define CFG_SLOT_CAP_MIN_MAH       100    /* capacity cut-off of a Ni charge; 0 = the type's */
+#define CFG_SLOT_CAP_MAX_MAH       5000   /* capacity limit (finish 4) as without a slot job */
+#define CFG_SLOT_NI_VSTOP_MV       1650   /* Ni charge of a slot job: voltage stop (finish 1), in place of
+                                           * the type's 1550 mV. The voltage is the loaded one, so slot
+                                           * contact resistance must not end the charge before -dV. D4
+                                           * jobs keep the type's value. */
+#define CFG_FINISH_CAP_SET         6      /* [own] finish code: the capacity cut-off was reached
+                                           * (normal end; the stock codes do not use 6) */
+#define CFG_CAPS                   0x01   /* D3 byte 23 (stock: 0): bit 0 = D6 per-slot jobs */
+
+/* ======================================================================== */
 /* LEDs [doc hardware 2.5, V ChannelGroup_UpdateIndicators 0x75AC]          */
 /* ======================================================================== */
 #define CFG_LED_RUN                3      /* both colours (yellow) while a job runs */
@@ -358,6 +390,6 @@
 /* ======================================================================== */
 /* Identity                                                                 */
 /* ======================================================================== */
-#define CFG_VERSION_BYTES          { 0x00, 0x01, 0x00, 0x00 }   /* [own] 0.1.0.0 */
+#define CFG_VERSION_BYTES          { 0x00, 0x02, 0x00, 0x00 }   /* [own] 0.2.0.0: per-slot jobs (D6) */
 
 #endif /* CONFIG_H */

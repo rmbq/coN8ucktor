@@ -70,6 +70,7 @@ All multi-byte values are little-endian.
 | `D0` | none | broadcast | forget addresses, chain out low | start of discovery |
 | `D2` | `D3` | broadcast | assign the next address and identify | only the board whose chain-in is high and that has no address yet answers |
 | `D4` | `D5` | own address | settings in, status of one slot out | the normal poll |
+| `D6` | `D7` | own address | job of one slot | **`power_fw` only**, not in the stock firmware: section 11 |
 | `E0` | `E1` | any | identify (name and version) | |
 | `F0` | none | any | enter the bootloader | firmware update, section 8 |
 | `FE` | `FF` | any | factory self-test / calibration | **dangerous**, section 9 |
@@ -95,7 +96,7 @@ The screen board runs this at start and whenever a power board stops answering:
 | 2..10 | ASCII `NNXSLAVEP` |
 | 11..18 | 8 bytes from the bootloader's information table (not analysed) |
 | 19..22 | firmware version `01 02 00 07` = 1.2.0.7 |
-| 23 | `00` |
+| 23 | `00`. `power_fw` sets bit 0 here: it takes per-slot jobs (`D6`, section 11) |
 | 24 | calibration block: `00` = valid marker, `FF` = missing |
 | 25..30 | the 6 id bytes stored in the calibration block (`0xFC24`) |
 
@@ -166,7 +167,7 @@ How the stock screen firmware fills the request:
 | 27..30 | u32 | job time, s |
 | 31 | u8 | byte 1 of the stored settings (meaning not traced) |
 | 32 | u8 | self-test status, section 9 (0 when no self-test was requested) |
-| 33 | u8 | byte at RAM `0x200011B6` (not traced) |
+| 33 | u8 | byte at RAM `0x200011B6` (not traced). `power_fw`: the gen of the slot's job (section 11), 0 = none |
 | 34..35 | u16 | half-word at RAM `0x200011B2` (not traced) |
 | 36..37 | u16 | half-word at RAM `0x200011B4` (not traced) |
 
@@ -328,3 +329,58 @@ You do not need to implement any of this when using the stock power board:
 - the slot LEDs (yellow = discharging, green = finished).
 
 Details in `docs/measurement_and_control.md`.
+
+## 11. Per-slot jobs: `D6` → `D7` (`power_fw` only)
+
+An extension of our own: the stock power board firmware does not have it and gives no reply to `D6`. A board offers it when bit 0 of `D3` byte 23 is set. `screen_fw` sends it only to such boards.
+
+A slot with its own job ignores the task, the battery type and the current of `D4`. It still shares the board's power budget, and it still needs `D4` polls (no `D4` for 10 s stops every job). A slot without one follows `D4` as before. `D4` task or type changes abort only the slots that follow `D4`.
+
+### 11.1 `D6` request
+
+Sent to the board's own address. `LEN` = 17. All values little-endian.
+
+| DATA | Type | Content |
+|---|---|---|
+| 0 | u8 | `D6` |
+| 1 | u8 | slot, 0..7 |
+| 2 | u8 | gen, 1..255: the screen counts it up for each new job. A `D6` with the gen the slot already has is not applied again (answered with status 0) |
+| 3 | u8 | flags. Bit 0 = start: the slot's running or finished job is stopped, and the new job starts 0.5 s later if a battery is in |
+| 4 | u8 | task: 0..4 as in `D4` (table 5.3); `FE` = follow `D4` again; `FF` = start nothing |
+| 5 | u8 | battery type, table 5.4 (0 = auto: bytes 6..7 and 9..10 are ignored) |
+| 6..7 | u16 | charge target, mV; 0 = the type's value. Must be 0 for the Ni types 6..9 |
+| 8 | u8 | −ΔV of a Ni charge, mV, 3..20; 0 = 10 mV. The low-voltage rule (below 1.401 V) uses twice this value |
+| 9..10 | u16 | discharge cut-off, mV; 0 = the type's value |
+| 11..12 | u16 | charge current, 100..1500 mA |
+| 13..14 | u16 | discharge current, 100..1000 mA |
+| 15..16 | u16 | capacity cut-off of a Ni charge, 100..5000 mAh; 0 = off (the type's capacity limit, finish code 4) |
+
+Allowed voltages (`power_fw/src/app/config.h`, `CFG_SLOT_LIMIT_ROWS`):
+
+| Type | Charge target (mV) | Cut-off (mV) |
+|---|---|---|
+| 1 LiHv | 3800–4350 | 2800–3600 |
+| 2 Li-Ion, 4 Li | 3600–4200 | 2500–3500 |
+| 3 LiFePO4 | 3200–3650 | 2000–3000 |
+| 5 NiZn | 1700–1900 | 1100–1500 |
+| 6 Ni, 7 Eneloop, 8 NiCd, 9 NiMH | none | 800–1200 |
+
+The charge target of a Li type or NiZn is never above the type's normal value. A Ni charge has no target: it ends on −ΔV (finish 2), flat voltage (5) or the capacity cut-off (finish 6, own code: a normal end). Without a cut-off the type's capacity limit stays (finish 4, a fault). As a backstop the charge also ends when the loaded voltage stays at 1.65 V or more for 5 s (finish 1; `CFG_SLOT_NI_VSTOP_MV`), instead of the type's 1.55 V used for `D4` jobs.
+
+The job is kept until the board restarts: a `D0` or a link loss does not clear it, and a new battery in the slot gets the same job.
+
+### 11.2 `D7` reply
+
+`LEN` = 4: `D7`, slot, gen, status.
+
+| Status | Meaning |
+|---|---|
+| 0 | taken (or already taken with this gen) |
+| 1 | a value is out of range: nothing changed |
+| 2 | slot above 7 or gen 0 |
+
+### 11.3 Keeping screen and board in step
+
+`D5` `s[33]` reports the gen of the slot's job. `screen_fw` keeps the job of every slot and sends it again (without the start flag) when `s[33]` differs:
+- the board restarted (`s[33]` = 0): the job is sent again and starts by itself on an idle slot;
+- the screen restarted and does not know the board's job: it sends task `FE`, so the slot follows `D4` again. What runs there keeps running.

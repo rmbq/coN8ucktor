@@ -39,7 +39,7 @@ extern settings_t g_set;
 void settings_load(void);
 void settings_save(void);
 
-/* Capacity Plus is offered for NiMH, NiCd and Eneloop with the task Charge. */
+/* Capacity Plus is offered for NiMH and NiCd with the task Charge. */
 int  settings_cap_plus_allowed(const settings_t *s);
 
 /* Values sent to the power boards */

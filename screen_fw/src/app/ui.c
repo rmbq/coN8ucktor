@@ -18,6 +18,7 @@
 #include "settings.h"
 #include "history.h"
 #include "slot_info.h"
+#include "slot_job.h"
 #include "app.h"
 #include "ui.h"
 #include "icons.h"
@@ -28,7 +29,7 @@
 #define F_SMALL (&Font_7x10)
 
 /* SCR_MENU .. SCR_PBCONFIRM return to the working screen after UI_MENU_TIMEOUT_MS */
-enum { SCR_MAIN, SCR_OVERVIEW, SCR_MENU, SCR_SELFCHECK, SCR_ABOUT, SCR_CONFIRM, SCR_PBCONFIRM,
+enum { SCR_MAIN, SCR_OVERVIEW, SCR_MENU, SCR_JOB, SCR_SELFCHECK, SCR_ABOUT, SCR_CONFIRM, SCR_PBCONFIRM,
        SCR_REBOOT, SCR_PBUPDATE };
 
 /* ---- state ---------------------------------------------------------------- */
@@ -51,12 +52,19 @@ static uint8_t  s_reboot_drawn;
 static uint8_t  s_upd_phase;     /* last seen power board update phase */
 
 /* settings menu */
-enum { MI_TASK, MI_TYPE, MI_CURRENT, MI_CAPPLUS, MI_LIMIT, MI_BACKLIGHT, MI_BUZZER,
+enum { MI_OVERVIEW, MI_TASK, MI_TYPE, MI_CURRENT, MI_CAPPLUS, MI_LIMIT, MI_BACKLIGHT, MI_BUZZER,
        MI_LANGUAGE, MI_SELFCHECK, MI_ABOUT, MI_PBUPDATE, MI_REBOOT, MI_BACK, MI_COUNT };
 #define MENU_ROWS 7
 static int     s_mcur, s_mtop;
 static uint8_t s_editing, s_edit_val;
 static uint8_t s_confirm_btn;
+
+/* slot job screen */
+static int      s_jslot;                 /* global slot being edited */
+static pb_job_t s_jd, s_jsave;           /* the job being edited, its value before an edit */
+static uint8_t  s_jrows[SJ_ROW_COUNT];
+static int      s_jn, s_jcur;            /* visible rows, cursor */
+static uint8_t  s_jedit;
 
 static const pb_slot_t s_noslot;
 
@@ -315,6 +323,12 @@ static void main_draw(uint32_t now)
     /* header: battery type, operation status */
     {
         const char *status = online ? slot_status_text(s) : "Searching";
+        pb_job_t jj;
+        if (online && s->valid && s->presence == PB_PRESENT) {
+            if (pb_job_rejected(s_sel)) status = "Refused";
+            else if (pb_job_get(s_sel, &jj) && jj.task == PB_JOB_NONE &&
+                     !slot_is_running(s->state) && !slot_is_done(s->state)) status = "Stopped";
+        }
         uint16_t sc = online && s->valid && s->presence == PB_PRESENT ? slot_color(s) : TH_DIM;
         const FontDef *sf = gfx_text_w(status, F_ROW) <= 108 ? F_ROW : F_INFO;
         field(FD_TYPE, PX, 5, 80, s->valid && s->presence == PB_PRESENT ? batt_type_name(s->type) : "--",
@@ -354,7 +368,11 @@ static void main_draw(uint32_t now)
         field(FD_ROW1, PX + 22, ROW_Y0 + ROW_DY, 168, "--:--:--", F_ROW, TH_DIM, TH_BG, ALIGN_LEFT);
         field(FD_ROW2, PX + 22, ROW_Y0 + 2 * ROW_DY, 168, "--", F_ROW, TH_DIM, TH_BG, ALIGN_LEFT);
         field(FD_ROW3, PX + 22, ROW_Y0 + 3 * ROW_DY, 168, "--", F_ROW, TH_DIM, TH_BG, ALIGN_LEFT);
-        if (online) snprintf(b, sizeof b, "Board %d  slot %d", board + 1, s_sel % PB_SLOTS + 1);
+        pb_job_t jj;
+        if (online && pb_job_get(s_sel, &jj))      /* the slot's own job */
+            snprintf(b, sizeof b, "%s, %s", jj.task == PB_JOB_NONE ? "Stopped" : sj_task_name(jj.task),
+                     batt_type_name(jj.type));
+        else if (online) snprintf(b, sizeof b, "Board %d  slot %d", board + 1, s_sel % PB_SLOTS + 1);
         else        snprintf(b, sizeof b, "Power board not found");
         field(FD_INFO, PX, INFO_Y, GW, b, F_INFO, TH_DIM, TH_BG, ALIGN_LEFT);
     }
@@ -457,11 +475,11 @@ static void overview_draw(void)
 #define MROW_H  40
 
 static const char *const MENU_NAMES[MI_COUNT] = {
-    "Task", "Battery Type", "Current", "Capacity Plus", "Input Power Limit", "Backlight",
+    "Channel overview", "Task", "Battery Type", "Current", "Capacity Plus", "Input Power Limit", "Backlight",
     "Buzzer", "Language", "Self Check", "About", "Power board update", "Reboot to bootloader", "Back",
 };
 static const char *const *const MENU_ICONS[MI_COUNT] = {
-    IC_TASK, IC_BATTERY, IC_BOLT, IC_PLUS, IC_POWER, IC_SUN,
+    IC_GRID, IC_TASK, IC_BATTERY, IC_BOLT, IC_PLUS, IC_POWER, IC_SUN,
     IC_SPEAKER, IC_LANG, IC_SEARCH, IC_ABOUT, IC_REBOOT, IC_REBOOT, IC_BACK,
 };
 
@@ -494,6 +512,7 @@ static void menu_value(int item, char *b, size_t n)
         snprintf(b, n, "Image %s", ver);
         return;
     }
+    if (item == MI_OVERVIEW) { snprintf(b, n, "All slots"); return; }
     if (!o) { snprintf(b, n, "..."); return; }
     if (item == MI_CAPPLUS && !settings_cap_plus_allowed(&g_set)) {
         snprintf(b, n, "N/A: Ni charge only");
@@ -605,6 +624,7 @@ static void menu_activate(void)
         return;
     }
     switch (s_mcur) {
+    case MI_OVERVIEW:  s_cursor = s_sel; go(SCR_OVERVIEW); break;
     case MI_SELFCHECK: go(SCR_SELFCHECK); break;
     case MI_ABOUT:     go(SCR_ABOUT); break;
     case MI_REBOOT:    s_confirm_btn = 0; go(SCR_CONFIRM); break;
@@ -617,6 +637,87 @@ static void menu_activate(void)
     }
 }
 
+static void footer(const char *s)
+{
+    gfx_fill(0, HAL_LCD_H - 22, HAL_LCD_W, 22, TH_HEADER_BG);
+    gfx_text((HAL_LCD_W - gfx_text_w(s, F_SMALL)) / 2, HAL_LCD_H - 16, s, F_SMALL, TH_DIM, TH_HEADER_BG);
+}
+
+/* ---- slot job (FUNC on a slot) ------------------------------------------- */
+#define JINFO_Y 38
+#define JROW_Y0 58
+#define JROW_H  26
+#define JVAL_X  112
+#define JVAL_W  (HAL_LCD_W - 6 - JVAL_X)
+
+static void job_open(int g)
+{
+    s_jslot = g;
+    sj_init(&s_jd, g);
+    s_jn = sj_rows(&s_jd, s_jrows);
+    s_jcur = 0;
+    go(SCR_JOB);
+    s_jedit = 0;
+}
+
+/* The rows change with the task and type: keep the cursor on the same row. */
+static void job_relayout(int row)
+{
+    s_jn = sj_rows(&s_jd, s_jrows);
+    s_jcur = 0;
+    for (int i = 0; i < s_jn; i++) if (s_jrows[i] == row) s_jcur = i;
+}
+
+static void job_row(int i)
+{
+    int row = i < s_jn ? s_jrows[i] : -1, y = JROW_Y0 + i * JROW_H, sel = i == s_jcur;
+    uint16_t bg = sel ? TH_SELECTED : TH_BG;
+    char v[24], e[32];
+    const char *t;
+    const FontDef *f;
+
+    gfx_fill(0, y, HAL_LCD_W, JROW_H - 1, bg);
+    gfx_fill(0, y + JROW_H - 1, HAL_LCD_W, 1, TH_SEPARATOR);
+    if (row < 0) return;
+    if (sel) gfx_fill(0, y, 4, JROW_H - 1, TH_ACCENT);
+    if (row == SJ_START || row == SJ_BACK) {
+        t = row == SJ_BACK ? "Back" : s_jd.task > PB_TASK_CHARGE_ACTIVATION ? "Apply" : "Start";
+        gfx_text((HAL_LCD_W - gfx_text_w(t, F_ROW)) / 2, y + (JROW_H - 1 - F_ROW->height) / 2, t, F_ROW,
+                 row == SJ_START ? TH_CHARGING : TH_FG, bg);
+        return;
+    }
+    gfx_text(12, y + (JROW_H - 1 - F_INFO->height) / 2, sj_row_name(row), F_INFO, sel ? TH_FG : TH_DIM, bg);
+    sj_row_value(&s_jd, row, v, sizeof v);
+    t = v;
+    if (s_jedit && sel) {                        /* "< value >" when it fits */
+        snprintf(e, sizeof e, "< %s >", v);
+        if (gfx_text_w(e, F_ROW) <= JVAL_W) t = e;
+    }
+    f = gfx_text_w(t, F_ROW) <= JVAL_W ? F_ROW : F_INFO;
+    gfx_field(JVAL_X, y + (JROW_H - 1 - f->height) / 2, JVAL_W, t, f, s_jedit && sel ? TH_ACCENT : TH_FG, bg,
+              ALIGN_RIGHT);
+}
+
+static void job_draw(void)
+{
+    const pb_slot_t *s = slot_at(s_jslot);
+    char b[40];
+    const char *foot = s_jedit ? "UP/DOWN: change  FUNC: OK" : "UP/DOWN: move  FUNC: select";
+    if (s_full) {
+        snprintf(b, sizeof b, "Slot %02d", s_jslot + 1);
+        page_header(b, IC_TASK);
+        gfx_fill(0, MHDR_H, HAL_LCD_W, HAL_LCD_H - MHDR_H - 22, TH_BG);
+    }
+    if (field_changed(1, foot, 0)) footer(foot);
+    if (s->valid && s->presence == PB_PRESENT)
+        snprintf(b, sizeof b, "Now: %s, %s", batt_type_name(s->type), slot_status_text(s));
+    else
+        snprintf(b, sizeof b, "Now: %s", s->valid ? "no battery" : "--");
+    field(2, 12, JINFO_Y, HAL_LCD_W - 24, b, F_INFO, TH_DIM, TH_BG, ALIGN_LEFT);
+    if (s_full || s_dirty)
+        for (int i = 0; i < SJ_ROWS_MAX; i++) job_row(i);
+}
+
 /* ---- self check and about -------------------------------------------- */
 #define LINE_Y0 44
 #define LINE_DY 19
@@ -626,12 +727,6 @@ static void line(int id, int i, const char *label, const char *value, uint16_t v
     int y = LINE_Y0 + i * LINE_DY;
     field(id, 10, y, 9 * 8, label, F_INFO, TH_DIM, TH_BG, ALIGN_LEFT);
     field(id + 32, 10 + 9 * 9, y, 222 - 9 * 9, value, F_INFO, vc, TH_BG, ALIGN_LEFT);
-}
-
-static void footer(const char *s)
-{
-    gfx_fill(0, HAL_LCD_H - 22, HAL_LCD_W, 22, TH_HEADER_BG);
-    gfx_text((HAL_LCD_W - gfx_text_w(s, F_SMALL)) / 2, HAL_LCD_H - 16, s, F_SMALL, TH_DIM, TH_HEADER_BG);
 }
 
 static void selfcheck_draw(void)
@@ -840,14 +935,43 @@ void ui_key(key_event_t ev)
 
     switch (s_scr) {
     case SCR_MAIN:
+        /* FUNC on a slot: its job. Boards with the stock firmware have no
+         * per-slot jobs: the overview, as before. */
         if (nav) s_sel = step_wrap(s_sel, d, n_slots());
+        else if (fshort && pb_job_supported(s_sel)) job_open(s_sel);
         else if (fshort) { s_cursor = s_sel; go(SCR_OVERVIEW); }
         else if (flong) go(SCR_MENU);
         break;
     case SCR_OVERVIEW:
         if (nav) s_cursor = step_wrap(s_cursor, d, n_slots());
+        else if (fshort && pb_job_supported(s_cursor)) { s_sel = s_cursor; job_open(s_cursor); }
         else if (fshort) { s_sel = s_cursor; go(SCR_MAIN); }
         else if (flong) go(SCR_MENU);
+        break;
+    case SCR_JOB:
+        if (s_jedit) {
+            int row = s_jrows[s_jcur];
+            if (nav) { sj_step(&s_jd, row, up ? 1 : -1); job_relayout(row); }
+            else if (fshort) s_jedit = 0;
+            else if (flong) { s_jd = s_jsave; s_jedit = 0; job_relayout(row); }
+        } else if (nav) {
+            s_jcur = step_wrap(s_jcur, d, s_jn);
+        } else if (fshort) {
+            int row = s_jrows[s_jcur];
+            if (row == SJ_BACK) { s_sel = s_jslot; go(SCR_MAIN); }
+            else if (row == SJ_START) {
+                pb_job_t j = s_jd;
+                sj_finish(&j);
+                if (pb_job_start(s_jslot, &j)) { beep(1); s_sel = s_jslot; go(SCR_MAIN); }
+                else beep(2);
+            } else {
+                s_jsave = s_jd;
+                s_jedit = 1;
+            }
+        } else if (flong) {
+            s_sel = s_jslot;
+            go(SCR_MAIN);
+        }
         break;
     case SCR_MENU:
         if (s_editing) {
@@ -926,6 +1050,7 @@ void ui_init(void)
     s_scr = SCR_MAIN;
     s_full = 1;
     s_sel = 0;
+    s_mcur = s_mtop = 0;
     s_standby = 0;
     s_reboot_drawn = 0;
     s_upd_phase = PB_UPD_NONE;
@@ -993,6 +1118,7 @@ void ui_step(void)
     case SCR_MAIN:      main_draw(now); break;
     case SCR_OVERVIEW:  overview_draw(); break;
     case SCR_MENU:      menu_draw(); break;
+    case SCR_JOB:       job_draw(); break;
     case SCR_SELFCHECK: selfcheck_draw(); break;
     case SCR_ABOUT:     about_draw(); break;
     case SCR_CONFIRM:   confirm_draw(); break;

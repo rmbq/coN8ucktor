@@ -22,8 +22,13 @@ typedef struct {
     /* request */
     uint8_t  task, type_sel, run, jstate, type_use, auto_det;
     uint8_t  phase;
+    uint8_t  own;             /* the running job came from a D6 slot job, not from D4 */
     uint16_t flags;
-    uint16_t i_req;
+    uint16_t i_req;           /* current of the running phase */
+    /* job values, fixed at the start: 0 in p_vchg / p_vcut = value of the type */
+    uint16_t p_vchg, p_vcut, p_ichg, p_idis;
+    uint16_t p_cap;           /* Ni charge: capacity cut-off, 0 = type limit */
+    uint8_t  p_dv;
     /* measurements */
     uint8_t  present, rest_new;
     int8_t   temp_slot, temp_board;
@@ -57,6 +62,13 @@ static struct {
     uint8_t  prev_valid, prev_task, prev_type;
     uint16_t prev_current;
 } s_set;
+/* per-slot jobs from D6; task JOB_TASK_GLOBAL = follow the D4 settings */
+typedef struct {
+    uint8_t  gen, task, type, dv, restart;
+    uint16_t chg_mv, cut_mv, chg_ma, dis_ma, cap_mah;
+} slot_cfg_t;
+static slot_cfg_t s_cfg[HAL_SLOTS];
+static const uint16_t s_slot_lim[CHEM_TYPES][4] = { CFG_SLOT_LIMIT_ROWS };
 static uint32_t s_budget_cap;
 static uint32_t s_cap_until;
 static uint32_t s_sum_chg_in;
@@ -135,8 +147,12 @@ static void set_power_budget(job_t *c, uint32_t mw)
 static void apply_limits(job_t *c, unsigned slot, uint8_t type)
 {
     const chem_t *ch = chem_get(type);
-    c->v_ceil = (uint16_t)(ch->charge_mv + (ch->fam == CHEM_FAM_NI ? CFG_VMAX_NI_MARGIN_MV : CFG_VMAX_LI_MARGIN_MV));
-    stage_set_limits(slot, c->v_ceil, ch->cutoff_mv);
+    uint16_t base = ch->charge_mv, cut = ch->cutoff_mv;
+    if (type == c->type_sel && c->p_vchg > base) base = c->p_vchg;
+    if (c->own && ch->algo == CHEM_ALGO_NI && base < CFG_SLOT_NI_VSTOP_MV) base = CFG_SLOT_NI_VSTOP_MV;
+    if (type == c->type_sel && c->p_vcut) cut = c->p_vcut;
+    c->v_ceil = (uint16_t)(base + (ch->fam == CHEM_FAM_NI ? CFG_VMAX_NI_MARGIN_MV : CFG_VMAX_LI_MARGIN_MV));
+    stage_set_limits(slot, c->v_ceil, cut);
 }
 
 /* Cut the current when the loaded voltage nears the static ceiling (before the stage has to fault). */
@@ -155,7 +171,10 @@ static void begin_charge(job_t *c, unsigned slot, uint8_t type)
     const chem_t *ch = chem_get(type);
     c->type_use = type;
     c->v_tgt = ch->charge_mv;                  /* [V Charge_Setup 0x4DC0] */
+    if (c->p_vchg && type == c->type_sel) c->v_tgt = c->p_vchg;         /* slot job */
+    if (c->own && ch->algo == CHEM_ALGO_NI && c->v_tgt < CFG_SLOT_NI_VSTOP_MV) c->v_tgt = CFG_SLOT_NI_VSTOP_MV;
     c->v_pre = ch->pre_mv;
+    c->i_req = c->p_ichg;
     meter_reset(c);
     memset(&c->det, 0, sizeof c->det);
     c->chem_det = 0;
@@ -177,8 +196,10 @@ static void begin_discharge(job_t *c, unsigned slot, uint8_t type)
 {
     if (type == 0)                              /* [own] Auto: decide by the voltage */
         type = c->v_rest >= CFG_AUTO_LI_MIN_MV ? CFG_AUTO_DIS_LI_TYPE : CFG_AUTO_DIS_NI_TYPE;
-    c->type_use = type;
     c->cutoff = chem_get(type)->cutoff_mv;      /* [V Discharge_Setup 0x5070] */
+    if (c->p_vcut && type == c->type_sel) c->cutoff = c->p_vcut;        /* slot job */
+    c->type_use = type;
+    c->i_req = c->p_idis;
     meter_reset(c);
     c->done = 0; c->taper = 0; c->finish = 0;
     c->pwr_target = CFG_DIS_PWR_MW;
@@ -341,18 +362,20 @@ static void charge_cccv(job_t *c, unsigned slot)
 static void charge_ni(job_t *c, unsigned slot)
 {
     uint32_t v = c->v_rest;
+    uint32_t dv = c->p_dv ? c->p_dv : CFG_NI_DV_MV;
+    uint32_t dv_low = CFG_NI_DV_LOW_MV * dv / CFG_NI_DV_MV;   /* the low-voltage rule scales with it */
     if (c->done) return;
 
     c->t_holdoff += DT;
     if (c->t_holdoff >= CFG_NI_HOLDOFF_MS) {
         if (c->v_peak < v) { c->v_peak = (uint16_t)v; c->t_peak = 0; }
         else if (v < CFG_NI_DV_LOW_V_MV) {
-            if (c->v_peak < v + CFG_NI_DV_LOW_MV) { if (c->t_peak) c->t_peak = 0; }
+            if (c->v_peak < v + dv_low) { if (c->t_peak) c->t_peak = 0; }
             else {
                 c->t_peak += DT;
                 if (c->t_peak >= CFG_NI_DV_LOW_MS) { finish(c, slot, 2); return; }
             }
-        } else if (c->v_peak < v + CFG_NI_DV_MV) {
+        } else if (c->v_peak < v + dv) {
             if (c->t_peak) c->t_peak -= c->t_peak > DT ? DT : c->t_peak;
         } else {
             c->t_peak += DT;
@@ -381,7 +404,9 @@ static void charge_ni(job_t *c, unsigned slot)
     if (c->done) return;
     ceiling_guard(c);
 
-    if (cap_exceeded(c, CFG_CAP_FACTOR_NI_PCT)) { c->flags |= FLAG_CAP; finish(c, slot, 4); return; }
+    if (c->p_cap) {                                          /* slot job: capacity cut-off, a normal end */
+        if (c->mah >= (int32_t)c->p_cap) { finish(c, slot, CFG_FINISH_CAP_SET); return; }
+    } else if (cap_exceeded(c, CFG_CAP_FACTOR_NI_PCT)) { c->flags |= FLAG_CAP; finish(c, slot, 4); return; }
 
     if (v < c->v_tgt) c->t_vmax = 0;
     else {
@@ -439,6 +464,7 @@ static void charge_auto(job_t *c, unsigned slot)
         break;
     default:
         c->v_tgt = chem_get(9)->charge_mv;
+        if (c->own && c->v_tgt < CFG_SLOT_NI_VSTOP_MV) c->v_tgt = CFG_SLOT_NI_VSTOP_MV;   /* slot job */
         c->v_pre = chem_get(9)->cutoff_mv;
         charge_ni(c, slot);
         break;
@@ -706,22 +732,43 @@ static void read_stage(job_t *c, unsigned slot)
 
 static void process_slot(job_t *c, unsigned slot)
 {
+    const slot_cfg_t *k = &s_cfg[slot];
+    const int own = k->task != JOB_TASK_GLOBAL;
     /* budget 0 or current 0: nothing may be driven [own]. The detect-only
      * build never starts a job. */
 #ifdef CFG_DETECT_ONLY
-    const int allowed = 0;
+    const int link_ok = 0;
 #else
-    const int allowed = s_set.valid && s_set.current > 0 && s_set.budget > 0;
+    const int link_ok = s_set.valid && s_set.budget > 0;
 #endif
-    /* auto start [V Channel_AutoStartCheck 0x3DD4] */
-    if (!c->present || c->jstate > 2 || !allowed) {
+    const int may_start = link_ok && (own ? k->task != JOB_TASK_NONE : s_set.current > 0);
+    const int allowed = link_ok && (c->own || s_set.current > 0);
+
+    /* auto start [V Channel_AutoStartCheck 0x3DD4]; a slot job uses its own values */
+    if (!c->present || c->jstate > 2 || !may_start) {
         c->auto_ms = 0;
     } else {
         c->auto_ms += DT;
         if (c->auto_ms > CFG_AUTOSTART_MS && c->run == RUN_STOP) {
-            c->task = s_set.task > 4 ? 0 : s_set.task;
-            c->type_sel = s_set.type;
-            c->i_req = s_set.current;
+            c->own = (uint8_t)own;
+            if (own) {
+                c->task = k->task;
+                c->type_sel = k->type;
+                c->p_ichg = k->chg_ma;
+                c->p_idis = k->dis_ma;
+                c->p_vchg = k->chg_mv;
+                c->p_vcut = k->cut_mv;
+                c->p_dv = k->dv;
+                c->p_cap = k->cap_mah;
+            } else {
+                c->task = s_set.task > 4 ? 0 : s_set.task;
+                c->type_sel = s_set.type;
+                c->p_ichg = c->p_idis = s_set.current;
+                c->p_vchg = c->p_vcut = 0;
+                c->p_dv = 0;
+                c->p_cap = 0;
+            }
+            c->i_req = c->p_ichg;
             c->run = RUN_START;
         }
     }
@@ -771,7 +818,12 @@ void job_init(void)
     unsigned n;
     memset(s_j, 0, sizeof s_j);
     memset(&s_set, 0, sizeof s_set);
-    for (n = 0; n < HAL_SLOTS; n++) { s_j[n].run = RUN_STOP; s_j[n].lim_temp = s_j[n].lim_cv = CFG_I_CHG_MAX_MA; }
+    memset(s_cfg, 0, sizeof s_cfg);
+    for (n = 0; n < HAL_SLOTS; n++) {
+        s_j[n].run = RUN_STOP;
+        s_j[n].lim_temp = s_j[n].lim_cv = CFG_I_CHG_MAX_MA;
+        s_cfg[n].task = JOB_TASK_GLOBAL;
+    }
     s_budget_cap = 0;
 }
 
@@ -786,6 +838,42 @@ int job_settings(uint8_t task, uint8_t type, uint16_t budget_mw, uint16_t curren
     s_set.valid = 1;
     return 1;
 }
+
+int job_slot_config(unsigned slot, const job_slot_cfg_t *k)
+{
+    slot_cfg_t *d;
+    if (slot >= HAL_SLOTS || k->gen == 0) return JOB_CFG_BAD;
+    d = &s_cfg[slot];
+    if (k->gen == d->gen) return JOB_CFG_OK;            /* repeated frame: already applied */
+    if (k->task <= 4) {
+        const uint16_t *l;
+        if (k->type >= CHEM_TYPES) return JOB_CFG_RANGE;
+        l = s_slot_lim[k->type];
+        if (k->type != 0) {                             /* l[1] = 0: no charge target (Ni types) */
+            if (k->chg_mv && (k->chg_mv < l[0] || k->chg_mv > l[1])) return JOB_CFG_RANGE;
+            if (k->cut_mv && (k->cut_mv < l[2] || k->cut_mv > l[3])) return JOB_CFG_RANGE;
+        }
+        if (k->dv_mv && (k->dv_mv < CFG_SLOT_DV_MIN_MV || k->dv_mv > CFG_SLOT_DV_MAX_MV)) return JOB_CFG_RANGE;
+        if (k->cap_mah && (k->cap_mah < CFG_SLOT_CAP_MIN_MAH || k->cap_mah > CFG_SLOT_CAP_MAX_MAH)) return JOB_CFG_RANGE;
+        if (k->chg_ma < CFG_I_MIN_MA || k->chg_ma > CFG_I_CHG_MAX_MA) return JOB_CFG_RANGE;
+        if (k->dis_ma < CFG_I_MIN_MA || k->dis_ma > CFG_I_DIS_MAX_MA) return JOB_CFG_RANGE;
+    } else if (k->task != JOB_TASK_GLOBAL && k->task != JOB_TASK_NONE) {
+        return JOB_CFG_RANGE;
+    }
+    d->gen = k->gen;
+    d->task = k->task;
+    d->type = k->type;
+    d->dv = k->dv_mv;
+    d->chg_mv = k->type ? k->chg_mv : 0;                /* Auto: the detected type's values */
+    d->cut_mv = k->type ? k->cut_mv : 0;
+    d->chg_ma = k->chg_ma;
+    d->dis_ma = k->dis_ma;
+    d->cap_mah = k->cap_mah;
+    if (k->flags & JOB_FLAG_START) d->restart = 1;
+    return JOB_CFG_OK;
+}
+
+uint8_t job_slot_gen(unsigned slot) { return slot < HAL_SLOTS ? s_cfg[slot].gen : 0; }
 
 void job_link_lost(void)
 {
@@ -819,10 +907,13 @@ void job_tick100(void)
     /* settings changes [V ChannelGroup_Process100ms 0x76BC] */
     if (s_set.valid) {
         if (s_set.prev_valid) {
+            /* slots with their own job (D6) keep it */
             if (s_set.task != s_set.prev_task || s_set.type != s_set.prev_type) {
-                for (n = 0; n < HAL_SLOTS; n++) abort_job(&s_j[n], n);
+                for (n = 0; n < HAL_SLOTS; n++)
+                    if (s_cfg[n].task == JOB_TASK_GLOBAL) abort_job(&s_j[n], n);
             } else if (s_set.current != s_set.prev_current) {
-                for (n = 0; n < HAL_SLOTS; n++) s_j[n].i_req = s_set.current;
+                for (n = 0; n < HAL_SLOTS; n++)
+                    if (!s_j[n].own) s_j[n].i_req = s_j[n].p_ichg = s_j[n].p_idis = s_set.current;
             }
         }
         s_set.prev_valid = 1;
@@ -830,6 +921,9 @@ void job_tick100(void)
         s_set.prev_type = s_set.type;
         s_set.prev_current = s_set.current;
     }
+
+    for (n = 0; n < HAL_SLOTS; n++)                 /* D6 with the start flag */
+        if (s_cfg[n].restart) { s_cfg[n].restart = 0; abort_job(&s_j[n], n); }
 
     for (n = 0; n < HAL_SLOTS; n++) read_stage(&s_j[n], n);
 

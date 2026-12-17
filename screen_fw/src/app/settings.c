@@ -15,9 +15,10 @@ const option_t TASKS[] = {
 const int N_TASKS = sizeof TASKS / sizeof TASKS[0];
 
 /* Battery types in the stock screen menu order (Charger_ModeToSlaveMode) with
- * their power board codes (protocol doc 5.4). */
+ * their power board codes (protocol doc 5.4). Eneloop (code 7) is not offered:
+ * it is NiMH, with the same values on the power board. */
 const option_t BATT_TYPES[] = {
-    { "Auto",    0 }, { "NiMH",   9 }, { "NiCd",    8 }, { "Eneloop", 7 },
+    { "Auto",    0 }, { "NiMH",   9 }, { "NiCd",    8 },
     { "Li-Ion",  2 }, { "NiZn",   5 }, { "LiFePO4", 3 }, { "LiHv",    1 },
 };
 const int N_BATT_TYPES = sizeof BATT_TYPES / sizeof BATT_TYPES[0];
@@ -51,7 +52,7 @@ const int N_LANGUAGES = sizeof LANGUAGES / sizeof LANGUAGES[0];
 settings_t g_set;
 
 #define SETTINGS_MAGIC 0x5343u   /* "CS" */
-#define SETTINGS_VER   3u       /* 3: buzzer default changed to Off */
+#define SETTINGS_VER   4u       /* 3: buzzer default changed to Off; 4: Eneloop removed from the types */
 
 typedef struct {
     uint16_t   magic;
@@ -105,7 +106,7 @@ void settings_save(void)
 int settings_cap_plus_allowed(const settings_t *s)
 {
     uint16_t t = BATT_TYPES[s->type].value;
-    return TASKS[s->task].value == PB_TASK_CHARGE && (t == 9 || t == 8 || t == 7);
+    return TASKS[s->task].value == PB_TASK_CHARGE && (t == 9 || t == 8);
 }
 
 uint8_t settings_task_code(void)
@@ -121,6 +122,7 @@ const char *batt_type_name(uint8_t code)
 {
     if (code == 4) return "Li";        /* chosen by the power board's auto-detect */
     if (code == 6) return "Ni";
+    if (code == 7) return "NiMH";      /* Eneloop, set by another screen firmware */
     for (int i = 0; i < N_BATT_TYPES; i++)
         if (BATT_TYPES[i].value == code) return BATT_TYPES[i].name;
     return "?";

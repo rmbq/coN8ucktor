@@ -45,6 +45,7 @@ typedef struct {
     int32_t  cap_mah;
     uint32_t time_s;
     uint8_t  selftest;
+    uint8_t  job_gen;        /* s[33]: per-slot job in use (boards with PB_CAP_SLOT_JOBS) */
 } pb_slot_t;
 
 typedef struct {
@@ -52,6 +53,7 @@ typedef struct {
     uint8_t   in_app;         /* D3 byte 1 != 0; 0 = the board is in its bootloader */
     uint8_t   version[4];     /* from D3 (application only) */
     uint8_t   calib_ok;       /* D3 byte 24 == 0 */
+    uint8_t   caps;           /* D3 byte 23: PB_CAP_* (stock: 0) */
     pb_slot_t slot[PB_SLOTS];
 } pb_board_t;
 
@@ -93,6 +95,26 @@ typedef struct {
     uint32_t rx_frames0;
 } pb_update_t;
 
+/* Per-slot jobs: own extension of power_fw (D6 -> D7, protocol doc 11),
+ * offered by a board whose D3 byte 23 has PB_CAP_SLOT_JOBS. A slot with its
+ * own job ignores the global settings of D4. The client keeps every slot's
+ * job and sends it again whenever the board reports another one in D5 s[33]
+ * (a board restarted, or this screen did). */
+#define PB_CAP_SLOT_JOBS 0x01
+#define PB_JOB_GLOBAL    0xFE        /* follow the global settings (D4) */
+#define PB_JOB_NONE      0xFF        /* start nothing */
+
+typedef struct {
+    uint8_t  task;           /* PB_TASK_CHARGE .. PB_TASK_CHARGE_ACTIVATION, PB_JOB_NONE, PB_JOB_GLOBAL */
+    uint8_t  type;           /* battery type code, 0 = auto                  */
+    uint8_t  dv_mv;          /* -dV of a Ni charge, 0 = power board default  */
+    uint16_t chg_mv;         /* charge target, 0 = type default (Ni: none)   */
+    uint16_t cut_mv;         /* discharge cut-off, 0 = type default          */
+    uint16_t chg_ma;         /* charge current                               */
+    uint16_t dis_ma;         /* discharge current                            */
+    uint16_t cap_mah;        /* Ni charge: capacity cut-off, 0 = type limit  */
+} pb_job_t;
+
 /* Settings sent with every poll (global per board, see protocol doc 5.1) */
 typedef struct {
     uint8_t  task;
@@ -127,5 +149,13 @@ int               pb_update_start(void);
 int               pb_update_running(void);   /* ENTER .. CHECK */
 const char       *pb_update_phase_name(uint8_t phase);
 const char       *pb_update_error_name(uint8_t error);
+
+/* Per-slot jobs, g = global slot (board * 8 + slot) */
+int  pb_job_supported(int g);                    /* board online, runs power_fw, slot seen */
+int  pb_job_get(int g, pb_job_t *out);           /* 1 if the slot has its own job (not PB_JOB_GLOBAL) */
+/* Sends the job; the slot's running job stops and the new one starts (after
+ * 0.5 s with a battery in). Returns 0 if the slot's board cannot take it. */
+int  pb_job_start(int g, const pb_job_t *job);
+int  pb_job_rejected(int g);                     /* the board refused the last job (out of range) */
 
 #endif
