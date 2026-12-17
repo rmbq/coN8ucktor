@@ -20,11 +20,24 @@ static int       s_have_data;
 static uint8_t   s_sat[HAL_SLOTS];
 static uint8_t   s_open[5];
 
+#ifdef CFG_CAL_FIXED
+/* Erased board: fixed per-slot offsets from config.h, 0xFC00 never read */
+static const uint16_t s_v_off[HAL_SLOTS] = CFG_CAL_V_OFFSET_MV;
+static uint32_t v_corr(unsigned n, uint32_t mv) { return mv > s_v_off[n] ? mv - s_v_off[n] : 0; }
+#else
+#define v_corr(n, mv) (mv)
+#endif
+
 void measure_init(void)
 {
     unsigned n;
     s_have_data = 0;
+#ifdef CFG_CAL_FIXED
+    scal_defaults(&s_cal);                       /* gains 1.0, no factory block */
+    s_cal_ok = 0;
+#else
     s_cal_ok = scal_load(&s_cal, hal_calib_block());
+#endif
     for (n = 0; n < HAL_SLOTS; n++) {
         sm_filt_init(&s_fv_fast[n], SM_FILT_V_FAST_SHIFT, SM_FILT_V_JUMP);
         sm_filt_init(&s_fv_slow[n], SM_FILT_V_SLOW_SHIFT, SM_FILT_V_JUMP);
@@ -64,8 +77,8 @@ void measure_v_slow_restart(unsigned n)
     if (n < HAL_SLOTS) s_fv_slow[n].acc = s_fv_slow[n].last;   /* vendor Charge_frag_000054f6 */
 }
 
-uint32_t measure_v_fast_mv(unsigned n) { return n < HAL_SLOTS ? sm_vbat_mv(&s_fv_fast[n], s_cal.gainV[n]) : 0; }
-uint32_t measure_v_slow_mv(unsigned n) { return n < HAL_SLOTS ? sm_vbat_mv(&s_fv_slow[n], s_cal.gainV[n]) : 0; }
+uint32_t measure_v_fast_mv(unsigned n) { return n < HAL_SLOTS ? v_corr(n, sm_vbat_mv(&s_fv_fast[n], s_cal.gainV[n])) : 0; }
+uint32_t measure_v_slow_mv(unsigned n) { return n < HAL_SLOTS ? v_corr(n, sm_vbat_mv(&s_fv_slow[n], s_cal.gainV[n])) : 0; }
 int32_t  measure_i_ma(unsigned n)      { return n < HAL_SLOTS ? sm_ibat_ma(&s_fi[n], s_zero[n], s_cal.gainI[n]) : 0; }
 
 int measure_zero_capture(unsigned n)
@@ -94,4 +107,8 @@ int measure_temp_board_c(void) { return measure_ntc_c(SM_AUX_NTC4); }
 uint32_t measure_vin_mv(void) { return s_vin_mv; }
 
 int measure_calib_valid(void) { return s_cal_ok; }
+#ifdef CFG_CAL_FIXED
+const void *measure_calib_block(void) { return &s_cal; }      /* id bytes zero */
+#else
 const void *measure_calib_block(void) { return hal_calib_block(); }
+#endif

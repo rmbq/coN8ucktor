@@ -115,6 +115,21 @@
 #define CFG_ZERO_OFF_MS            50     /* [V PowerHw_ChannelStateMachine state 5: filter
                                            * valid after 0x32 ms off] */
 
+/* Fixed calibration for a board whose factory block at 0xFC00 was erased
+ * (env:power_nobl sets CFG_CAL_FIXED). The flash block is then never read:
+ * the gains stay 1.0 and a per-slot offset is subtracted from the slot
+ * voltage instead.
+ * Measured on the first board (2026-12-18), slots idle under the hold trickle,
+ * two NiMH cells at 1386 and 1281 mV (DMM): every slot read 604..635 mV high,
+ * the same on both cells (slope about 1.0), so the error is an offset, not a
+ * gain. It is about one diode drop: the slot voltage sense seems to sit on the
+ * stage side of a diode (it reads 0 V with both stages off, docs/TODO.md).
+ * A diode drop grows with current and falls with temperature, so under the
+ * charge current the corrected voltage reads high (a charge ends early, the
+ * safe side) and is exact again as the current tapers to the trickle.
+ * Values: mean of (reading - DMM) of the two cells, slots 1..8. */
+#define CFG_CAL_V_OFFSET_MV        { 618, 605, 610, 605, 622, 614, 609, 607 }
+
 /* ======================================================================== */
 /* Stage: battery detection, soft start, regulation                         */
 /* ======================================================================== */
