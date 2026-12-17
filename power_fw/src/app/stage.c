@@ -14,7 +14,10 @@
  * drive (HOLD, stock state 3 with the present flag set), because the slot
  * voltage sense reads nothing with both stages off (first board). IDLE is
  * stock state 9, the watch after a job. */
-enum { ST_INIT, ST_WAIT, ST_PROBE, ST_NOBAT, ST_IDLE, ST_PAUSE, ST_RUN, ST_FAULT, ST_HOLD };
+enum { ST_INIT, ST_WAIT, ST_PROBE, ST_NOBAT, ST_IDLE_UNUSED, ST_PAUSE_UNUSED, ST_RUN, ST_FAULT, ST_HOLD };
+/* 4 and 5 were the stock idle watch (state 9) and rest pause (state 5); both
+ * read the voltage with the stage off, which reads nothing on the first board.
+ * The numbers stay free so the SWD readout keeps its meaning. */
 
 typedef struct {
     uint8_t  state;
@@ -22,23 +25,22 @@ typedef struct {
     uint8_t  run_mode;        /* mode the stage regulates, or is about to */
     uint8_t  present;
     uint8_t  rest_new;
-    uint8_t  first_pause;     /* the pause before the first regulation */
-    uint8_t  reset_done;      /* slow filter restarted in this pause */
     uint8_t  trips;
     uint8_t  fb_hits;
     uint16_t target_ma;
     uint16_t duty;            /* regulation value: charge compare or discharge duty */
     uint16_t cmp_min;         /* lowest charge compare (most drive) */
     uint16_t peak_ma, peak_cmp;
-    uint16_t v_load, v_rest, v_ref, v_hold, rint;
-    int16_t  i_hold;
-    uint32_t t_ms, cnt_ms, run_ms, off_ms, sense_ms, bleed_ms;
+    uint16_t v_load, v_rest, v_ref, rint;
+    uint32_t t_ms, cnt_ms, run_ms, off_ms, sense_ms;
     uint16_t vmax, cutoff, sense_cmp, chg_max_ma;
     uint8_t  v_over, v_dyn;
+    int16_t  i_ref;           /* hold current that goes with v_ref: first R_int point */
+    uint8_t  rint_wait;       /* 1 while the R_int measurement of this start is pending */
+    uint32_t rint_ms;         /* time the current has been at the target */
 } slot_t;
 
 static slot_t   s_s[HAL_SLOTS];
-static uint32_t s_pause_acc;
 static uint32_t s_vin_ref;
 static uint8_t  s_vin_ref_valid;
 static uint8_t  s_uv_cnt;
@@ -134,35 +136,55 @@ static void fault(unsigned n, slot_t *s)
     if (s->trips < 255) s->trips++;
 }
 
-static void enter_idle(unsigned n, slot_t *s)
+/* Charge compare whose open-circuit output is v (no current into a battery
+ * at that voltage): where the hold starts after a job. */
+static int hold_cmp(uint32_t v)
 {
-    hal_set_charge(n, HAL_CHARGE_OFF);
-    hal_set_discharge(n, HAL_DISCHARGE_OFF);
-    s->state = ST_IDLE;
-    s->bleed_ms = 0;
-    s->t_ms = 0;
-    s->v_ref = 0;
-    measure_v_slow_restart(n);
+    uint32_t vin = measure_vin_mv();
+    int c;
+    if (vin < 1000u) return (int)HAL_CHARGE_OFF;
+    c = (int)HAL_CHARGE_OFF - (int)((v * (uint32_t)HAL_CHARGE_OFF) / vin);
+    if (c < CFG_CHG_CMP_MIN_INIT) c = CFG_CHG_CMP_MIN_INIT;
+    if (c > (int)HAL_CHARGE_OFF) c = (int)HAL_CHARGE_OFF;
+    return c;
 }
 
-static void enter_pause(unsigned n, slot_t *s, uint8_t first)
+/* Start regulating in s->mode, straight from the voltage known so far (the
+ * hold, or the run before). No rest measurement: the voltage is the live,
+ * loaded one, sampled every CFG_SAMPLE_MS (own; the stock firmware pauses the
+ * stage for 100 ms every 1.5 s, and on the first board the slot voltage reads
+ * nothing while the stage is off). */
+static void start_run(unsigned n, slot_t *s)
 {
-    s->i_hold = (int16_t)measure_i_ma(n);
-    s->v_hold = (uint16_t)measure_v_fast_mv(n);
-    if (first) { s->i_hold = 0; s->v_load = s->v_hold; }
-    out_off(n);
-    s->state = ST_PAUSE;
+    s->rint_wait = (uint8_t)(s->state == ST_HOLD);   /* once per start from the hold */
+    s->v_ref = s->v_rest;                   /* first R_int point: last hold reading ... */
+                                            /* ... with its current, s->i_ref */
+    s->rint_ms = 0;
+    s->run_mode = s->mode;
+    s->state = ST_RUN;
     s->t_ms = 0;
-    s->reset_done = 0;
-    s->first_pause = first;
-    s->off_ms = 0;
-    if (first) s_pause_acc = 0;           /* [V Task10ms: a starting slot restarts the counter] */
+    s->cnt_ms = 0;
+    s->run_ms = 0;
+    s->sense_ms = 0;
+    s->v_over = 0;
+    s->v_dyn = 0;
+    s->cmp_min = CFG_CHG_CMP_MIN_INIT;
+    s->peak_ma = 0; s->peak_cmp = CFG_FB_RESTART_CMP; s->fb_hits = 0;
+    measure_v_slow_push(n);
+    measure_v_slow_restart(n);              /* slow filter from the present reading */
+    if (s->run_mode == STG_CHARGE) {
+        int c0 = start_cmp(s->v_rest);
+        s->sense_cmp = (uint16_t)(c0 - CFG_SENSE_CMP_DROP);
+        apply_chg(n, s, c0);
+    } else {
+        apply_dis(n, s, CFG_DIS_START_CMP);
+    }
 }
 
 /* A battery was found [V state 2 -> 3, present flag 0x32 = 1]: stage off for
  * CFG_HOLD_OFF_MS, then the probe compare is held. The removal countdown
  * starts at the confirmation count, as the stock firmware reuses it. */
-static void enter_hold(unsigned n, slot_t *s, uint32_t vf)
+static void enter_hold(unsigned n, slot_t *s, uint32_t vf, int32_t i)
 {
     out_off(n);
     s->state = ST_HOLD;
@@ -172,8 +194,21 @@ static void enter_hold(unsigned n, slot_t *s, uint32_t vf)
     s->v_rest = (uint16_t)vf;
     s->v_load = (uint16_t)vf;
     s->v_ref = (uint16_t)vf;               /* voltage at the find: hold reference */
+    s->i_ref = (int16_t)i;
     s->rint = 0;
     s->rest_new = 1;
+}
+
+/* After a job (or an input under-voltage stop): back to the hold, the battery
+ * stays present. The drive restarts at the compare whose open-circuit output
+ * is the last voltage (no current), and the hold trim takes it from there.
+ * Own: the stock idle watch (state 9) reads the voltage with the stage off. */
+static void hold_after_run(unsigned n, slot_t *s)
+{
+    uint32_t v = s->v_rest;
+    enter_hold(n, s, v, measure_i_ma(n));
+    s->duty = (uint16_t)hold_cmp(v);
+    s->sense_ms = 0;
 }
 
 static void hold_removed(unsigned n, slot_t *s)
@@ -200,7 +235,7 @@ static void tick_hold(unsigned n, slot_t *s, uint32_t vf, int32_t i)
     int cmp = (int)s->duty;
 
     s->t_ms += DT;
-    if (s->mode != STG_OFF) { s->run_mode = s->mode; enter_pause(n, s, 1); return; }
+    if (s->mode != STG_OFF) { start_run(n, s); return; }
     if (s->t_ms < CFG_HOLD_OFF_MS) { out_off(n); s->sense_ms = 0; return; }
     if (i > CFG_I_ABS_MAX_MA || measure_i_saturated(n)) { fault(n, s); return; }
 
@@ -226,19 +261,57 @@ static void tick_hold(unsigned n, slot_t *s, uint32_t vf, int32_t i)
     if (i >= CFG_HOLD_I_MIN_MA) {              /* the reading is the battery's */
         s->v_load = (uint16_t)vf;
         s->v_rest = (uint16_t)vf;
+        s->i_ref = (int16_t)i;
     }
 }
 
+/* Internal resistance, once per start from the hold (own; the stock firmware
+ * takes it from the rest pauses, which read nothing on the first board):
+ * R = |V_run - V_hold| / |I_run - I_hold|, between the hold point (a few mA)
+ * and the run current once it has stayed within CFG_RINT_BAND_PCT of the
+ * target for CFG_RINT_STABLE_MS. Both are loaded voltages, so the result
+ * includes the contacts, as a tester's DC resistance does. Given up after
+ * CFG_RINT_TIMEOUT_MS, or when the two currents are less than
+ * CFG_RINT_MIN_DI_MA apart. */
+static void rint_measure(unsigned n, slot_t *s, int32_t i)
+{
+    int32_t di, dv, band = (int32_t)s->target_ma * CFG_RINT_BAND_PCT / 100;
+    int32_t ia = i < 0 ? -i : i;
+    if (band < CFG_RINT_BAND_MIN_MA) band = CFG_RINT_BAND_MIN_MA;
+    if (s->run_ms >= CFG_RINT_TIMEOUT_MS) { s->rint_wait = 0; return; }
+    if (s->run_ms < CFG_RUN_HOLDOFF_MS || ia < (int32_t)s->target_ma - band || ia > (int32_t)s->target_ma + band) {
+        s->rint_ms = 0;
+        return;
+    }
+    s->rint_ms += DT;
+    if (s->rint_ms < CFG_RINT_STABLE_MS) return;
+    s->rint_wait = 0;
+    di = i - s->i_ref;
+    dv = (int32_t)measure_v_slow_mv(n) - (int32_t)s->v_ref;
+    if (di < 0) { di = -di; dv = -dv; }
+    if (di < CFG_RINT_MIN_DI_MA || dv <= 0) return;
+    dv = dv * 1000 / di;
+    s->rint = (uint16_t)(dv > 65535 ? 65535 : dv);
+}
+
 /* ------------------------------------------------------------------------ */
-static void tick_run(unsigned n, slot_t *s, uint32_t vf, int32_t i, int pause_req)
+static void tick_run(unsigned n, slot_t *s, uint32_t vf, int32_t i)
 {
     s->run_ms += DT;
 
-    if (s->mode == STG_OFF) { out_off(n); enter_idle(n, s); return; }
-    if (s->mode != s->run_mode) { s->run_mode = s->mode; enter_pause(n, s, 1); return; }
-    if (pause_req) { enter_pause(n, s, 0); return; }
+    if (s->mode == STG_OFF) { hold_after_run(n, s); return; }
+    if (s->mode != s->run_mode) { start_run(n, s); return; }
 
     s->v_load = (uint16_t)vf;
+    /* live voltage sample for the job layer (own: no rest pause) */
+    measure_v_slow_push(n);
+    s->t_ms += DT;
+    if (s->t_ms >= CFG_SAMPLE_MS) {
+        s->t_ms = 0;
+        s->v_rest = (uint16_t)measure_v_slow_mv(n);
+        s->rest_new = 1;
+    }
+    if (s->rint_wait) rint_measure(n, s, i);
 
     /* absolute voltage ceiling of the battery type [own] */
     if (vf > (s->vmax ? s->vmax : CFG_VMAX_DEFAULT_MV)) {
@@ -322,56 +395,7 @@ static void tick_run(unsigned n, slot_t *s, uint32_t vf, int32_t i, int pause_re
     if (s->cnt_ms >= CFG_REMOVE_MS) to_wait(n, s);      /* battery removed */
 }
 
-static void tick_pause(unsigned n, slot_t *s)
-{
-    s->t_ms += DT;
-    s->off_ms += DT;
-    if (s->t_ms >= CFG_PAUSE_FILTER_RESET_MS && !s->reset_done) {
-        measure_v_slow_restart(n);
-        s->reset_done = 1;
-    } else if (s->t_ms > CFG_PAUSE_FILTER_RESET_MS) {
-        measure_v_slow_push(n);
-    }
-    if (s->t_ms < CFG_PAUSE_MS) return;
-
-    if (s->off_ms >= CFG_ZERO_OFF_MS) {
-        int z = measure_zero_capture(n);
-        if (z < 0) { fault(n, s); return; }
-        if (z > 0) update_ocp(n);
-    }
-    s->v_rest = (uint16_t)measure_v_slow_mv(n);
-    if (s->run_mode == STG_CHARGE && !s->first_pause)
-        s->rint = (uint16_t)sm_rint_mohm(s->v_hold, s->v_rest, s->i_hold);
-    else if (s->run_mode != STG_CHARGE)
-        s->rint = 0;
-    s->rest_new = 1;
-
-    if (s->mode == STG_OFF) { enter_idle(n, s); return; }
-    if (s->mode != s->run_mode) { s->run_mode = s->mode; enter_pause(n, s, 1); return; }
-
-    s->cnt_ms = 0;
-    s->run_ms = 0;
-    s->state = ST_RUN;
-    if (s->first_pause) {
-        s->first_pause = 0;
-        s->cmp_min = CFG_CHG_CMP_MIN_INIT;
-        s->peak_ma = 0; s->peak_cmp = CFG_FB_RESTART_CMP; s->fb_hits = 0;
-        s->cnt_ms = 0; s->sense_ms = 0; s->v_over = 0; s->v_dyn = 0;
-        if (s->run_mode == STG_CHARGE) {
-            int c0 = start_cmp(s->v_rest);
-            s->sense_cmp = (uint16_t)(c0 - CFG_SENSE_CMP_DROP);
-            apply_chg(n, s, c0);
-        } else {
-            apply_dis(n, s, CFG_DIS_START_CMP);
-        }
-    } else if (s->run_mode == STG_CHARGE) {
-        apply_chg(n, s, s->duty);
-    } else {
-        apply_dis(n, s, s->duty);
-    }
-}
-
-static void tick_slot(unsigned n, slot_t *s, int pause_req)
+static void tick_slot(unsigned n, slot_t *s)
 {
     uint32_t vf;
     int32_t  i;
@@ -434,7 +458,7 @@ static void tick_slot(unsigned n, slot_t *s, int pause_req)
             apply_chg(n, s, (int)s->duty - (i < 5 ? CFG_PROBE_FAST_STEP : CFG_PROBE_STEP));
         } else {
             s->cnt_ms += DT;
-            if (s->cnt_ms >= CFG_PROBE_CONFIRM_MS) enter_hold(n, s, vf);
+            if (s->cnt_ms >= CFG_PROBE_CONFIRM_MS) enter_hold(n, s, vf, i);
         }
         break;
 
@@ -446,7 +470,7 @@ static void tick_slot(unsigned n, slot_t *s, int pause_req)
          * (insertion, or slow decay) starts the next probe. */
         out_off(n);
         s->present = 0;
-            s->t_ms += DT;
+        s->t_ms += DT;
         s->off_ms += DT;
         if (s->t_ms >= CFG_NOBAT_COOLDOWN_MS && (int)vf < CFG_PROBE_NOBAT_MV - CFG_PROBE_WINDOW_MV) {
             s->state = ST_WAIT;
@@ -454,43 +478,12 @@ static void tick_slot(unsigned n, slot_t *s, int pause_req)
         }
         break;
 
-    case ST_IDLE: {                                 /* [V state 9] passive removal watch */
-        uint32_t vs;
-        s->t_ms += DT;
-        measure_v_slow_push(n);
-        vs = measure_v_slow_mv(n);
-        s->v_rest = (uint16_t)vs;
-        s->v_load = (uint16_t)vs;
-        if (s->cutoff && s->bleed_ms < CFG_BLEED_MAX_MS && (int)vs > (int)s->cutoff) {
-            s->bleed_ms += DT;
-            hal_set_discharge(n, CFG_IDLE_BLEED_CMP);
-        } else {
-            hal_set_discharge(n, HAL_DISCHARGE_OFF);
-        }
-        if (s->t_ms >= 60) {
-            if (s->v_ref == 0 || vs > s->v_ref) s->v_ref = (uint16_t)vs;
-            if ((int)vs < CFG_IDLE_MIN_MV || (int)vs + CFG_IDLE_DROP_MV < (int)s->v_ref) {
-                to_wait(n, s);
-                break;
-            }
-        }
-        if (s->mode != STG_OFF && s->t_ms >= 60) {
-            s->run_mode = s->mode;
-            enter_pause(n, s, 1);
-        }
-        break;
-    }
-
     case ST_HOLD:                                   /* [V state 3, present flag 1] */
         tick_hold(n, s, vf, i);
         break;
 
-    case ST_PAUSE:
-        tick_pause(n, s);
-        break;
-
     case ST_RUN:
-        tick_run(n, s, vf, i, pause_req);
+        tick_run(n, s, vf, i);
         break;
 
     case ST_FAULT:
@@ -498,7 +491,7 @@ static void tick_slot(unsigned n, slot_t *s, int pause_req)
         s->present = 0;
         s->t_ms += DT;
         if (s->trips >= CFG_TRIP_LATCH_COUNT) {
-            if ((int)vf < CFG_IDLE_MIN_MV) { s->trips = 0; s->state = ST_WAIT; s->t_ms = 0; }
+            if (s->t_ms >= CFG_TRIP_LATCH_MS) { s->trips = 0; s->state = ST_WAIT; s->t_ms = 0; }
         } else if (s->t_ms >= CFG_TRIP_COOLDOWN_MS) {
             s->state = ST_WAIT;
             s->t_ms = 0;
@@ -517,7 +510,7 @@ void stage_init(void)
     unsigned n;
     hal_all_stages_off();
     memset(s_s, 0, sizeof s_s);
-    s_pause_acc = 0; s_vin_ref = 0; s_vin_ref_valid = 0; s_uv_cnt = 0; s_uv_until = 0;
+    s_vin_ref = 0; s_vin_ref_valid = 0; s_uv_cnt = 0; s_uv_until = 0;
     s_disarm_until = 0; s_uv_pending = 0; s_armed_raw = 0; s_vin_slow = 0;
     for (n = 0; n < HAL_SLOTS; n++) {
         slot_t *s = &s_s[n];
@@ -539,12 +532,9 @@ static void all_slots_off(void)
     hal_all_stages_off();
     for (n = 0; n < HAL_SLOTS; n++) {
         slot_t *s = &s_s[n];
-        if (s->state == ST_RUN || s->state == ST_PAUSE) {
-            s->state = ST_IDLE;               /* battery stays detected, the job resumes */
-            s->t_ms = 0;
-            s->v_ref = 0;
+        if (s->state == ST_RUN) {
+            hold_after_run(n, s);             /* battery stays detected, the job resumes */
             s->rest_new = 0;
-            s->i_hold = 0;
         } else if (s->state == ST_PROBE) {
             s->state = ST_WAIT;
             s->present = 0;
@@ -598,10 +588,8 @@ void stage_command(unsigned n, uint8_t mode, uint16_t ma)
     if (mode == STG_DISCHARGE && ma > CFG_I_DIS_MAX_MA) ma = CFG_I_DIS_MAX_MA;
     s->target_ma = ma;
     s->mode = mode;
-    if (mode == STG_OFF && (s->state == ST_RUN || s->state == ST_PAUSE)) {
-        out_off(n);
-        enter_idle(n, s);                     /* stage is off at once */
-    }
+    if (mode == STG_OFF && s->state == ST_RUN)
+        hold_after_run(n, s);                 /* stage is off at once, then the hold */
 }
 
 uint16_t stage_vmax(unsigned n) { return n < HAL_SLOTS ? s_s[n].vmax : 0; }
@@ -628,10 +616,7 @@ void stage_read(unsigned n, stage_info_t *o)
     o->v_rest_mv = s->v_rest;
     o->rest_new = s->rest_new;
     s->rest_new = 0;
-    if (s->state == ST_PAUSE) {
-        o->i_ma = s->i_hold;
-        o->v_load_mv = s->v_hold;
-    } else if (s->state == ST_RUN) {
+    if (s->state == ST_RUN) {
         o->i_ma = (int16_t)measure_i_ma(n);
         o->v_load_mv = s->v_load;
     } else {
@@ -646,7 +631,7 @@ int stage_charging_any(void)
 {
     unsigned n;
     for (n = 0; n < HAL_SLOTS; n++)
-        if ((s_s[n].state == ST_RUN || s_s[n].state == ST_PAUSE) && s_s[n].run_mode == STG_CHARGE) return 1;
+        if (s_s[n].state == ST_RUN && s_s[n].run_mode == STG_CHARGE) return 1;
     return 0;
 }
 
@@ -663,7 +648,7 @@ void stage_tick10(void)
     uint16_t trips;
     uint32_t now = hal_millis();
     uint32_t vin;
-    int running = 0, pause_req = 0;
+    int running = 0;
 
     trips = hal_trips_take();     /* first: the HAL keeps tripped stages locked until this is read */
     if (!measure_have_data() || measure_age_ms() > CFG_MEASURE_TIMEOUT_MS) {
@@ -692,7 +677,7 @@ void stage_tick10(void)
     if (s_vin_slow == 0 || !s_vin_ref_valid) s_vin_slow = vin;
     else s_vin_slow = s_vin_slow + (vin > s_vin_slow ? (vin - s_vin_slow) / CFG_VIN_TRACK_DIV : 0) - (vin < s_vin_slow ? (s_vin_slow - vin) / CFG_VIN_TRACK_DIV : 0);
     for (n = 0; n < HAL_SLOTS; n++)
-        if (s_s[n].state == ST_RUN || s_s[n].state == ST_PAUSE) running = 1;
+        if (s_s[n].state == ST_RUN) running = 1;
     if (!running || !s_vin_ref_valid) { s_vin_ref = vin; s_vin_ref_valid = 1; }
     if (vin < CFG_VIN_MIN_MV || vin + CFG_VIN_SAG_MV < s_vin_ref) {
         if (++s_uv_cnt >= CFG_VIN_UV_TICKS) uv_event();
@@ -701,14 +686,7 @@ void stage_tick10(void)
     }
     s_uv_cnt = 0;
 
-    if (running) {
-        s_pause_acc += DT;
-        if (s_pause_acc >= CFG_PAUSE_PERIOD_MS) { s_pause_acc = 0; pause_req = 1; }
-    } else {
-        s_pause_acc = 0;
-    }
-
-    for (n = 0; n < HAL_SLOTS; n++) tick_slot(n, &s_s[n], pause_req);
+    for (n = 0; n < HAL_SLOTS; n++) tick_slot(n, &s_s[n]);
 
     /* fast under-voltage trip, armed while charging from a low reference */
     {

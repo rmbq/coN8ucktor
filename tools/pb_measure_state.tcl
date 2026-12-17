@@ -7,7 +7,7 @@
 # (arm-none-eabi-nm -S). Check them after a rebuild.
 #
 # Slot states (stage.c): 0 init, 1 wait, 2 probe (charge stage driven gently),
-# 3 no battery (stage off), 4 idle after a job, 5 pause, 6 run, 7 fault,
+# 3 no battery (stage off), 6 run (charge or discharge), 7 fault,
 # 8 hold (battery found, light drive held, voltage reported).
 # duty: charge compare, 4800 = off, lower = more drive.
 #
@@ -38,7 +38,7 @@ proc pb_measure_state {} {
     set fi     [read_memory 0x20000798 32 32]
     set slots  {}
     for {set n 0} {$n < 8} {incr n} {
-        lappend slots [read_memory [expr {0x20000934 + 0x44 * $n}] 8 14]
+        lappend slots [read_memory [expr {0x20000930 + 0x44 * $n}] 8 12]
     }
     set pc [reg pc]
     resume
@@ -50,6 +50,6 @@ proc pb_measure_state {} {
         set s [lindex $slots $n]
         echo [format "  slot %d  raw_v %4d  v_fast %4d  i_counts %4d  zero %4d  state %d present %d trips %d duty %d" \
             $n [lindex $raw $n] [pbm_filt $fast $n] [pbm_filt $fi $n] [lindex $zero $n] \
-            [lindex $s 0] [lindex $s 3] [lindex $s 7] [expr {[lindex $s 12] | ([lindex $s 13] << 8)}]]
+            [lindex $s 0] [lindex $s 3] [lindex $s 5] [expr {[lindex $s 10] | ([lindex $s 11] << 8)}]]
     }
 }

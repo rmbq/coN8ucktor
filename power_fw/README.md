@@ -16,7 +16,7 @@ It follows the same approach as `screen_fw`: the pins and the hardware come from
 | `src/app/chem.[ch]` | Access to the chemistry table |
 | `src/app/link.[ch]` | Stock protocol: `00`, `D0`/`D2` addressing and chain, `D4` → `D5`, `E0` → `E1`, `F0`. `FE` and `AC` are never executed. |
 | `src/app/measure.[ch]` | Filters, factory calibration, voltage, current, current zero, NTC temperatures, input voltage |
-| `src/app/stage.[ch]` | Per-slot power stage, every 10 ms: battery detection, soft start, charge and discharge current loops, rest-voltage pause, internal resistance, removal, protections |
+| `src/app/stage.[ch]` | Per-slot power stage, every 10 ms: battery detection, soft start, charge and discharge current loops, live voltage samples, removal, protections |
 | `src/app/job.[ch]` | Per-slot job, every 100 ms: tasks, auto start, auto chemistry, CC/CV and Ni end detection, discharge end, temperature and capacity stops, power budget, meters, LEDs |
 | `src/app/app.[ch]` | Scheduler: `app_init()` and `app_poll()` |
 | `src/board/` | HC32F030 target: `startup.c` (vector table, `VTOR` first), `main.c` (init order), `hal_board.c` (register-level HAL), `app_info.c` (image info table), `hc32f030_regs.h` |
@@ -41,6 +41,7 @@ pio run -e power        # board image: .pio/build/power/firmware.bin and firmwar
 pio run -e sim          # simulator
 .pio/build/sim/program.exe              # every scenario; exit code 0 = all passed
 .pio/build/sim/program.exe --verbose li # traces, scenarios whose name contains "li"
+.pio/build/sim/program.exe --board-sense # slot voltage reads 0 with the stage off, as on the first board
 ```
 
 **Detect-only build** (`pio run -e power_detect`, simulator `sim_detect`), for the first tests on hardware: batteries are found and reported exactly as in `power`, but no charge or discharge job is ever started, whatever the screen asks. On an erased board, flash `.pio/build/power_detect/firmware_standalone.bin`.
@@ -56,12 +57,12 @@ The settings are global per board, as in the stock protocol: one task, one batte
 - A found battery is held under a light drive, as the stock firmware does until its job starts 500 ms later; the screen gets its voltage. Own: the hold may last (no job in `power_detect`, or no settings from the screen), so the drive is trimmed to a trickle of 5–30 mA and backs off when the voltage rises 30 mV above where it was found. A pulled battery takes no current: the drive then rises, and 300 mV above the found voltage with no current counts as removed, within about half a second. The stock rule (4.5 V reached) is kept too.
 
 **Charge end:**
-- **Li-Ion, LiHv, LiFePO4, NiZn:** pre-charge at 100 mA below the cutoff voltage, CC at the set current, CV at the charge target of the type. The voltage used for CC/CV is the rest voltage, measured in a 100 ms pause every 1.5 s, as in the stock firmware. The charge ends when the CV current has dropped (finish code 1).
+- **Li-Ion, LiHv, LiFePO4, NiZn:** pre-charge at 100 mA below the cutoff voltage, CC at the set current, CV at the charge target of the type. The voltage used for CC/CV is the live, loaded voltage, sampled every 1.5 s while the stage runs: CV starts as soon as it reaches the target, and the charge ends when the CV current has dropped (finish code 1). Own: the stock firmware switches the stage off for 100 ms every 1.5 s and uses that rest voltage, but on the first board the slot voltage reads nothing while the stage is off. The internal resistance is measured once at each start instead (own): the loaded voltage at the hold trickle against the loaded voltage once the set current has been stable for 1 s, R = ΔV / ΔI. Both points are under load, so the value includes the slot contacts, as a tester's DC resistance does; it is shown from 5 s after the start, as in the stock firmware.
 - **NiMH, NiCd, Eneloop:** CC. Ends on −ΔV (finish 2), flat voltage (finish 5) or a drop below the peak (finish 8). It never exceeds the charge maximum of the type.
 - **Auto:** Li or Ni chosen from the measured voltage, as in the stock firmware.
 - **All:** over-temperature stop at 61 °C for 5 s (finish 3), capacity limit (finish 4), temperature derating, input power budget.
 
-**Discharge end:** at the cutoff voltage of the type, measured at rest, with the stock current taper near the end. There is also a guard on the loaded voltage, and an over-temperature stop at 66 °C.
+**Discharge end:** at the cutoff voltage of the type, measured under load (live voltage), with the stock current taper near the end. There is also a guard on the loaded voltage, and an over-temperature stop at 66 °C.
 
 **Change the voltages:** edit the `charge` and `cutoff` columns of `CFG_CHEM_ROWS` in `src/app/config.h`. For example, NiMH charged to 1500 mV and discharged to 1000 mV is a change in rows 6–9.
 
@@ -71,12 +72,11 @@ The settings are global per board, as in the stock protocol: one task, one batte
 - fast over-current trip in the ADC interrupt, set just below the point where the current amplifier saturates;
 - slot fault on a saturated current reading, a rejected current zero, or drive with no current;
 - over-current window computed in calibrated mA for each slot; when the factory current gain leaves too little room below the amplifier saturation, that slot's maximum charge current is lowered (shown in `D5`), instead of tripping;
-- voltage ceiling while charging: the loaded voltage may not exceed the last rest voltage + 150 mV + I × max(2 × R_int, 250 mΩ) (3 ticks), with a fixed backstop at the charge target + 500 mV for Li types and + 300 mV for Ni types (2 ticks); near the backstop the job lowers the current instead;
+- voltage ceiling while charging: the fast loaded voltage may not exceed the last 1.5 s sample + 150 mV + I × max(2 × R_int, 250 mΩ) (3 ticks), with a fixed backstop at the charge target + 500 mV for Li types and + 300 mV for Ni types (2 ticks); near the backstop the job lowers the current instead;
 - open NTC fault;
 - soft start from the measured input and cell voltage (the stock firmware starts at a fixed 37.5 % duty);
 - all stages off when the screen has not polled for 10 s or the ADC stops;
 - fault handler that cuts main power and every stage;
-- the idle discharge bleed stops at the cutoff voltage and after 10 minutes;
 - settings are never written to flash.
 
 ## Before flashing
@@ -103,7 +103,6 @@ These need the hardware:
 - ADC settling after a mux switch;
 - UART transmit timing;
 - watchdog timeout (about 3.3 s, inferred);
-- idle bleed current;
-- how fast the rest voltage settles on real cells;
-- contact resistance (the terminal voltage during CC/CV is not limited, as in the stock firmware);
+- contact and wiring resistance: CC/CV now acts on the loaded voltage, so a high contact resistance ends the CC phase early (safe, slower);
+- why the slot voltage reads nothing with the stage off, while the stock firmware relies on it (rest pauses, idle watch);
 - bootloader: entry at power-on, and whether it needs the board address at RAM `0x200015E4` on multi-board units.

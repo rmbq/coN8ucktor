@@ -131,16 +131,10 @@
 #define CFG_PROBE_CONFIRM_MS       51     /* [V state 2: 0x33] */
 #define CFG_PROBE_MAX_MA           1200   /* [own] back off the drive above this while probing */
 #define CFG_PROBE_BACKOFF          60     /* [own] compare counts added per tick above that */
-#define CFG_PROBE_TIMEOUT_MS       3000   /* [own] probing without a result counts as no battery */
+#define CFG_PROBE_TIMEOUT_MS       6000   /* [own] probing without a result counts as no battery. The probe starts
+                                           * from about 0.6 V (the slot reads 0 with the stage off) at the stock step:
+                                           * a 4.2 V cell takes about 3 s at 5.5 V input */
 #define CFG_NOBAT_COOLDOWN_MS      100    /* [V state 3: 0x65] stage off after a probe pulse */
-
-#define CFG_IDLE_MIN_MV            100    /* [V state 9: 0x64] present while above */
-#define CFG_IDLE_DROP_MV           300    /* [V state 9: 0xFFFFFED4 = -300] removed when this far below the reference */
-#define CFG_IDLE_BLEED_CMP         10     /* [V state 9: SetDischargePwm(10)] bleed on a finished battery. Why: the
-                                           * output capacitor and the sense divider hold the voltage after a battery is
-                                           * pulled; the bleed lets it fall so removal is seen. Own limits: off at or
-                                           * below the type cut-off and after CFG_BLEED_MAX_MS. */
-#define CFG_BLEED_MAX_MS           600000 /* [own] bleed lasts at most this long per idle period */
 
 /* Hold: a found battery stays under a light drive [V state 3, present flag 1]; the slot voltage
  * sense reads nothing with both stages off (first board). Stock removal: the voltage reaches
@@ -155,9 +149,18 @@
 #define CFG_HOLD_REMOVE_MV         300    /* [own] removed: this far above the find with no current ... */
 #define CFG_HOLD_REMOVE_MS         50     /* [own] ... for this long */
 
-#define CFG_PAUSE_PERIOD_MS        1500   /* [V PowerHw_Task10ms: 0x5DC] time between rest measurements */
-#define CFG_PAUSE_MS               100    /* [V state 5: 0x64] stage off per rest measurement */
-#define CFG_PAUSE_FILTER_RESET_MS  50     /* [V state 5: 0x32] slow filter restarted */
+/* Voltage while a job runs: the live, loaded voltage (slow filter), handed to the job layer every
+ * CFG_SAMPLE_MS. Own: the stock firmware switches the stage off for 100 ms every 1.5 s and uses that
+ * rest voltage; on the first board the slot voltage reads nothing with the stage off. The 1.5 s
+ * pacing of the job decisions (CV steps, discharge taper) is kept. */
+#define CFG_SAMPLE_MS              1500
+/* Internal resistance, once per start from the hold [own]: between the hold point and the run current,
+ * both loaded (stage.c rint_measure). */
+#define CFG_RINT_BAND_PCT          10     /* run current within this % of the target ... */
+#define CFG_RINT_BAND_MIN_MA       20     /* ... or this many mA ... */
+#define CFG_RINT_STABLE_MS         1000   /* ... for this long: measure */
+#define CFG_RINT_MIN_DI_MA         100    /* smaller current step: no result */
+#define CFG_RINT_TIMEOUT_MS        15000  /* no stable current by then: no result for this start */
 #define CFG_RUN_HOLDOFF_MS         100    /* [V state 7: 0x64] no regulation or removal test before */
 
 /* Soft start: the first compare is computed from the measured cell voltage so that the open-circuit
@@ -216,7 +219,8 @@
 #define CFG_SENSE_DIS_DUTY         600    /* [own] same for the discharge duty */
 #define CFG_NTC_OPEN_RAW           4080   /* [own] NTC raw at or above: open sensor, no charge or discharge on its slots */
 #define CFG_TRIP_COOLDOWN_MS       10000  /* [own] slot stays off after a fast trip */
-#define CFG_TRIP_LATCH_COUNT       3      /* [own] consecutive trips: latched until the battery is removed */
+#define CFG_TRIP_LATCH_COUNT       3      /* [own] consecutive trips: the slot stays off for CFG_TRIP_LATCH_MS */
+#define CFG_TRIP_LATCH_MS          60000  /* [own] (removal cannot be seen with the stage off) */
 
 /* ======================================================================== */
 /* Input voltage                                                            */
@@ -249,7 +253,8 @@
 #define CFG_SOC_MAX                99
 
 /* ---- Li CC/CV ---- [V Charge_CCCV 0x4718] */
-#define CFG_CV_ENTER_MS            5001   /* at the target this long: CV mode (0x1389) */
+#define CFG_CV_ENTER_MS            10     /* at the target: CV mode at the next tick. Own: stock 5 s (0x1389) on the rest
+                                           * voltage; on the loaded voltage the current must start falling at once */
 #define CFG_CV_STEP_FAST_PCT       15     /* limit - 15 % when above target + 10 mV */
 #define CFG_CV_STEP_FAST_MIN_MA    100
 #define CFG_CV_STEP_SLOW_PCT       5      /* limit - 5 % when above target */
@@ -260,8 +265,9 @@
 #define CFG_CV_END_LOW_MS          120001 /* current low, at or below target (0x1D4C1) */
 #define CFG_CV_END_MIN_MA          200    /* current at or below this counts as low */
 #define CFG_CV_END_RATIO           5      /* or below set current / 5 */
-#define CFG_CV_GUARD_MV            30     /* [own] estimated rest voltage above target + this: limit - 5 % per tick */
-#define CFG_OVERVOLT_MV            50     /* [own] rest voltage this far above target: charge ends (code 1) */
+#define CFG_CV_GUARD_MV            30     /* [own] estimated rest voltage above target + this: limit - 5 % per tick
+                                           * (needs R_int, measured once per start) */
+#define CFG_OVERVOLT_MV            100    /* [own] loaded voltage this far above target: charge ends (code 1) */
 
 /* ---- Ni charge ---- [V Charge_Algorithm 0x4B98] */
 #define CFG_NI_HOLDOFF_MS          60001  /* -dV detection starts after (0xEA61) */

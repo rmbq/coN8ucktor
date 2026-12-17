@@ -16,6 +16,7 @@
 #include "sim.h"
 
 static int g_verbose;
+static int g_board_sense;           /* --board-sense: slot voltage reads 0 with the stage off */
 static int g_step = 1;
 static int g_fail;
 
@@ -89,6 +90,7 @@ static void (*g_pre)(void);          /* runs after sim_reset, before app_init */
 static void begin(void)
 {
     sim_reset();
+    if (g_board_sense) sim_sense_needs_drive(1);
     if (g_pre) g_pre();
     app_init();
     memset(g_st, 0, sizeof g_st);
@@ -470,11 +472,11 @@ static void sc_d4_range(void)
     }
     for (t = 0; t < 2500; t += 100) { send_d4(5, 17500, 0, 2, 0); run_ms(100); }
     cur_zero = fabs(sim_cell_i_ma(5));
-    ok = ok && cur_zero < 20.0 && sim_chg_cmp(5) == 4800;
+    ok = ok && cur_zero <= CFG_HOLD_I_MAX_MA + 10;     /* no job: hold trickle only */
     for (t = 0; t < 14000; t += 100) { send_d4(5, 17500, 0, 2, 1000); run_ms(100); }
     ok = ok && S(5, 1) == 3 && sim_cell_i_ma(5) > 800;
     for (t = 0; t < 2500; t += 100) { send_d4(5, 0, 0, 2, 1000); run_ms(100); }
-    ok = ok && fabs(sim_cell_i_ma(5)) < 20.0;
+    ok = ok && fabs(sim_cell_i_ma(5)) <= CFG_HOLD_I_MAX_MA + 10;
     report("D4 out of range / current 0 / budget 0", ok, "type15 and task9 ignored, current 0 -> %.0f mA, budget 0 -> %.0f mA", cur_zero, fabs(sim_cell_i_ma(5)));
 }
 
@@ -487,8 +489,8 @@ static void sc_vin_fast(void)
     g_pre = 0;
     g_cur = 300;
     sim_cell_set(2, CELL_LIION, 2000, 0.5, 100);
-    run_ms(6000);
-    ok = S(2, 1) == 3 && sim_main_on();
+    ok = until_state(2, 3, 3, 15000) && sim_main_on();    /* the probe is slower at 5.5 V input */
+    run_ms(1000);
     sim_set_vin_mv(4800);                     /* above 4500 and less than 1 V sag: only the armed fast trip can act */
     run_ms(15);
     ok = ok && !sim_main_on() && sim_trip_count() >= 1;
@@ -507,11 +509,11 @@ static void sc_link_loss(void)
     run_ms(9000);
     ok = ok && job_state(2) == 3;
     run_ms(3000);
-    ok = ok && job_state(2) == 0 && sim_chg_cmp(2) == 4800 && fabs(sim_cell_i_ma(2)) < 20.0;
+    ok = ok && job_state(2) == 0 && fabs(sim_cell_i_ma(2)) <= CFG_HOLD_I_MAX_MA + 10;   /* hold trickle only */
     g_polling = 1;
     run_ms(6000);
     ok = ok && S(2, 1) == 3;
-    report("link loss 10 s stops, D4 restarts", ok, "after loss state 0 and stage off, restarted state=%d", S(2, 1));
+    report("link loss 10 s stops, D4 restarts", ok, "after loss state 0 and hold trickle only, restarted state=%d", S(2, 1));
 }
 
 static void sc_adc_stall(void)
@@ -623,6 +625,24 @@ static void sc_runaway(void)
     report("current under-read (runaway) bounded", ok, "state=%d peak true I %.0f mA, peak terminal V %.0f mV", S(1, 1), im, sim_max_v_mv(1));
 }
 
+/* Internal resistance, measured once at the start of a charge and of a
+ * discharge (hold point against the run current), reported in D5. */
+static void sc_rint_start(void)
+{
+    static const struct { int kind, task; double rint; } c[3] = {
+        { CELL_LIION, 0, 150 }, { CELL_NIMH, 0, 60 }, { CELL_LIION, 1, 150 } };
+    int k, ok = 1, r[3];
+    for (k = 0; k < 3; k++) {
+        begin();
+        g_task = c[k].task; g_type = c[k].kind == CELL_NIMH ? 9 : 2; g_cur = c[k].task ? 500 : 1000;
+        sim_cell_set(4, c[k].kind, 2000, 0.5, c[k].rint);
+        run_ms(12000);
+        r[k] = u16(4, 13);
+        ok = ok && r[k] >= (int)(c[k].rint * 0.8) && r[k] <= (int)(c[k].rint * 1.6) + 20;
+    }
+    report("R_int once at the start", ok, "Li charge %d (cell 150), NiMH charge %d (cell 60), Li discharge %d (cell 150) mOhm",
+           r[0], r[1], r[2]);
+}
 #ifdef CFG_DETECT_ONLY
 /* ---- detect-only build -------------------------------------------------- *
  * The simulated slot voltage sense reads 0 while a slot is not driven, as on
@@ -721,6 +741,7 @@ int main(int argc, char **argv)
     const char *filter = 0;
     for (i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--verbose")) g_verbose = 1;
+        else if (!strcmp(argv[i], "--board-sense")) g_board_sense = 1;
         else filter = argv[i];
     }
 #define RUN(f) do { if (!filter || strstr(#f, filter)) f(); } while (0)
@@ -763,6 +784,7 @@ int main(int argc, char **argv)
     RUN(sc_rint_high);
     RUN(sc_auto_ceiling);
     RUN(sc_runaway);
+    RUN(sc_rint_start);
     printf("%s (%d failed)\n", g_fail ? "FAILED" : "ALL PASSED", g_fail);
     return g_fail ? 1 : 0;
 }
