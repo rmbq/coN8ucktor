@@ -327,10 +327,11 @@ Run from the repository root:
 3. Build and flash (pyOCD from pip: `pip install pyocd`):
    ```
    cd screen_fw
-   pio run -e screen_nobl
-   python -m pyocd flash -t hc32f460xe --base-address 0x0 .pio/build/screen_nobl/firmware.bin
-   python -m pyocd reset -t hc32f460xe
+   pio run -e screen_nobl -t upload
    ```
+   - "Upload" runs `pyocd flash -t hc32f460xe --base-address 0x0` on `firmware.bin` (`../tools/pio_pyocd_upload.py`), with sector erase, then resets the chip. The settings pages at `0x7A000` are kept. `screen_nobl_pbupdate` uploads the same way.
+   - Any probe pyOCD drives works, such as an ST-Link V2. With more than one probe connected, set `upload_port` to the probe's unique ID.
+   - pyOCD is looked up on the `PATH`; set the `PYOCD` environment variable to the full path of `pyocd.exe` if it is not there.
 
 Once the stock firmware is gone, SWD stays on. Later flashes need only step 3, with neither the erase nor NRST.
 
