@@ -133,7 +133,7 @@ Settings
 - Changing task or battery type aborts the running jobs on every board (power board behaviour); batteries still inserted start again with the new settings. See "Link slots" for what a change of another value does.
 - The linked job is global: with Link slots On it is every slot's job; with Off it is the job of the slots that have none of their own.
 - The task Cap. Plus is task code 4 (discharge, then charge).
-- The settings blob has version 5 (Link slots and the linked job); an older or invalid blob gives the defaults: Link On, Charge, Auto, 1.0 A charge and discharge, −dV 10 mV, capacity Off.
+- The settings blob has version 5 (Link slots and the linked job); an older or invalid blob gives the defaults: Link On, Charge, NiMH (cut-off 0.900 V), 1.0 A charge and discharge, −dV 10 mV, capacity Off.
 - Self Check does not start the power board self-test (`FE` / task 5, protocol doc 9); it only shows what the screen board knows.
 - Input power limit, like the stock firmware: 6.0–10.0 V input 18 W, 10.0–13.0 V 36 W (18 W with the 18W option), anything else 10 W. The band changes only after the voltage has been clearly inside another band (±150 mV) for 1 s, so the budget does not jitter. Budget per board = limit / boards − 500 mW.
 - Self Check shows "fw bootloader" for a power board that answers from its bootloader. Such a board is not polled; the others are.

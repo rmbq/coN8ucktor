@@ -68,7 +68,8 @@ void sj_default(pb_job_t *j)
 {
     memset(j, 0, sizeof *j);
     j->task = PB_TASK_CHARGE;
-    j->type = 0;                             /* Auto: no voltages of its own */
+    j->type = 9;                             /* NiMH */
+    type_defaults(j);                        /* no charge target, cut-off 0.900 V */
     j->dv_mv = SJ_DV_DEFAULT;
     j->chg_ma = 1000;
     j->dis_ma = 1000;

@@ -56,7 +56,7 @@ static void defaults(void)
 {
     memset(&g_set, 0, sizeof g_set);
     g_set.link = 1;           /* On, like the stock charger */
-    sj_default(&g_set.job);   /* Charge, Auto, 1.0 A both ways, -dV 10 mV, capacity cut-off Off */
+    sj_default(&g_set.job);   /* Charge, NiMH, 1.0 A both ways, -dV 10 mV, capacity cut-off Off */
     g_set.backlight = 0;      /* High */
     g_set.buzzer = 3;         /* Off */
 }
