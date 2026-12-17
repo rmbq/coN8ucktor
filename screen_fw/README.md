@@ -28,7 +28,7 @@ Shared code from the repository comes in as PlatformIO libraries: `symlink://../
 
 ## User interface
 
-The N8 has three front panel keys: UP, DOWN and FUNC. FUNC short is "enter/confirm", FUNC long opens the settings. A FUNC long press is 0.8 s; UP and DOWN repeat while held.
+The N8 has three front panel keys: UP, DOWN and FUNC. FUNC short is "enter/confirm", FUNC long opens the settings. A FUNC long press is 0.5 s (stock: about 0.5 s); UP and DOWN repeat while held.
 
 ### Screens and keys
 
@@ -196,7 +196,7 @@ Commands are separated by `;` or new lines; `#` starts a comment. The clock is v
 All three keys come in on one wire, PB4 (input, pull-up, idle high), as a pulse train from the front panel, as in the stock firmware (`Key_Scan` at `0x0001FD1C`, decoder at `0x0001FD04`, run from the 1 kHz tick). While a key is touched, the panel pulls the line low briefly about every 40 ms; the high time between pulses encodes the key. `keys_board.c` samples PB4 from the SysTick:
 
 - `level = clamp(high_ms − 2, 0, 30) / 4` → 0..7: 0 = release marker, 1–2 DOWN, 3–5 FUNC, 6–7 UP.
-- The key is taken when two consecutive pulses agree. A jump of two or more levels during a press is a slide: one momentary UP (rising) or DOWN (falling) press, the rest of that touch is ignored.
+- The key is taken when two consecutive pulses agree (a bad reading only delays it). A tap too short for that still gives a momentary press of the key read, on its release, like the stock decoder. A jump of two or more levels during a press is a slide: one momentary UP (rising) or DOWN (falling) press, the rest of that touch is ignored.
 - The key is released by a level-0 pulse, or when no pulse has come for 120 ms (a safety timeout the stock code does not have).
 - Debounce, long press and repeat are then done by `src/app/input.c`, like in the simulator.
 

@@ -15,8 +15,9 @@
  *   3..5  FUNC
  *   6..7  UP
  *
- * The key is taken from the first pulses of a press (here: two consecutive
- * pulses of the same key, to reject a bad first measurement). A jump of two
+ * The key is taken when two consecutive pulses agree, so one bad reading
+ * only delays it. A touch too short for that (a quick tap) still gives a
+ * momentary press of the key read, on its release. A jump of two
  * or more levels during a press is a slide: it gives one momentary UP (level
  * rising) or DOWN (level falling) press, and the rest of that touch is
  * ignored. A press ends with a level-0 pulse, or when no pulse has come for
@@ -29,7 +30,7 @@
 
 #define KEY_TIMEOUT_MS  120u
 #define IDLE_HIGH_MS    100u     /* longer high time: the line is idle */
-#define MOMENTARY_MS    80u      /* length of a slide press (> input debounce) */
+#define MOMENTARY_MS    80u      /* length of a slide or tap press (> input debounce) */
 
 enum { ST_IDLE, ST_HIGH, ST_LOW };
 
@@ -42,14 +43,29 @@ static uint8_t  s_pressed, s_confirmed, s_ignore;
 static uint8_t  s_key, s_cand, s_prev_level;
 static uint8_t  s_moment_key;
 static uint16_t s_moment_left;
+static uint16_t s_held_ms;       /* time since the key was confirmed */
 
 static uint8_t key_of(uint8_t level)
 {
     return level <= 2 ? HAL_KEY_DOWN : level <= 5 ? HAL_KEY_FUNC : HAL_KEY_UP;
 }
 
+static void momentary(uint8_t key)
+{
+    s_moment_key = key;
+    s_moment_left = MOMENTARY_MS;
+}
+
+/* End of a touch. A tap can be over before two pulses agreed, or right after
+ * they did: report it as a momentary press anyway, so that input.c sees the
+ * key for longer than its debounce. The stock decoder takes the key from the
+ * first pulse and acts on the release, so it never drops a tap either. */
 static void release(void)
 {
+    if (s_pressed && !s_ignore) {
+        if (!s_confirmed && s_cand) momentary(s_cand);
+        else if (s_confirmed && s_held_ms < MOMENTARY_MS) momentary(s_key);
+    }
     s_pressed = s_confirmed = s_ignore = 0;
     s_key = s_cand = 0;
 }
@@ -73,17 +89,20 @@ static void decode(uint16_t high_ms)
     {
         int d = (int)level - (int)s_prev_level;
         if (d >= 2 || d <= -2) {                    /* slide */
-            s_moment_key = d > 0 ? HAL_KEY_UP : HAL_KEY_DOWN;
-            s_moment_left = MOMENTARY_MS;
+            momentary(d > 0 ? HAL_KEY_UP : HAL_KEY_DOWN);
             s_ignore = 1;
             s_confirmed = 0;
             return;
         }
     }
     s_prev_level = level;
-    if (!s_confirmed && key_of(level) == s_cand) {  /* second pulse agrees */
+    if (s_confirmed) return;
+    if (key_of(level) == s_cand) {                  /* two pulses in a row agree */
         s_confirmed = 1;
         s_key = s_cand;
+        s_held_ms = 0;
+    } else {
+        s_cand = key_of(level);                     /* a bad reading: start over */
     }
 }
 
@@ -91,6 +110,7 @@ void keys_board_tick(int line_high)
 {
     if (s_since_pulse < 0xFFFFu) s_since_pulse++;
     if (s_moment_left) s_moment_left--;
+    if (s_confirmed && s_held_ms < 0xFFFFu) s_held_ms++;
 
     switch (s_st) {
     case ST_IDLE:                                   /* wait for the first low */

@@ -15,7 +15,7 @@
 #include <stdint.h>
 
 #define KEY_DEBOUNCE_MS      20u
-#define KEY_LONG_MS          800u
+#define KEY_LONG_MS          500u   /* stock: 480 ms of pulses */
 #define KEY_REPEAT_DELAY_MS  500u
 #define KEY_REPEAT_MS        150u
 
