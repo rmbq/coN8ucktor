@@ -9,6 +9,7 @@ void   sim_reset(void);
 void   sim_step_ms(uint32_t ms);                 /* physics and clock, 1..10 ms */
 void   sim_cell_set(unsigned slot, int kind, double cap_mah, double soc, double rint_mohm);
 void   sim_cell_remove(unsigned slot);
+void   sim_sense_needs_drive(int on);            /* slot voltage reads 0 with both stages off, as on the first board */
 double sim_cell_v_mv(unsigned slot);             /* true terminal voltage */
 double sim_cell_i_ma(unsigned slot);             /* true current, + = charge */
 double sim_cell_q_mah(unsigned slot);            /* stored charge */

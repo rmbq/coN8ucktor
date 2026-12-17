@@ -706,8 +706,13 @@ static void read_stage(job_t *c, unsigned slot)
 
 static void process_slot(job_t *c, unsigned slot)
 {
-    /* budget 0 or current 0: nothing may be driven [own] */
+    /* budget 0 or current 0: nothing may be driven [own]. The detect-only
+     * build never starts a job. */
+#ifdef CFG_DETECT_ONLY
+    const int allowed = 0;
+#else
     const int allowed = s_set.valid && s_set.current > 0 && s_set.budget > 0;
+#endif
     /* auto start [V Channel_AutoStartCheck 0x3DD4] */
     if (!c->present || c->jstate > 2 || !allowed) {
         c->auto_ms = 0;

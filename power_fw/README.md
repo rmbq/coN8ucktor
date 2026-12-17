@@ -43,11 +43,17 @@ pio run -e sim          # simulator
 .pio/build/sim/program.exe --verbose li # traces, scenarios whose name contains "li"
 ```
 
+**Detect-only build** (`pio run -e power_detect`, simulator `sim_detect`), for the first tests on hardware: batteries are found and reported exactly as in `power`, but no charge or discharge job is ever started, whatever the screen asks. On an erased board, flash `.pio/build/power_detect/firmware_standalone.bin`.
+
 The scenarios cover the protocol (discovery, polling with the doc's example frame, `FE`/`AC` ignored, `F0`, task 5, out-of-range settings), every charge type, discharges to cutoff, analysis and the other multi-phase tasks, task and current changes, battery removal, and the protections: over-temperature, capacity limit, fast over-current trip, current-zero rejection, voltage ceiling with a stuck current sensor, open NTC, input under-voltage (slow and fast), link loss and ADC stall. They also check the peak true current and the peak terminal voltage.
 
 ## Behaviour
 
 The settings are global per board, as in the stock protocol: one task, one battery type and one current for all 8 slots. A slot starts by itself 500 ms after a battery is detected.
+
+**Battery detection** (stock `PowerHw_ChannelStateMachine` states 1–3; the slot voltage sense reads nothing while both stages of a slot are off, found on the first board):
+- An empty or unknown slot is probed: the charge stage is driven gently from about 0.6 V above the measured voltage, a little more every 10 ms (stock step). Above 4.5 V without current the slot is empty. The stage then stays off; the unloaded output keeps its voltage, and the next probe starts only when it falls below 4.4 V (a battery inserted, or slow decay). Own: the stock firmware keeps driving an empty slot; repeated short probes pumped the unloaded outputs to 7–10 V on the first board and were audible. At least 51 mA for 51 ms below 4.4 V is a battery.
+- A found battery is held under a light drive, as the stock firmware does until its job starts 500 ms later; the screen gets its voltage. Own: the hold may last (no job in `power_detect`, or no settings from the screen), so the drive is trimmed to a trickle of 5–30 mA and backs off when the voltage rises 30 mV above where it was found. A pulled battery takes no current: the drive then rises, and 300 mV above the found voltage with no current counts as removed, within about half a second. The stock rule (4.5 V reached) is kept too.
 
 **Charge end:**
 - **Li-Ion, LiHv, LiFePO4, NiZn:** pre-charge at 100 mA below the cutoff voltage, CC at the set current, CV at the charge target of the type. The voltage used for CC/CV is the rest voltage, measured in a 100 ms pause every 1.5 s, as in the stock firmware. The charge ends when the CV current has dropped (finish code 1).
@@ -59,7 +65,7 @@ The settings are global per board, as in the stock protocol: one task, one batte
 
 **Change the voltages:** edit the `charge` and `cutoff` columns of `CFG_CHEM_ROWS` in `src/app/config.h`. For example, NiMH charged to 1500 mV and discharged to 1000 mV is a change in rows 6–9.
 
-**Maximum charge current:** 1500 mA as in the stock firmware, but each slot is limited so that its over-current trip window (1650 mA, calibrated) fits below the current amplifier's saturation. With the nominal zero and gain that is about 1436 mA.
+**Maximum charge current:** 1500 mA as in the stock firmware, but each slot is limited so that its over-current trip window (1650 mA, calibrated) fits below the current amplifier's saturation. With the measured current zero (about 1530 counts, not mid scale) and nominal gain that is about 1473 mA.
 
 **Protections added over the stock firmware:**
 - fast over-current trip in the ADC interrupt, set just below the point where the current amplifier saturates;
@@ -80,7 +86,7 @@ The settings are global per board, as in the stock protocol: one task, one batte
 3. **Bench check on one board, no cells, main power supply current-limited, scope on the stage outputs:**
    - PD1 high (main power off) from reset;
    - every charge output off at compare 4800, every discharge output off at compare 0, on all three timer types (base timers, TIM3, advanced timers), and the pin level during the first milliseconds of start-up;
-   - the current zero of every slot with both stages off (must be within 2048 ± 300 counts), and the current at which the amplifier saturates;
+   - the current zero of every slot with both stages off (must be within 1530 ± 300 counts; the first board read 1507–1539), and the current at which the amplifier saturates;
    - the first-start current into a discharged 1.2 V cell at the lowest and highest input voltage.
    - then **one cell at 100–300 mA**, with a meter in series: compare the reported current with the meter on every slot (100 / 500 / 1000 mA). The firmware cannot detect a current channel that reads low (it trusts the factory gain); only the capacity limit backs it up. Raise to 1 A and several slots only after that.
 4. **Load it through the stock update path** (`../docs/power_board_bootloader.md` sections 4 and 6), or over SWD with sector erase only, never chip erase. Keep `firmware_padded.bin` and the printed sum for the `F6` verify step.

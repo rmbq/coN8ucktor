@@ -8,7 +8,13 @@
 
 #define DT CFG_STAGE_TICK_MS
 
-enum { ST_INIT, ST_WAIT, ST_PROBE, ST_NOBAT, ST_IDLE, ST_PAUSE, ST_RUN, ST_FAULT };
+/* Slot states. WAIT, PROBE, NOBAT and HOLD follow the stock states 1, 2 and 3
+ * of PowerHw_ChannelStateMachine (0x57EC): a battery is found by driving the
+ * charge stage gently (PROBE), and a found battery stays under that light
+ * drive (HOLD, stock state 3 with the present flag set), because the slot
+ * voltage sense reads nothing with both stages off (first board). IDLE is
+ * stock state 9, the watch after a job. */
+enum { ST_INIT, ST_WAIT, ST_PROBE, ST_NOBAT, ST_IDLE, ST_PAUSE, ST_RUN, ST_FAULT, ST_HOLD };
 
 typedef struct {
     uint8_t  state;
@@ -114,6 +120,7 @@ static void to_wait(unsigned n, slot_t *s)
     s->state = ST_WAIT;
     s->present = 0;
     s->t_ms = 0;
+    s->cnt_ms = 0;
     s->rest_new = 0;
     s->rint = 0;
 }
@@ -150,6 +157,76 @@ static void enter_pause(unsigned n, slot_t *s, uint8_t first)
     s->first_pause = first;
     s->off_ms = 0;
     if (first) s_pause_acc = 0;           /* [V Task10ms: a starting slot restarts the counter] */
+}
+
+/* A battery was found [V state 2 -> 3, present flag 0x32 = 1]: stage off for
+ * CFG_HOLD_OFF_MS, then the probe compare is held. The removal countdown
+ * starts at the confirmation count, as the stock firmware reuses it. */
+static void enter_hold(unsigned n, slot_t *s, uint32_t vf)
+{
+    out_off(n);
+    s->state = ST_HOLD;
+    s->present = 1;
+    s->t_ms = 0;
+    s->cnt_ms = CFG_PROBE_CONFIRM_MS;
+    s->v_rest = (uint16_t)vf;
+    s->v_load = (uint16_t)vf;
+    s->v_ref = (uint16_t)vf;               /* voltage at the find: hold reference */
+    s->rint = 0;
+    s->rest_new = 1;
+}
+
+static void hold_removed(unsigned n, slot_t *s)
+{
+    out_off(n);
+    s->present = 0;
+    s->state = ST_NOBAT;
+    s->t_ms = 0;
+    s->off_ms = 0;
+}
+
+/* Stock state 3 with a battery: the drive stays on and the loaded voltage is
+ * reported. Stock removal: the voltage reaches the no-battery level
+ * (CFG_PROBE_NOBAT_MV); the countdown runs only while it is there [V].
+ * Own: the stock firmware holds only until its job starts; here the hold may
+ * last, so the drive is trimmed to keep a trickle of CFG_HOLD_I_MIN_MA ..
+ * CFG_HOLD_I_MAX_MA, and backs off when the voltage has risen CFG_HOLD_RISE_MV
+ * above the find. A pulled battery leaves no current: the trim then adds
+ * drive, the unloaded output rises, and CFG_HOLD_REMOVE_MV above the find
+ * with no current for CFG_HOLD_REMOVE_MS counts as removed (well before the
+ * stock 4.5 V on low-voltage cells). Fault on the absolute current limits. */
+static void tick_hold(unsigned n, slot_t *s, uint32_t vf, int32_t i)
+{
+    int cmp = (int)s->duty;
+
+    s->t_ms += DT;
+    if (s->mode != STG_OFF) { s->run_mode = s->mode; enter_pause(n, s, 1); return; }
+    if (s->t_ms < CFG_HOLD_OFF_MS) { out_off(n); s->sense_ms = 0; return; }
+    if (i > CFG_I_ABS_MAX_MA || measure_i_saturated(n)) { fault(n, s); return; }
+
+    if ((int)vf >= CFG_PROBE_NOBAT_MV) {
+        if (s->cnt_ms <= DT) { hold_removed(n, s); return; }
+        s->cnt_ms -= DT;
+    }
+    if (i < CFG_HOLD_I_MIN_MA && (int)vf > (int)s->v_ref + CFG_HOLD_REMOVE_MV) {
+        s->sense_ms += DT;
+        if (s->sense_ms >= CFG_HOLD_REMOVE_MS) { hold_removed(n, s); return; }
+    } else {
+        s->sense_ms = 0;
+    }
+
+    if (i > CFG_HOLD_I_MAX_MA)
+        cmp += CFG_PROBE_BACKOFF;
+    else if (i < CFG_HOLD_I_MIN_MA)            /* too little current: more drive; none at all */
+        cmp -= i < 1 ? CFG_PROBE_STEP : CFG_HOLD_STEP;   /* (battery gone?): faster */
+    else if ((int)vf > (int)s->v_ref + CFG_HOLD_RISE_MV)
+        cmp += CFG_HOLD_STEP;
+    if (cmp < (int)probe_floor()) cmp = probe_floor();
+    apply_chg(n, s, cmp);
+    if (i >= CFG_HOLD_I_MIN_MA) {              /* the reading is the battery's */
+        s->v_load = (uint16_t)vf;
+        s->v_rest = (uint16_t)vf;
+    }
 }
 
 /* ------------------------------------------------------------------------ */
@@ -303,7 +380,8 @@ static void tick_slot(unsigned n, slot_t *s, int pause_req)
     vf = measure_v_fast_mv(n);
     i  = measure_i_ma(n);
 
-    if (measure_slot_ntc_open(n) && s->state != ST_WAIT && s->state != ST_INIT && s->state != ST_FAULT) {
+    if (measure_slot_ntc_open(n) &&
+        s->state != ST_WAIT && s->state != ST_INIT && s->state != ST_FAULT) {
         to_wait(n, s);                         /* open NTC: off, no job; WAIT does not probe */
         return;
     }
@@ -323,7 +401,13 @@ static void tick_slot(unsigned n, slot_t *s, int pause_req)
             if (z > 0) update_ocp(n);
         }
         if (measure_slot_ntc_open(n)) { s->t_ms = 0; break; }      /* open NTC: never start */
-        if (s->t_ms >= CFG_WAIT_MS) {
+        if (s->t_ms >= CFG_WAIT_MS && (int)vf >= CFG_PROBE_NOBAT_MV - CFG_PROBE_WINDOW_MV) {
+            /* own: the output still holds the voltage of the last probe, so the
+             * slot is empty: no new pulse (repeated pulses pump the unloaded
+             * output up to 7..10 V and are audible, first board) */
+            s->state = ST_NOBAT;
+            s->t_ms = 0;
+        } else if (s->t_ms >= CFG_WAIT_MS) {
             s->state = ST_PROBE;
             s->t_ms = 0;
             s->cnt_ms = 0;
@@ -350,22 +434,24 @@ static void tick_slot(unsigned n, slot_t *s, int pause_req)
             apply_chg(n, s, (int)s->duty - (i < 5 ? CFG_PROBE_FAST_STEP : CFG_PROBE_STEP));
         } else {
             s->cnt_ms += DT;
-            if (s->cnt_ms >= CFG_PROBE_CONFIRM_MS) {
-                s->present = 1;
-                s->v_rest = (uint16_t)vf;
-                s->v_load = (uint16_t)vf;
-                s->rint = 0;
-                enter_idle(n, s);
-            }
+            if (s->cnt_ms >= CFG_PROBE_CONFIRM_MS) enter_hold(n, s, vf);
         }
         break;
 
-    case ST_NOBAT:                                  /* [V state 3] */
+    case ST_NOBAT:                                  /* [V state 3, present flag 0] */
+        /* The stock firmware keeps the probe drive on an empty slot and probes
+         * again when the voltage falls below 4.4 V (a battery pulls it down).
+         * Own: the stage stays off instead; the unloaded output holds its
+         * voltage and is visible with the stage off, so a fall below 4.4 V
+         * (insertion, or slow decay) starts the next probe. */
         out_off(n);
         s->present = 0;
-        s->t_ms += DT;
+            s->t_ms += DT;
         s->off_ms += DT;
-        if (s->t_ms >= CFG_NOBAT_COOLDOWN_MS) { s->state = ST_WAIT; s->t_ms = 0; }
+        if (s->t_ms >= CFG_NOBAT_COOLDOWN_MS && (int)vf < CFG_PROBE_NOBAT_MV - CFG_PROBE_WINDOW_MV) {
+            s->state = ST_WAIT;
+            s->t_ms = 0;
+        }
         break;
 
     case ST_IDLE: {                                 /* [V state 9] passive removal watch */
@@ -394,6 +480,10 @@ static void tick_slot(unsigned n, slot_t *s, int pause_req)
         }
         break;
     }
+
+    case ST_HOLD:                                   /* [V state 3, present flag 1] */
+        tick_hold(n, s, vf, i);
+        break;
 
     case ST_PAUSE:
         tick_pause(n, s);
@@ -459,6 +549,8 @@ static void all_slots_off(void)
             s->state = ST_WAIT;
             s->present = 0;
             s->t_ms = 0;
+        } else if (s->state == ST_HOLD) {
+            s->t_ms = 0;                      /* battery stays present; drive returns after the off time */
         }
     }
 }

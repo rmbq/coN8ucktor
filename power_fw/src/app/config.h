@@ -106,9 +106,12 @@
 /* ======================================================================== */
 /* Measurement                                                              */
 /* ======================================================================== */
-#define CFG_ZERO_DEFAULT           2048   /* [doc 3] offset binary mid scale, until captured */
-#define CFG_ZERO_MAX_DEV           300    /* [own] a captured zero further than this from mid
-                                           * scale is rejected (counts) */
+#define CFG_ZERO_DEFAULT           1530   /* [measured] current zero until captured. Not mid scale (2048,
+                                           * as assumed from the docs): the first board read 1507..1539
+                                           * counts on all 8 slots with every stage off. The stock
+                                           * firmware takes any captured zero without a check. */
+#define CFG_ZERO_MAX_DEV           300    /* [own] a captured zero further than this from
+                                           * CFG_ZERO_DEFAULT is rejected (counts) */
 #define CFG_ZERO_OFF_MS            50     /* [V PowerHw_ChannelStateMachine state 5: filter
                                            * valid after 0x32 ms off] */
 
@@ -118,7 +121,8 @@
 #define CFG_WAIT_MS                51     /* [V state 1: 0x33] off before probing */
 #define CFG_PROBE_START_CMP        3000   /* [V state 1: DAT_00005a5c 0xBB8] vendor probe start; NOT used, see CFG_PROBE_HEADROOM_MV */
 #define CFG_PROBE_HEADROOM_MV      600    /* [own] probe and run start: open-circuit drive = cell voltage + this */
-#define CFG_PROBE_FAST_STEP        30     /* [own] probe step per tick while no current flows (no battery); vendor 10 */
+#define CFG_PROBE_FAST_STEP        10     /* probe step per tick while no current flows, as the vendor. 30 (own)
+                                           * overshot the unloaded output to about 10 V on the first board */
 #define CFG_PROBE_FLOOR_CMP        2500   /* [V state 2: DAT_00005a68 0x9C4] most drive while probing */
 #define CFG_PROBE_STEP             10     /* [V state 2: DAT_00005a60 0xFFF6] more drive per tick */
 #define CFG_PROBE_NOBAT_MV         4501   /* [V state 2: DAT_00005a64 0x1195] output above: no battery */
@@ -137,6 +141,19 @@
                                            * pulled; the bleed lets it fall so removal is seen. Own limits: off at or
                                            * below the type cut-off and after CFG_BLEED_MAX_MS. */
 #define CFG_BLEED_MAX_MS           600000 /* [own] bleed lasts at most this long per idle period */
+
+/* Hold: a found battery stays under a light drive [V state 3, present flag 1]; the slot voltage
+ * sense reads nothing with both stages off (first board). Stock removal: the voltage reaches
+ * CFG_PROBE_NOBAT_MV for CFG_PROBE_CONFIRM_MS. Own: the drive is trimmed to a trickle, and a pulled
+ * battery (no current, voltage rising) is seen within a fraction of a second. */
+#define CFG_HOLD_OFF_MS            101    /* [V state 3: 0x65] stage off after the find, then the drive is held */
+#define CFG_HOLD_I_MIN_MA          5      /* [own] trickle band: less adds drive (a pulled battery takes none) */
+#define CFG_HOLD_I_MAX_MA          30     /* [own] more backs off by CFG_PROBE_BACKOFF */
+#define CFG_HOLD_STEP              2      /* [own] compare counts per 10 ms trim step (about 5 mV at 12 V) */
+#define CFG_HOLD_RISE_MV           30     /* [own] backs off when the voltage rose this far above the find, so a
+                                           * held battery is not charged up */
+#define CFG_HOLD_REMOVE_MV         300    /* [own] removed: this far above the find with no current ... */
+#define CFG_HOLD_REMOVE_MS         50     /* [own] ... for this long */
 
 #define CFG_PAUSE_PERIOD_MS        1500   /* [V PowerHw_Task10ms: 0x5DC] time between rest measurements */
 #define CFG_PAUSE_MS               100    /* [V state 5: 0x64] stage off per rest measurement */
@@ -169,7 +186,8 @@
 #define CFG_REMOVE_DIS_V_MV        599    /* [V state 7: 599 < V] */
 #define CFG_REMOVE_MS              101    /* [V state 7: 0x65] */
 
-/* ADC full scale above the zero is (4095 - 2048) * 0.7896 = about 1616 mA, so all limits sit below that. */
+/* ADC range around the zero (about 1530): (4095 - 1530) * 0.7896 = about 2025 mA charge, 1530 * 0.7896 =
+ * about 1208 mA discharge, so all limits sit below that. */
 #define CFG_I_ABS_MAX_MA           1580   /* [own] measured current above this: slot fault (software trip) */
 #define CFG_ADC_SAT_HI             4085   /* [own] raw current at or above: saturated, counts as over-current */
 #define CFG_ADC_SAT_LO             10     /* [own] raw current at or below: saturated, over-current */

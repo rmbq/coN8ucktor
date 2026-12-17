@@ -43,6 +43,7 @@ static scal_block_t s_cal;
 static double   s_zero[HAL_SLOTS];
 static uint32_t s_rng = 12345u;
 static double   s_rchg = 2.0;      /* ohm, buck output path */
+static int      s_sense_drive;     /* slot voltage reads 0 while the slot is not driven (first board) */
 static double   s_scale[HAL_SLOTS];
 static int      s_stall, s_open[5], s_stick[HAL_SLOTS], s_trip_count;
 
@@ -86,6 +87,7 @@ void sim_cell_set(unsigned n, int kind, double cap, double soc, double rint)
     c->vmax = c->vterm;
 }
 void sim_cell_remove(unsigned n) { s_c[n].present = 0; s_c[n].i = 0; }
+void sim_sense_needs_drive(int on) { s_sense_drive = on; }
 double sim_cell_v_mv(unsigned n) { return s_c[n].present ? s_c[n].vterm : s_c[n].vout; }
 double sim_cell_i_ma(unsigned n) { return s_c[n].i; }
 double sim_cell_q_mah(unsigned n) { return s_c[n].q; }
@@ -95,7 +97,7 @@ double sim_max_v_mv(unsigned n) { return s_c[n].vmax; }
 void sim_set_gain_i(unsigned n, unsigned q) { s_cal.gainI[n] = (uint16_t)q; s_cal.checksum = scal_checksum(&s_cal); }
 void sim_scale_current(unsigned n, double f) { s_scale[n] = f; }
 void sim_set_rchg(double r) { s_rchg = r; }
-void sim_zero_offset(unsigned n, int c) { s_zero[n] = 2040 + 3 * n + c; }
+void sim_zero_offset(unsigned n, int c) { s_zero[n] = 1522 + 3 * n + c; }
 void sim_stall_adc(int on) { s_stall = on; }
 void sim_open_ntc(unsigned s, int on) { if (s < 5) s_open[s] = on; }
 void sim_stick_current(unsigned n, int on) { s_stick[n] = on; }
@@ -120,11 +122,11 @@ void sim_reset(void)
     for (n = 0; n < HAL_SLOTS; n++) {
         s_chg[n] = HAL_CHARGE_OFF; s_dis[n] = 0; s_ocp_lo[n] = 0; s_ocp_hi[n] = 4095;
         s_ocp_cnt[n] = 0; s_led[n] = 0;
-        s_zero[n] = 2040 + 3 * n;
+        s_zero[n] = 1522 + 3 * n;           /* about the zero of the first real board */
     }
     for (n = 0; n < 5; n++) { s_force[n] = -1000; s_open[n] = 0; }
     for (n = 0; n < HAL_SLOTS; n++) { s_stick[n] = 0; s_scale[n] = 1.0; }
-    s_stall = 0; s_rchg = 2.0; s_trip_count = 0;
+    s_stall = 0; s_rchg = 2.0; s_trip_count = 0; s_sense_drive = 0;
     s_now = 1000; s_vin = 12000; s_main = 0; s_block_ready = 0; s_vin_arm = 0; s_vin_cnt = 0;
     s_trips = 0; s_locked = 0; s_reboot = 0; s_chain_in = 1; s_chain_out = 0;
     s_rx_h = s_rx_t = s_tx_h = s_tx_t = 0;
@@ -198,6 +200,7 @@ static void build_block(void)
     for (n = 0; n < HAL_SLOTS; n++) {
         cell_t *c = &s_c[n];
         double v = c->present ? c->vterm : c->vout;
+        if (s_sense_drive && (!s_main || (s_chg[n] >= HAL_CHARGE_OFF && s_dis[n] == 0))) v = 0;
         double i = (c->present && !s_stick[n]) ? c->i * s_scale[n] : 0;
         unsigned k = sm_slot_ntc(n);
         if (c->present && c->temp > sensor[k]) sensor[k] = c->temp;

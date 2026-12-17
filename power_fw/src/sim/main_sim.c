@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "app.h"
+#include "config.h"
 #include "hal.h"
 #include "job.h"
 #include "stage.h"
@@ -564,7 +565,9 @@ static void pre_gain(void) { sim_set_gain_i(2, g_gain); }
 static void sc_gain(void)
 {
     static const unsigned gains[2] = { 13926u, 18842u };      /* 0.85 and 1.15 in Q14 */
-    static const double lo[2] = { 1150.0, 1440.0 }, hi[2] = { 1300.0, 1580.0 };
+    /* With the current zero at about 1530 counts (measured on the first board)
+     * the charge side has room for 1500 mA at both gains. */
+    static const double lo[2] = { 1400.0, 1440.0 }, hi[2] = { 1550.0, 1580.0 };
     int k;
     for (k = 0; k < 2; k++) {
         int ok;
@@ -620,6 +623,98 @@ static void sc_runaway(void)
     report("current under-read (runaway) bounded", ok, "state=%d peak true I %.0f mA, peak terminal V %.0f mV", S(1, 1), im, sim_max_v_mv(1));
 }
 
+#ifdef CFG_DETECT_ONLY
+/* ---- detect-only build -------------------------------------------------- *
+ * The simulated slot voltage sense reads 0 while a slot is not driven, as on
+ * the first real board (sim_sense_needs_drive). */
+static void begin_detect(void)
+{
+    begin();                                   /* polls with task 0 (charge), 1000 mA */
+    sim_sense_needs_drive(1);
+}
+
+/* Two cells are found within about 1.5 s and stay present for 30 s; their
+ * voltage is reported; the charge settings the screen sends start no job; the
+ * drive stays light and the average current is small. */
+static void sc_detect_hold(void)
+{
+    int ok, i, others = 1, lost = 0;
+    uint32_t t, t_found = 0;
+    double imax = 0, qsum = 0;
+    begin_detect();
+    sim_cell_set(2, CELL_LIION, 2000, 0.5, 100);
+    sim_cell_set(5, CELL_NIMH, 2000, 0.5, 60);
+    for (t = 0; t < 30000; t += 10) {
+        run_ms(10);
+        if (!t_found && S(2, 3) == 1 && S(5, 3) == 1) t_found = t;
+        if (t_found && (S(2, 3) != 1 || S(5, 3) != 1)) lost++;
+        if (fabs(sim_cell_i_ma(2)) > imax) imax = fabs(sim_cell_i_ma(2));
+        qsum += fabs(sim_cell_i_ma(2)) * 10.0;
+    }
+    ok = t_found && t_found <= 1500 && !lost && S(2, 1) == 0 && S(5, 1) == 0 &&
+         abs(u16(2, 7) - (int)sim_cell_v_mv(2)) <= 60 && abs(u16(5, 7) - (int)sim_cell_v_mv(5)) <= 60 &&
+         imax < 500.0 && qsum / 30000.0 < 20.0;      /* probe peak; small average */
+    for (i = 0; i < 8; i++) if (i != 2 && i != 5) others = others && S(i, 3) == 4;
+    report("detect: find, hold, report V", ok && others,
+           "found after %u ms, lost %d  slot2 V=%d (cell %.0f)  slot5 V=%d (cell %.0f)  states %d/%d  I max %.0f avg %.1f mA",
+           (unsigned)t_found, lost, u16(2, 7), sim_cell_v_mv(2), u16(5, 7), sim_cell_v_mv(5), S(2, 1), S(5, 1),
+           imax, qsum / 30000.0);
+}
+
+/* Empty slots are never reported present; the probe output stays bounded. */
+static void sc_detect_empty(void)
+{
+    int ok = 1, i;
+    uint32_t t;
+    double vmax = 0;
+    begin_detect();
+    run_ms(500);                               /* every slot polled once */
+    for (t = 0; t < 10000; t += 10) {
+        run_ms(10);
+        for (i = 0; i < 8; i++) {
+            ok = ok && g_st[i].valid && S(i, 3) == 4;
+            if (sim_cell_v_mv((unsigned)i) > vmax) vmax = sim_cell_v_mv((unsigned)i);
+        }
+    }
+    report("detect: empty slots stay empty", ok && vmax < 6000.0, "highest empty output %.0f mV", vmax);
+}
+
+/* A held battery that is pulled out is reported absent, and the slot does not
+ * report a battery again. */
+static void sc_detect_removal(void)
+{
+    int ok, flaps = 0, gone = 0;
+    uint32_t t, t_gone = 0;
+    begin_detect();
+    sim_cell_set(4, CELL_LIION, 2000, 0.8, 100);
+    run_ms(3000);
+    ok = S(4, 3) == 1;
+    sim_cell_remove(4);
+    for (t = 0; t < 20000; t += 10) {
+        run_ms(10);
+        if (!gone && S(4, 3) == 4) { gone = 1; t_gone = t; }
+        else if (gone && S(4, 3) == 1) flaps++;
+    }
+    ok = ok && gone && flaps == 0 && t_gone < 500;
+    report("detect: removal seen", ok, "empty after %u ms, false finds %d", (unsigned)t_gone, flaps);
+}
+
+/* A nearly full Li-ion cell held for 30 minutes is not charged up. */
+static void sc_detect_no_charge(void)
+{
+    int ok;
+    double v0;
+    begin_detect();
+    g_step = 5;
+    sim_cell_set(3, CELL_LIION, 500, 0.97, 100);
+    run_ms(3000);
+    v0 = sim_cell_v_mv(3);
+    run_ms(1800000);
+    ok = S(3, 3) == 1 && S(3, 1) == 0 && sim_max_v_mv(3) < 4250.0 && sim_cell_v_mv(3) < v0 + 60.0;
+    report("detect: 30 min hold does not charge", ok, "V %.0f -> %.0f mV, peak %.0f mV, soc %.3f",
+           v0, sim_cell_v_mv(3), sim_max_v_mv(3), sim_cell_soc(3));
+}
+#endif
 int main(int argc, char **argv)
 {
     int i;
@@ -632,6 +727,15 @@ int main(int argc, char **argv)
     RUN(sc_discovery);
     RUN(sc_d4_exact);
     RUN(sc_nobattery);
+#ifdef CFG_DETECT_ONLY
+    RUN(sc_detect_hold);
+    RUN(sc_detect_empty);
+    RUN(sc_detect_removal);
+    RUN(sc_detect_no_charge);
+    RUN(sc_fe_ac_f0);
+    printf("%s (%d failed)\n", g_fail ? "FAILED" : "ALL PASSED", g_fail);
+    return g_fail ? 1 : 0;
+#endif
     RUN(sc_charges);
     if (!filter || strstr("sc_discharge", filter)) {
         sc_discharge("NiMH discharge to cutoff", 9, CELL_NIMH, 100, 0.7, 80, 400, 900);

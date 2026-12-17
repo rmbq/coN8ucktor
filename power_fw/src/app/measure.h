@@ -26,7 +26,7 @@ int32_t  measure_i_ma(unsigned slot);            /* signed, + = charge */
 
 /* Auto zero of the current: call only while both stages of the slot have been
  * off for CFG_ZERO_OFF_MS. Returns 1 if the zero changed by more than 1 count. */
-/* Returns 1 changed, 0 unchanged, -1 rejected (more than CFG_ZERO_MAX_DEV from mid scale: slot fault). */
+/* Returns 1 changed, 0 unchanged, -1 rejected (more than CFG_ZERO_MAX_DEV from CFG_ZERO_DEFAULT: slot fault). */
 int      measure_zero_capture(unsigned slot);
 uint16_t measure_gain_i(unsigned slot);          /* calibrated Q14 current gain */
 int      measure_i_saturated(unsigned slot);     /* newest raw current block at a rail */
