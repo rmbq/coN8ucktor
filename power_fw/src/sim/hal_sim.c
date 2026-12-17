@@ -44,6 +44,7 @@ static double   s_zero[HAL_SLOTS];
 static uint32_t s_rng = 12345u;
 static double   s_rchg = 2.0;      /* ohm, buck output path */
 static int      s_sense_drive;     /* slot voltage reads 0 while the slot is not driven (first board) */
+static int      s_diode;           /* series diode after the charge stage, sense before it (first board) */
 static double   s_scale[HAL_SLOTS];
 static int      s_stall, s_open[5], s_stick[HAL_SLOTS], s_trip_count;
 
@@ -88,6 +89,22 @@ void sim_cell_set(unsigned n, int kind, double cap, double soc, double rint)
 }
 void sim_cell_remove(unsigned n) { s_c[n].present = 0; s_c[n].i = 0; }
 void sim_sense_needs_drive(int on) { s_sense_drive = on; }
+void sim_sense_diode(int on)
+{
+    unsigned n;
+    s_diode = on;
+    for (n = 0; n < HAL_SLOTS; n++) s_cal.gainV[n] = s_cal.gainI[n] = 0x4000;   /* the fixed-offset build uses gain 1.0 */
+    s_cal.checksum = scal_checksum(&s_cal);
+}
+
+/* Stage output on the first board: far below on * Vin. At 12.09 V a 1.37 V NiMH
+ * cell took about 10 mA at compare 2862 (40 % on, 4.9 V ideal), and nothing at
+ * all at 3616 (live SWD readout 2026-12-18). Modelled as a fixed loss. */
+#define STAGE_LOSS_MV 2900.0
+static double stage_mv(double on) { double v = on * s_vin - (s_diode ? STAGE_LOSS_MV : 0.0); return on > 0 && v > 0 ? v : 0.0; }
+
+/* Forward drop of the series diode: about 610 mV at 15 mA (first board, hold trickle), n*Vt = 47 mV */
+static double diode_mv(double ma) { return ma > 0 ? 47.0 * log(1.0 + ma / 3.4e-5) : 0.0; }
 double sim_cell_v_mv(unsigned n) { return s_c[n].present ? s_c[n].vterm : s_c[n].vout; }
 double sim_cell_i_ma(unsigned n) { return s_c[n].i; }
 double sim_cell_q_mah(unsigned n) { return s_c[n].q; }
@@ -126,7 +143,7 @@ void sim_reset(void)
     }
     for (n = 0; n < 5; n++) { s_force[n] = -1000; s_open[n] = 0; }
     for (n = 0; n < HAL_SLOTS; n++) { s_stick[n] = 0; s_scale[n] = 1.0; }
-    s_stall = 0; s_rchg = 2.0; s_trip_count = 0; s_sense_drive = 0;
+    s_stall = 0; s_rchg = 2.0; s_trip_count = 0; s_sense_drive = 0; s_diode = 0;
     s_now = 1000; s_vin = 12000; s_main = 0; s_block_ready = 0; s_vin_arm = 0; s_vin_cnt = 0;
     s_trips = 0; s_locked = 0; s_reboot = 0; s_chain_in = 1; s_chain_out = 0;
     s_rx_h = s_rx_t = s_tx_h = s_tx_t = 0;
@@ -144,7 +161,7 @@ static void step_slot(unsigned n, double dt)       /* dt in ms */
     int locked = (s_locked & (1u << n)) || (s_locked & 0x100u) || !s_main;
     double on = locked ? 0 : (double)(HAL_PWM_PERIOD - s_chg[n]) / HAL_PWM_PERIOD;
     double d  = locked ? 0 : (double)s_dis[n] / HAL_PWM_PERIOD;
-    double vset = on * s_vin;
+    double vset = stage_mv(on);
     double ek = 1.0 - exp(-dt / TAU_I);
 
     if (!c->present) {
@@ -155,6 +172,15 @@ static void step_slot(unsigned n, double dt)       /* dt in ms */
     {
         double e = ocv_mv(c) + c->pol, it = 0;
         if (on > 0 && vset > e) it = (vset - e) / (s_rchg + c->rint);   /* mV / ohm = mA */
+        if (s_diode && it > 0) {                /* solve vset = e + I * R + Vd(I) */
+            double lo = 0, hi = it, mid;
+            int k;
+            for (k = 0; k < 40; k++) {
+                mid = 0.5 * (lo + hi);
+                if (vset - e - mid * (s_rchg + c->rint) - diode_mv(mid) > 0) lo = mid; else hi = mid;
+            }
+            it = lo;
+        }
         else if (d > 0) it = -d * e / (R_DIS + d * c->rint);
         c->i += (it - c->i) * ek;
         {
@@ -200,6 +226,11 @@ static void build_block(void)
     for (n = 0; n < HAL_SLOTS; n++) {
         cell_t *c = &s_c[n];
         double v = c->present ? c->vterm : c->vout;
+        if (s_diode && c->present && s_main && s_chg[n] < HAL_CHARGE_OFF) {   /* stage side of the diode */
+            double vset = stage_mv((double)(HAL_PWM_PERIOD - s_chg[n]) / HAL_PWM_PERIOD);
+            double vs = c->vterm + diode_mv(c->i);
+            v = vs < vset ? vs : vset;
+        }
         if (s_sense_drive && (!s_main || (s_chg[n] >= HAL_CHARGE_OFF && s_dis[n] == 0))) v = 0;
         double i = (c->present && !s_stick[n]) ? c->i * s_scale[n] : 0;
         unsigned k = sm_slot_ntc(n);

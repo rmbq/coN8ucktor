@@ -17,6 +17,7 @@
 
 static int g_verbose;
 static int g_board_sense;           /* --board-sense: slot voltage reads 0 with the stage off */
+static int g_diode;                 /* --diode: series diode, sense on the stage side (with --board-sense) */
 static int g_step = 1;
 static int g_fail;
 
@@ -95,6 +96,7 @@ static void begin(void)
 {
     sim_reset();
     if (g_board_sense) sim_sense_needs_drive(1);
+    if (g_diode) sim_sense_diode(1);
     if (g_pre) g_pre();
     app_init();
     memset(g_st, 0, sizeof g_st);
@@ -887,6 +889,31 @@ static void sc_slot_jobs(void)
     report("slot job: repeat ignored, new gen restarts", okp && rep == 0 && left_done, "repeat kept state 4, new gen left done=%d", left_done);
 }
 
+/* A NiMH cell stays present from the find through the start of the charge
+ * (first board: a cell showed for about a second, then the slot read empty). */
+static void sc_present_stays(void)
+{
+    static const int cur[3] = { 300, 1000, 1500 };
+    int k;
+    for (k = 0; k < 3; k++) {
+        int slot = 2, seen = 0, lost = 0, st_max = 0;
+        uint32_t t;
+        begin();
+        g_type = 9; g_cur = cur[k];
+        sim_cell_set((unsigned)slot, CELL_NIMH, 2000, 0.5, 60);
+        for (t = 0; t < 40000; t += 100) {
+            run_ms(100);
+            if (!g_st[slot].valid) continue;
+            if (S(slot, 3) == 1) seen = 1;
+            else if (seen) lost = 1;
+            if (S(slot, 1) > st_max) st_max = S(slot, 1);
+            if (g_verbose && (t % 1000 == 0 || (seen && S(slot, 3) != 1))) trace("present", slot);
+        }
+        report("NiMH cell stays present through the charge start", seen && !lost && (S(slot, 1) == 3 || S(slot, 1) == 4),
+               "I=%d mA: seen=%d lost=%d state=%d V=%d I=%d cell I=%.0f", cur[k], seen, lost, S(slot, 1), u16(slot, 7), s16(slot, 9), sim_cell_i_ma((unsigned)slot));
+    }
+}
+
 int main(int argc, char **argv)
 {
     int i;
@@ -894,6 +921,7 @@ int main(int argc, char **argv)
     for (i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--verbose")) g_verbose = 1;
         else if (!strcmp(argv[i], "--board-sense")) g_board_sense = 1;
+        else if (!strcmp(argv[i], "--diode")) { g_board_sense = 1; g_diode = 1; }
         else filter = argv[i];
     }
 #define RUN(f) do { if (!filter || strstr(#f, filter)) f(); } while (0)
@@ -909,6 +937,7 @@ int main(int argc, char **argv)
     printf("%s (%d failed)\n", g_fail ? "FAILED" : "ALL PASSED", g_fail);
     return g_fail ? 1 : 0;
 #endif
+    RUN(sc_present_stays);
     RUN(sc_charges);
     if (!filter || strstr("sc_discharge", filter)) {
         sc_discharge("NiMH discharge to cutoff", 9, CELL_NIMH, 100, 0.7, 80, 400, 900);

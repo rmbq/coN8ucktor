@@ -38,6 +38,7 @@ typedef struct {
     int16_t  i_ref;           /* hold current that goes with v_ref: first R_int point */
     uint8_t  rint_wait;       /* 1 while the R_int measurement of this start is pending */
     uint32_t rint_ms;         /* time the current has been at the target */
+    uint16_t cmp_hold;        /* charge compare that last pushed the hold trickle; 0 unknown */
 } slot_t;
 
 static slot_t   s_s[HAL_SLOTS];
@@ -125,6 +126,7 @@ static void to_wait(unsigned n, slot_t *s)
     s->cnt_ms = 0;
     s->rest_new = 0;
     s->rint = 0;
+    s->cmp_hold = 0;
 }
 
 static void fault(unsigned n, slot_t *s)
@@ -146,6 +148,19 @@ static int hold_cmp(uint32_t v)
     c = (int)HAL_CHARGE_OFF - (int)((v * (uint32_t)HAL_CHARGE_OFF) / vin);
     if (c < CFG_CHG_CMP_MIN_INIT) c = CFG_CHG_CMP_MIN_INIT;
     if (c > (int)HAL_CHARGE_OFF) c = (int)HAL_CHARGE_OFF;
+    return c;
+}
+
+/* First charge compare of a run: the soft start rule, or the compare that
+ * last pushed the hold trickle when that gives more drive. On the first board
+ * the stage gives far less than the ideal output: a 1.37 V cell took 10 mA
+ * at compare 2862 (12 V), while the rule gave 4016 and nothing flowed, so the
+ * run hit the sense fault after CFG_SENSE_MS (live readout, 2026-12-18). The
+ * hold compare is safe: it is where only the trickle flowed. */
+static int run_start_cmp(const slot_t *s)
+{
+    int c = start_cmp(s->v_rest);
+    if (s->cmp_hold && (int)s->cmp_hold < c) c = (int)s->cmp_hold;
     return c;
 }
 
@@ -173,7 +188,7 @@ static void start_run(unsigned n, slot_t *s)
     measure_v_slow_push(n);
     measure_v_slow_restart(n);              /* slow filter from the present reading */
     if (s->run_mode == STG_CHARGE) {
-        int c0 = start_cmp(s->v_rest);
+        int c0 = run_start_cmp(s);
         s->sense_cmp = (uint16_t)(c0 - CFG_SENSE_CMP_DROP);
         apply_chg(n, s, c0);
     } else {
@@ -197,6 +212,7 @@ static void enter_hold(unsigned n, slot_t *s, uint32_t vf, int32_t i)
     s->i_ref = (int16_t)i;
     s->rint = 0;
     s->rest_new = 1;
+    s->cmp_hold = s->duty;                 /* from the probe: the compare at the find */
 }
 
 /* After a job (or an input under-voltage stop): back to the hold, the battery
@@ -206,8 +222,11 @@ static void enter_hold(unsigned n, slot_t *s, uint32_t vf, int32_t i)
 static void hold_after_run(unsigned n, slot_t *s)
 {
     uint32_t v = s->v_rest;
+    uint16_t known = s->cmp_hold;          /* s->duty is the run's (maybe a discharge duty) */
     enter_hold(n, s, v, measure_i_ma(n));
+    s->cmp_hold = known;
     s->duty = (uint16_t)hold_cmp(v);
+    if (known && known < s->duty) s->duty = known;   /* the trim backs off if it is too much */
     s->sense_ms = 0;
 }
 
@@ -215,6 +234,7 @@ static void hold_removed(unsigned n, slot_t *s)
 {
     out_off(n);
     s->present = 0;
+    s->cmp_hold = 0;
     s->state = ST_NOBAT;
     s->t_ms = 0;
     s->off_ms = 0;
@@ -250,6 +270,7 @@ static void tick_hold(unsigned n, slot_t *s, uint32_t vf, int32_t i)
         s->sense_ms = 0;
     }
 
+    if (i >= CFG_HOLD_I_MIN_MA) s->cmp_hold = s->duty;   /* this drive pushes a trickle */
     if (i > CFG_HOLD_I_MAX_MA)
         cmp += CFG_PROBE_BACKOFF;
     else if (i < CFG_HOLD_I_MIN_MA)            /* too little current: more drive; none at all */
@@ -353,7 +374,7 @@ static void tick_run(unsigned n, slot_t *s, uint32_t vf, int32_t i)
                 s->peak_ma = 0;
                 s->fb_hits = 0;
                 s->peak_cmp = CFG_FB_RESTART_CMP;
-                cmp = start_cmp(s->v_rest);
+                cmp = run_start_cmp(s);
                 s->sense_cmp = (uint16_t)(cmp - CFG_SENSE_CMP_DROP);
             }
             /* drive high but no current: sense broken or output open. Hold the drive, fault after a while */
