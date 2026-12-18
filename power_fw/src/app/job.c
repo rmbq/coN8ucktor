@@ -52,6 +52,7 @@ typedef struct {
     uint32_t t_derate, t_cv, t_rest, t_dis, t_low, t_ul, t_vmax, t_holdoff, t_flat, t_peak;
     uint16_t v_peak;
     uint8_t  flat_n, flat_i;
+    uint8_t  ceil_n;          /* job ticks in a row near the static ceiling */
     uint16_t flat[CFG_NI_FLAT_SAMPLES];
     detect_t det;
 } job_t;
@@ -156,10 +157,23 @@ static void apply_limits(job_t *c, unsigned slot, uint8_t type)
     stage_set_limits(slot, c->v_ceil, cut);
 }
 
-/* Cut the current when the loaded voltage nears the static ceiling (before the stage has to fault). */
+/* Cut the current when the loaded voltage nears the static ceiling (before the stage has to fault).
+ * The voltage is the one the stage checks against that ceiling: the loaded reading minus I x R_int,
+ * R_int capped at CFG_VCORR_R_MAX_MOHM. The raw loaded reading carries the slot contact drop (about
+ * 0.23 ohm, 0.35 V at 1.5 A on the first board), so a Ni cell at 1.40 V already tripped the guard and
+ * the current ratcheted down for the rest of the charge. The reading also has single-tick spikes of
+ * about +0.3 V (first board), so the cut needs CFG_CEIL_SOFT_TICKS job ticks in a row, as the stage's
+ * own ceilings need several ticks. */
 static void ceiling_guard(job_t *c)
 {
-    if (c->i_ma > 0 && c->v_load + CFG_CEIL_SOFT_MV > c->v_ceil) {
+    uint32_t r, d, v;
+    if (c->i_ma <= 0) { c->ceil_n = 0; return; }
+    r = c->rint < CFG_VCORR_R_MAX_MOHM ? c->rint : CFG_VCORR_R_MAX_MOHM;
+    d = (uint32_t)c->i_ma * r / 1000u;
+    v = c->v_load > d ? c->v_load - d : 0u;
+    if (v + CFG_CEIL_SOFT_MV <= c->v_ceil) { c->ceil_n = 0; return; }
+    if (c->ceil_n < CFG_CEIL_SOFT_TICKS) c->ceil_n++;
+    if (c->ceil_n >= CFG_CEIL_SOFT_TICKS) {
         uint32_t base = c->lim_cv < c->i_set ? c->lim_cv : (uint32_t)c->i_set;
         uint32_t n = base * CFG_CEIL_SOFT_PCT / 100u;
         c->lim_cv = (uint16_t)(n < CFG_I_MIN_MA ? CFG_I_MIN_MA : n);
@@ -184,6 +198,7 @@ static void begin_charge(job_t *c, unsigned slot, uint8_t type)
     c->chg_new = 1;
     c->lim_temp = c->lim_cv = CFG_I_CHG_MAX_MA;
     c->t_derate = c->t_cv = c->t_peak = c->t_vmax = c->t_holdoff = c->t_flat = 0;
+    c->ceil_n = 0;
     c->flat_n = c->flat_i = 0;
     c->ratchet = 0;
     c->t_rest = 0;

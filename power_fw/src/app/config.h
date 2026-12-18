@@ -272,6 +272,7 @@
 #define CFG_VMAX_DEFAULT_MV        4700   /* ceiling when the job has not set one */
 #define CFG_CEIL_SOFT_MV           100    /* the job cuts the current 5 % per tick above the static ceiling minus this */
 #define CFG_CEIL_SOFT_PCT          95
+#define CFG_CEIL_SOFT_TICKS        2      /* [own] job ticks in a row above it before each cut (a spike lasts one) */
 #define CFG_VMAX_TICKS             2      /* [own] ticks above the ceiling before the slot faults */
 #define CFG_SENSE_I_MA             10     /* [own] |I| below this with the drive high: current sense broken or open */
 #define CFG_SENSE_MS               1000   /* [own] ... for this long: slot fault */
@@ -293,8 +294,10 @@
 #define CFG_VIN_TRACK_DIV          64     /* [own] the fast trip level follows a slow average of Vin (ticks), so only a quick collapse trips it */
 #define CFG_UV_OFF_MS              1000   /* [own] main power stays off this long after an under-voltage event */
 #define CFG_UV_DISARM_MS           2000   /* [own] fast trip disarmed this long after main power returns */
-#define CFG_UV_CAP_HOLD_MS         600000 /* [own] reduced budget after an event is released after this
-                                           * (the stock firmware keeps it until reset) */
+#define CFG_UV_CAP_HOLD_MS         60000  /* [own] reduced budget after an event is released after this
+                                           * (the stock firmware keeps it until reset). Power-on raises an
+                                           * event with nothing charging, so the cap is 285 mW (about 0.1 A
+                                           * on one Ni cell): keep the hold short */
 
 /* ======================================================================== */
 /* Job: settings, start, limits                                             */
