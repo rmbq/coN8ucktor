@@ -272,31 +272,27 @@ static void graph(int g, const pb_slot_t *s)
         if (h->mv[i] < vmin) vmin = h->mv[i];
         if (h->mv[i] > vmax) vmax = h->mv[i];
     }
-    range = vmax - vmin < 100u ? 100u : vmax - vmin;
+    range = vmax - vmin < 200u ? 200u : vmax - vmin;   /* a flat curve stays flat */
     lo = vmin > range / 6u ? vmin - range / 6u : 0u;
     hi = vmax + range / 6u;
 
     for (int x = 0; x < GW; x++) {
-        /* position of this column in the sample buffer, 1/16 sample steps */
-        uint32_t pos = (uint32_t)x * (HIST_N - 1) * 16u / (GW - 1);
-        uint32_t i = pos / 16u, f = pos % 16u;
-        int y = -1, y0, y1;
-        if (i + 1 < h->n || (i + 1 == h->n && f == 0)) {
-            uint32_t v = h->mv[i];
-            if (f && i + 1 < h->n) v = (h->mv[i] * (16u - f) + h->mv[i + 1] * f) / 16u;
-            y = GH - 1 - (int)((v - lo) * (uint32_t)(GH - 1) / (hi - lo));
-        }
+        /* position of this column among the samples, 1/16 sample steps: the
+         * curve recorded so far spans the whole width */
+        uint32_t pos = (uint32_t)x * (h->n - 1u) * 16u / (GW - 1);
+        uint32_t i = pos / 16u, f = pos % 16u, v = h->mv[i];
+        int y, y0, y1;
+        if (f && i + 1u < h->n) v = (h->mv[i] * (16u - f) + h->mv[i + 1] * f) / 16u;
+        y = GH - 1 - (int)((v - lo) * (uint32_t)(GH - 1) / (hi - lo));
         y0 = y1 = y;
-        if (y >= 0 && prev_y >= 0) {                 /* join steep steps */
+        if (prev_y >= 0) {                           /* join steep steps */
             if (prev_y < y0) y0 = prev_y + 1;
             if (prev_y > y1) y1 = prev_y - 1;
         }
         for (int py = 0; py < GH; py++) {
             uint16_t c = (py % (GH / 4) == 0) ? TH_CHART_GRID : TH_CHART_BG;
-            if (y >= 0) {
-                if (py >= y0 - 1 && py <= y1) c = line;
-                else if (py > y1) c = fillc;
-            }
+            if (py >= y0 - 1 && py <= y1) c = line;
+            else if (py > y1) c = fillc;
             col[py] = c;
         }
         hal_lcd_blit(GX + x, GY, 1, GH, col);

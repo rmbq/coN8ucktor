@@ -9,8 +9,10 @@ static void reset(hist_t *h)
 {
     h->n = 0;
     h->interval_s = HIST_FIRST_S;
-    h->next_s = 0;
+    h->next_s = HIST_FIRST_S;
     h->last_s = 0;
+    h->acc_mv = 0;
+    h->acc_n = 0;
     h->gen++;
 }
 
@@ -39,14 +41,25 @@ void hist_update(int idx, const pb_slot_t *s)
     h->last_s = s->time_s;
     if (!running) return;                                               /* keep a finished curve */
 
-    if (h->n == 0 || s->time_s >= h->next_s) {
-        if (h->n == HIST_N) {                                           /* full: halve */
-            for (int i = 0; i < HIST_N / 2; i++) h->mv[i] = h->mv[2 * i];
+    if (h->acc_n && s->time_s >= h->next_s) {                           /* interval over */
+        if (h->n == HIST_N) {
+            /* Full: neighbouring samples merge and the interval doubles. The
+             * readings in the sum are the first half of the next, doubled
+             * interval, so they stay there until it is over. */
+            for (int i = 0; i < HIST_N / 2; i++)
+                h->mv[i] = (uint16_t)(((uint32_t)h->mv[2 * i] + h->mv[2 * i + 1] + 1u) / 2u);
             h->n = HIST_N / 2;
             h->interval_s *= 2u;
+        } else {
+            h->mv[h->n++] = (uint16_t)((h->acc_mv + h->acc_n / 2u) / h->acc_n);
+            h->acc_mv = 0;
+            h->acc_n = 0;
         }
-        h->mv[h->n++] = s->v_mv;
-        h->next_s = s->time_s - (s->time_s % h->interval_s) + h->interval_s;
+        h->next_s = (s->time_s / h->interval_s + 1u) * h->interval_s;
         h->gen++;
+    }
+    if (h->acc_n < 0xFFFFu) {
+        h->acc_mv += s->v_mv;
+        h->acc_n++;
     }
 }
