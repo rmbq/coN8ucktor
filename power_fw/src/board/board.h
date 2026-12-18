@@ -9,10 +9,12 @@
  * on the board. The application keeps its 4800-count compare scale
  * (HAL_PWM_PERIOD in hal.h); hal_board.c divides each compare by
  * BOARD_PWM_SCALE before it reaches the timers. The frequency must divide
- * 48 MHz into a period that divides 4800 evenly: 50 kHz gives 960 counts
- * (scale 5), 100 kHz gives 480 counts (scale 10), 30 kHz gives 1600 (scale 3).
- * A higher frequency costs compare resolution and MOSFET switching loss. */
-#define BOARD_PWM_HZ          50000u
+ * 48 MHz into a period that divides 4800 evenly: 20 kHz gives 2400 counts
+ * (scale 2), 30 kHz 1600 (scale 3), 50 kHz 960 (scale 5), 100 kHz 480
+ * (scale 10). A higher frequency costs compare resolution and MOSFET
+ * switching loss. 20 kHz was silent on the board and keeps one timer count
+ * at about 5 mV of stage output (12 V in), one CFG_HOLD_STEP. */
+#define BOARD_PWM_HZ          20000u
 #define BOARD_PWM_PERIOD      (48000000u / BOARD_PWM_HZ)     /* timer counts */
 #define BOARD_PWM_SCALE       (4800u / BOARD_PWM_PERIOD)     /* app counts per timer count */
 #define BOARD_CHARGE_OFF_HW   BOARD_PWM_PERIOD               /* inverted: period = off */

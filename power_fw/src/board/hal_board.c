@@ -402,7 +402,7 @@ void board_pwm_init(void)
         ADT[u]->GCONR |= 1u;
     pwm_all_off();                                    /* "again right after they start" */
 
-    /* Several PWM periods (20 us at 50 kHz; 100 us at the vendor's 10 kHz):
+    /* Several PWM periods (50 us at 20 kHz; 100 us at the vendor's 10 kHz):
      * every output has run a period */
     SPIN_US(150);
 
