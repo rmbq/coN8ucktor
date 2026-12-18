@@ -199,6 +199,8 @@
  * CFG_SENSE_PA6 there is no pause and the slow-filtered loaded voltage is used instead. */
 #define CFG_SAMPLE_MS              1500
 #define CFG_REST_PAUSE_MS          40     /* [own] stage off this long (vendor 100) */
+#define CFG_REST_FIRST_MS          500    /* [own] first pause this long after a run starts: R_int early */
+#define CFG_REST_JUMP_MV           300    /* [own] rest voltage this far from the last one: the slot is open */
 #define CFG_REST_AVG               2      /* [own] ticks averaged at the end of the pause */
 #define CFG_REST_SETTLE_MS         50     /* [own] after the pause: no regulation step, sense or removal test */
 /* Internal resistance [own]: at every rest pause, R = (V_loaded - V_rest) / I from the last loaded
@@ -258,7 +260,10 @@
  * base + I * max(mult * R_int, rmin). Static backstop: charge target of the type + margin. */
 #define CFG_CEIL_BASE_MV           150
 #define CFG_CEIL_RMULT             2
-#define CFG_CEIL_RMIN_MOHM         250    /* used until R_int is measured and as a lower bound */
+#define CFG_CEIL_RMIN_MOHM         250    /* lower bound of the R_int term */
+#define CFG_CEIL_R_UNKNOWN_MOHM    1000   /* [own] used until R_int is measured: cell plus slot contacts read
+                                           * 0.3..0.6 ohm on the first board, and a run start right after an
+                                           * insertion faulted with the old 250 */
 #define CFG_CEIL_TICKS             3      /* 10 ms ticks above the dynamic ceiling before the slot faults */
 #define CFG_VMAX_LI_MARGIN_MV      500    /* static backstop above the target, Li types */
 #define CFG_VMAX_NI_MARGIN_MV      300    /* static backstop above the target, Ni types and NiZn */

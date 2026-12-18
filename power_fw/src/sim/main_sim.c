@@ -315,7 +315,16 @@ static void sc_removal(void)
     {
         uint32_t t;
         int faulted = 0;
-        for (t = 0; t < 1500; t += 10) { run_ms(10); if (stage_state((unsigned)slot) == 7) faulted = 1; }
+        for (t = 0; t < 1500; t += 10) {
+            run_ms(10);
+            if (stage_state((unsigned)slot) == 7) faulted = 1;
+            if (g_verbose && t < 200) {
+                stage_info_t r;
+                stage_read((unsigned)slot, &r);
+                printf("    DBG t=%u st=%d vload=%u vrest=%u i=%d rint=%u chg=%d\n", (unsigned)t, stage_state((unsigned)slot),
+                       r.v_load_mv, r.v_rest_mv, r.i_ma, r.rint_mohm, sim_chg_cmp((unsigned)slot));
+            }
+        }
         ok = ok && S(slot, 1) == 0 && S(slot, 3) == 4 && !faulted;
         report("battery removed mid-charge", ok, "state=%d presence=%d slot fault=%d", S(slot, 1), S(slot, 3), faulted);
     }

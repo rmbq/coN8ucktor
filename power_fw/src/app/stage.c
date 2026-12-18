@@ -250,7 +250,7 @@ static void start_run(unsigned n, slot_t *s)
     s->rint_ms = 0;
     s->run_mode = s->mode;
     s->state = ST_RUN;
-    s->t_ms = 0;
+    s->t_ms = CFG_SENSE_PA6 ? CFG_SAMPLE_MS - CFG_REST_FIRST_MS : 0;   /* first rest pause early: R_int known soon */
     s->cnt_ms = 0;
     s->run_ms = 0;
     s->sense_ms = 0;
@@ -456,10 +456,18 @@ static void rest_pause(unsigned n, slot_t *s)
     if (s->pause_ms > CFG_REST_PAUSE_MS - CFG_REST_AVG * DT) s->rest_acc += measure_v_now_mv(n);
     if (s->pause_ms < CFG_REST_PAUSE_MS) return;
 
-    s->v_rest = (uint16_t)(s->rest_acc / CFG_REST_AVG);
-    if (s->v_rest >= CFG_PROBE_NOBAT_MV) {    /* the stock no-battery level: pulled during the run */
-        to_wait(n, s);
-        return;
+    {
+        /* Pulled during the run: the reading is at the stock no-battery level,
+         * or it jumped far from the last rest voltage (an empty output
+         * decaying); a cell's rest voltage moves slowly. A cell still in place
+         * is found again by the next probe, without a fault [own]. */
+        int32_t v = (int32_t)(s->rest_acc / CFG_REST_AVG);
+        int32_t d = v - (int32_t)s->v_rest;
+        if (v >= CFG_PROBE_NOBAT_MV || d > CFG_REST_JUMP_MV || d < -CFG_REST_JUMP_MV) {
+            to_wait(n, s);
+            return;
+        }
+        s->v_rest = (uint16_t)v;
     }
     s->rest_new = 1;
     {
@@ -546,7 +554,7 @@ static void tick_run(unsigned n, slot_t *s, uint32_t vf, int32_t i)
          * filtered one lags the voltage (a start right after an insertion
          * faulted on the first board) [own] */
         if (s->run_mode == STG_CHARGE && s->run_ms >= CFG_RUN_HOLDOFF_MS) {
-            uint32_t rm = (uint32_t)s->rint * CFG_CEIL_RMULT;
+            uint32_t rm = s->rint ? (uint32_t)s->rint * CFG_CEIL_RMULT : CFG_CEIL_R_UNKNOWN_MOHM;
             int32_t  inow = measure_i_now_ma(n);
             uint32_t ia = (inow > i ? inow : i) > 0 ? (uint32_t)(inow > i ? inow : i) : 0u;
             if (rm < CFG_CEIL_RMIN_MOHM) rm = CFG_CEIL_RMIN_MOHM;
