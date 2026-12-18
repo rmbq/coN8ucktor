@@ -312,6 +312,10 @@
 #define CFG_METER_PCT              97     /* [V Meter_Integrate 0x3CF2: * 0x61 / 100] */
 #define CFG_METER_DIV              3600000u /* [V Meter_Integrate: 0x36EE80] mA*ms per mAh */
 #define CFG_RINT_FIRST_MS          5001   /* [V Channel_UpdateSafetyTimer 0x45B4: 0x1389] first R_int reported after */
+#define CFG_RINT_BOARD_MOHM        225    /* [own] slot contacts and wiring in the raw R_int: 234, 219, 226 mOhm
+                                           * on slots 1..3 of the first board (meter on the cell, 1.2..1.5 A).
+                                           * Subtracted from the reported R_int only */
+#define CFG_RINT_AVG_DIV           4      /* [own] reported R_int: filter step 1/4 per rest pause (about 6 s) */
 #define CFG_SOC_MIN                1      /* [V Channel_ChargeStep 0x3F24] reported SoC while running */
 #define CFG_SOC_MAX                99
 

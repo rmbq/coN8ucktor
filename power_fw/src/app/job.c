@@ -32,7 +32,11 @@ typedef struct {
     /* measurements */
     uint8_t  present, rest_new;
     int8_t   temp_slot, temp_board;
-    uint16_t v_rest, v_load, rint;
+    uint16_t v_rest, v_load, rint;    /* rint: last raw R_int, slot contacts included */
+    uint16_t rint_cell;       /* reported R_int: filtered, minus CFG_RINT_BOARD_MOHM; 0 = not measured */
+    uint16_t rint_hist[3];    /* last raw values, for the median */
+    uint8_t  rint_n;          /* raw values in rint_hist, up to 3 */
+    uint32_t rint_f;          /* filtered R_int x 16 */
     int32_t  i_ma;
     /* outputs */
     uint8_t  soc, finish, done, taper, cv, chem_det, ratchet;
@@ -762,6 +766,36 @@ static void abort_job(job_t *c, unsigned slot)
     c->done = 0;
 }
 
+/* Reported R_int [own]. The raw value of a rest pause includes the slot contacts and wiring, about
+ * 0.22 ohm on every slot measured (CFG_RINT_BOARD_MOHM), and one value scatters by about +-20 mOhm
+ * with single outliers far above. The report is the median of the last 3 raw values, filtered
+ * (1/CFG_RINT_AVG_DIV per pause), minus the board part. The voltage guards keep the raw value: they
+ * need the whole drop between the sense and the cell. */
+static void rint_reset(job_t *c)
+{
+    c->rint = 0; c->rint_cell = 0; c->rint_n = 0; c->rint_f = 0;
+}
+
+static void rint_update(job_t *c, uint16_t raw)
+{
+    uint16_t a, b, m, r;
+    c->rint_hist[2] = c->rint_hist[1];
+    c->rint_hist[1] = c->rint_hist[0];
+    c->rint_hist[0] = raw;
+    if (c->rint_n < 3) c->rint_n++;
+    if (c->rint_n < 3) {
+        m = raw;
+    } else {
+        a = c->rint_hist[0]; b = c->rint_hist[1]; m = c->rint_hist[2];
+        if (a > b) { r = a; a = b; b = r; }        /* a <= b */
+        if (m < a) m = a; else if (m > b) m = b;   /* median of the three */
+    }
+    if (c->rint_f == 0) c->rint_f = (uint32_t)m * 16u;
+    else c->rint_f = c->rint_f + (uint32_t)m * 16u / CFG_RINT_AVG_DIV - c->rint_f / CFG_RINT_AVG_DIV;
+    r = (uint16_t)((c->rint_f + 8u) / 16u);
+    c->rint_cell = r > CFG_RINT_BOARD_MOHM + 1u ? (uint16_t)(r - CFG_RINT_BOARD_MOHM) : 1u;
+}
+
 static void read_stage(job_t *c, unsigned slot)
 {
     stage_info_t r;
@@ -773,7 +807,10 @@ static void read_stage(job_t *c, unsigned slot)
     c->temp_slot = r.temp_slot_c;
     c->temp_board = r.temp_board_c;
     c->rest_new = r.rest_new;
-    if (r.rint_mohm && c->time_ms >= CFG_RINT_FIRST_MS) c->rint = r.rint_mohm;
+    if (r.rint_mohm && c->time_ms >= CFG_RINT_FIRST_MS) {
+        c->rint = r.rint_mohm;
+        if (r.rest_new) rint_update(c, r.rint_mohm);
+    }
 }
 
 static void process_slot(job_t *c, unsigned slot)
@@ -823,7 +860,7 @@ static void process_slot(job_t *c, unsigned slot)
     else if (c->run == RUN_STOP) {
         c->i_ma = 0; c->p_mw = 0; c->i_set = 0;
         if (!c->present) {
-            c->jstate = 0; c->flags = 0; c->rint = 0; c->soc = 0; c->mah = 0; c->mwh = 0; c->time_ms = 0;
+            c->jstate = 0; c->flags = 0; rint_reset(c); c->soc = 0; c->mah = 0; c->mwh = 0; c->time_ms = 0;
             c->finish = 0; c->done = 0; c->pout_est = 0;
         }
         return;
@@ -838,7 +875,7 @@ static void process_slot(job_t *c, unsigned slot)
     if (!c->present) {
         c->jstate = 0;
         job_stop(c, slot);
-        c->mah = 0; c->mwh = 0; c->time_ms = 0; c->soc = 0; c->rint = 0; c->flags = 0; c->done = 0;
+        c->mah = 0; c->mwh = 0; c->time_ms = 0; c->soc = 0; rint_reset(c); c->flags = 0; c->done = 0;
         return;
     }
     switch (c->task) {
@@ -1031,7 +1068,7 @@ void job_fill_status(unsigned slot, uint8_t *s)
     s[6] = c->jstate == 4 ? c->finish : c->soc;
     s[7] = (uint8_t)c->v_rest;  s[8] = (uint8_t)(c->v_rest >> 8);
     s[9] = s[11] = (uint8_t)c->i_ma;  s[10] = s[12] = (uint8_t)((uint32_t)c->i_ma >> 8);
-    s[13] = (uint8_t)c->rint;  s[14] = (uint8_t)(c->rint >> 8);
+    s[13] = (uint8_t)c->rint_cell;  s[14] = (uint8_t)(c->rint_cell >> 8);
     s[15] = (uint8_t)c->p_mw;  s[16] = (uint8_t)((uint32_t)c->p_mw >> 8);
     s[17] = (uint8_t)c->budget_out;  s[18] = (uint8_t)(c->budget_out >> 8);
     s[19] = (uint8_t)c->pout_est;  s[20] = (uint8_t)(c->pout_est >> 8);
