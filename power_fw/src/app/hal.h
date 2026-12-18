@@ -57,6 +57,11 @@ void hal_ocp_window(unsigned slot, uint16_t lo, uint16_t hi);
  * Reading clears the latch. */
 uint16_t hal_trips_take(void);
 
+/* PA6: the switch the vendor sets only in self-test and factory calibration
+ * (docs/hardware.md, "Calibration switch"). Low in normal operation; the
+ * rest-voltage experiment (CFG_REST_PROBE) sets it high for a short window. */
+void hal_aux(int on);
+
 /* ---- slot LEDs ------------------------------------------------------------ */
 /* bit 0 and bit 1 = the two LED colours of the slot (lit when set). */
 void hal_led(unsigned slot, uint8_t bits);

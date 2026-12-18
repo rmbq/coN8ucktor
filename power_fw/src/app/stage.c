@@ -39,7 +39,58 @@ typedef struct {
     uint8_t  rint_wait;       /* 1 while the R_int measurement of this start is pending */
     uint32_t rint_ms;         /* time the current has been at the target */
     uint16_t cmp_hold;        /* charge compare that last pushed the hold trickle; 0 unknown */
+    uint16_t pause_ms;        /* rest pause: ms since the stage went off, 0 = none */
+    uint16_t settle_ms;       /* after a pause: ms left before regulation resumes */
+    uint16_t v_pre;           /* loaded voltage and current of the tick before the pause */
+    int16_t  i_pre;
+    uint32_t rest_acc;        /* sum of the rest readings at the end of the pause */
+    uint16_t nobat_v;         /* no battery: the reading 100 ms ago (insertion test) */
+    uint16_t loss_mv;         /* how far the stage output fell short of ideal at the last find; 0 unknown */
+#ifdef CFG_REST_PROBE
+    uint32_t rp_ms;           /* time in the hold since the last experiment window */
+    uint16_t rp_t;            /* ms into the window, 0 = no window */
+#endif
 } slot_t;
+
+#ifdef CFG_REST_PROBE
+/* Rest-voltage experiment (debug build only, read over SWD). In the hold of
+ * slot CFG_REST_PROBE_SLOT, every CFG_REST_PROBE_EVERY_MS both stages go off
+ * for CFG_REST_PROBE_LOG * 10 ms and the raw AIN1 / AIN2 values are logged
+ * every 10 ms tick, the first entry just before the window. Without
+ * CFG_REST_PROBE_PA6 every window is kind 0. With it, windows cycle through
+ *   kind 0: stage off, PA6 low
+ *   kind 1: stage off, PA6 high
+ *   kind 2: hold drive kept (fixed compare), PA6 high, at most
+ *           CFG_REST_PROBE_DRIVE_TICKS ticks; ended at once above
+ *           CFG_REST_PROBE_DRIVE_MAX_MA
+ * and log[kind] keeps the newest window of each kind. Question: does the
+ * slot voltage read the cell with the stage off, as the stock rest pause
+ * (state 5) assumes, and what does PA6 change? Results (2026-12-18, NiMH
+ * cell at 1417 mV on a meter): PA6 low, the reading decays from the hold
+ * value to 0 with a time constant of about 0.55 s; PA6 high, it settles
+ * within 10 ms at 1411 mV with no offset. */
+#define CFG_REST_PROBE_SLOT      0u
+#define CFG_REST_PROBE_EVERY_MS  4000u
+#define CFG_REST_PROBE_LOG       101u
+#define CFG_REST_PROBE_DRIVE_TICKS  21u
+#define CFG_REST_PROBE_DRIVE_MAX_MA 300
+#ifndef CFG_REST_PROBE_PA6
+#define CFG_REST_PROBE_PA6       0        /* 1: PA6 high in odd windows. Off by default: the first run with it
+                                           * lost the SWD link (cause not known, 2026-12-18) */
+#endif
+typedef struct {
+    uint32_t seq;             /* window number */
+    uint16_t cmp;             /* hold compare before the window */
+    uint8_t  kind;
+    uint8_t  len;             /* entries logged */
+    uint16_t all_before[HAL_SLOTS];   /* raw AIN1 of every slot just before the window */
+    uint16_t all_during[HAL_SLOTS];   /* ... and 50 ms into it */
+    uint16_t v[CFG_REST_PROBE_LOG];
+    uint16_t i[CFG_REST_PROBE_LOG];
+} rest_probe_t;
+volatile rest_probe_t g_rest_probe[3];
+static uint32_t s_rp_seq;
+#endif
 
 static slot_t   s_s[HAL_SLOTS];
 static uint32_t s_vin_ref;
@@ -117,6 +168,26 @@ static int probe_floor(void)
     return f;
 }
 
+static int hold_cmp(uint32_t v);
+
+/* Probe start: the soft start rule; with the cell-side sense and a cell
+ * visible, at the compare whose ideal output is the cell voltage plus the
+ * shortfall learned at the last find, minus CFG_PROBE_LOSS_MARGIN_MV, when
+ * that gives more drive (the probe then needs a few steps, not 1 s) [own]. */
+static int probe_start_cmp(const slot_t *s, uint32_t vf)
+{
+    int c = start_cmp(vf);
+#if CFG_SENSE_PA6
+    if (s->loss_mv > CFG_PROBE_LOSS_MARGIN_MV && (int)vf >= CFG_NOBAT_EMPTY_MV) {
+        int l = hold_cmp(vf + s->loss_mv - CFG_PROBE_LOSS_MARGIN_MV);
+        if (l < c) c = l;
+    }
+#else
+    (void)s;
+#endif
+    return c;
+}
+
 static void to_wait(unsigned n, slot_t *s)
 {
     out_off(n);
@@ -165,13 +236,15 @@ static int run_start_cmp(const slot_t *s)
 }
 
 /* Start regulating in s->mode, straight from the voltage known so far (the
- * hold, or the run before). No rest measurement: the voltage is the live,
- * loaded one, sampled every CFG_SAMPLE_MS (own; the stock firmware pauses the
- * stage for 100 ms every 1.5 s, and on the first board the slot voltage reads
- * nothing while the stage is off). */
+ * hold, or the run before). With the cell-side sense (CFG_SENSE_PA6) the run
+ * pauses every CFG_SAMPLE_MS for the rest voltage and R_int (rest_pause);
+ * without it the voltage is the live, loaded one and R_int is measured once
+ * per start (rint_measure). */
 static void start_run(unsigned n, slot_t *s)
 {
-    s->rint_wait = (uint8_t)(s->state == ST_HOLD);   /* once per start from the hold */
+    s->rint_wait = (uint8_t)(!CFG_SENSE_PA6 && s->state == ST_HOLD);   /* once per start from the hold */
+    s->pause_ms = 0;
+    s->settle_ms = 0;
     s->v_ref = s->v_rest;                   /* first R_int point: last hold reading ... */
                                             /* ... with its current, s->i_ref */
     s->rint_ms = 0;
@@ -213,6 +286,8 @@ static void enter_hold(unsigned n, slot_t *s, uint32_t vf, int32_t i)
     s->rint = 0;
     s->rest_new = 1;
     s->cmp_hold = s->duty;                 /* from the probe: the compare at the find */
+    s->pause_ms = 0;
+    s->settle_ms = 0;
 }
 
 /* After a job (or an input under-voltage stop): back to the hold, the battery
@@ -236,6 +311,7 @@ static void hold_removed(unsigned n, slot_t *s)
     s->present = 0;
     s->cmp_hold = 0;
     s->state = ST_NOBAT;
+    s->nobat_v = 0;
     s->t_ms = 0;
     s->off_ms = 0;
 }
@@ -255,7 +331,57 @@ static void tick_hold(unsigned n, slot_t *s, uint32_t vf, int32_t i)
     int cmp = (int)s->duty;
 
     s->t_ms += DT;
-    if (s->mode != STG_OFF) { start_run(n, s); return; }
+    if (s->mode != STG_OFF) {
+#ifdef CFG_REST_PROBE
+        if (s->rp_t) { hal_aux(CFG_SENSE_PA6); s->rp_t = 0; s->rp_ms = 0; }
+#endif
+        start_run(n, s);
+        return;
+    }
+#ifdef CFG_REST_PROBE
+    if (n == CFG_REST_PROBE_SLOT && s->t_ms >= CFG_HOLD_OFF_MS) {
+#if CFG_REST_PROBE_PA6
+        unsigned kind = s_rp_seq % 3u;
+#else
+        unsigned kind = 0;
+#endif
+        volatile rest_probe_t *l = &g_rest_probe[kind];
+        if (s->rp_t) {
+            unsigned k = s->rp_t / DT;
+            unsigned last = kind == 2u ? CFG_REST_PROBE_DRIVE_TICKS : CFG_REST_PROBE_LOG;
+            if (k < CFG_REST_PROBE_LOG) { l->v[k] = measure_raw_v(n); l->i[k] = measure_raw_i(n); l->len = (uint8_t)(k + 1u); }
+            if (k == 5u) { unsigned m; for (m = 0; m < HAL_SLOTS; m++) l->all_during[m] = measure_raw_v(m); }
+            s->rp_t = (uint16_t)(s->rp_t + DT);
+            if (kind == 2u && i > CFG_REST_PROBE_DRIVE_MAX_MA) last = 0;      /* too much current: end now */
+            if (s->rp_t / DT < last) {
+                if (kind == 2u) apply_chg(n, s, (int)l->cmp); else out_off(n);
+                return;
+            }
+            hal_aux(CFG_SENSE_PA6);             /* window over: the hold drive returns */
+            l->kind = (uint8_t)kind;
+            l->seq = s_rp_seq;
+            s_rp_seq++;
+            s->rp_t = 0;
+            s->rp_ms = 0;
+            s->sense_ms = 0;
+            s->cnt_ms = CFG_PROBE_CONFIRM_MS;
+            apply_chg(n, s, (int)l->cmp);
+            return;
+        }
+        s->rp_ms += DT;
+        if (s->rp_ms >= CFG_REST_PROBE_EVERY_MS && i >= CFG_HOLD_I_MIN_MA) {
+            l->cmp = s->duty;
+            l->v[0] = measure_raw_v(n);
+            l->i[0] = measure_raw_i(n);
+            l->len = 1;
+            { unsigned m; for (m = 0; m < HAL_SLOTS; m++) l->all_before[m] = measure_raw_v(m); }
+            hal_aux(kind != 0u);
+            if (kind == 2u) apply_chg(n, s, (int)l->cmp); else out_off(n);
+            s->rp_t = DT;
+            return;
+        }
+    }
+#endif
     if (s->t_ms < CFG_HOLD_OFF_MS) { out_off(n); s->sense_ms = 0; return; }
     if (i > CFG_I_ABS_MAX_MA || measure_i_saturated(n)) { fault(n, s); return; }
 
@@ -286,6 +412,7 @@ static void tick_hold(unsigned n, slot_t *s, uint32_t vf, int32_t i)
     }
 }
 
+#if !CFG_SENSE_PA6
 /* Internal resistance, once per start from the hold (own; the stock firmware
  * takes it from the rest pauses, which read nothing on the first board):
  * R = |V_run - V_hold| / |I_run - I_hold|, between the hold point (a few mA)
@@ -314,15 +441,75 @@ static void rint_measure(unsigned n, slot_t *s, int32_t i)
     dv = dv * 1000 / di;
     s->rint = (uint16_t)(dv > 65535 ? 65535 : dv);
 }
+#endif
+
+#if CFG_SENSE_PA6
+/* Rest pause [V states 4 and 5]: both stages off for CFG_REST_PAUSE_MS, the
+ * rest voltage is the mean of the unfiltered readings of the last
+ * CFG_REST_AVG ticks, R_int follows from the loaded tick before the pause.
+ * Then the drive returns at the value it had, and regulation waits
+ * CFG_REST_SETTLE_MS. */
+static void rest_pause(unsigned n, slot_t *s)
+{
+    out_off(n);                               /* keeps s->duty for the restart */
+    s->pause_ms = (uint16_t)(s->pause_ms + DT);
+    if (s->pause_ms > CFG_REST_PAUSE_MS - CFG_REST_AVG * DT) s->rest_acc += measure_v_now_mv(n);
+    if (s->pause_ms < CFG_REST_PAUSE_MS) return;
+
+    s->v_rest = (uint16_t)(s->rest_acc / CFG_REST_AVG);
+    if (s->v_rest >= CFG_PROBE_NOBAT_MV) {    /* the stock no-battery level: pulled during the run */
+        to_wait(n, s);
+        return;
+    }
+    s->rest_new = 1;
+    {
+        int32_t ia = s->i_pre < 0 ? -(int32_t)s->i_pre : (int32_t)s->i_pre;
+        int32_t dv = (int32_t)s->v_pre - (int32_t)s->v_rest;
+        if (s->i_pre < 0) dv = -dv;            /* discharge: the loaded voltage is below the rest */
+        if (ia >= CFG_RINT_MIN_I_MA && dv > 0) {
+            dv = dv * 1000 / ia;
+            s->rint = (uint16_t)(dv > 65535 ? 65535 : dv);
+        }
+    }
+    s->pause_ms = 0;
+    s->settle_ms = CFG_REST_SETTLE_MS;
+    s->sense_ms = 0;
+    s->cnt_ms = 0;
+    if (s->run_mode == STG_CHARGE) apply_chg(n, s, (int)s->duty);
+    else apply_dis(n, s, (int)s->duty);
+}
+#endif
 
 /* ------------------------------------------------------------------------ */
 static void tick_run(unsigned n, slot_t *s, uint32_t vf, int32_t i)
 {
+    uint32_t vc = vf;                         /* live voltage for the static ceiling */
+
     s->run_ms += DT;
 
     if (s->mode == STG_OFF) { hold_after_run(n, s); return; }
     if (s->mode != s->run_mode) { start_run(n, s); return; }
 
+#if CFG_SENSE_PA6
+    if (s->pause_ms) { rest_pause(n, s); return; }
+    if (s->settle_ms) s->settle_ms = (uint16_t)(s->settle_ms > DT ? s->settle_ms - DT : 0);
+    s->v_load = (uint16_t)vf;
+    s->t_ms += DT;
+    if (s->t_ms >= CFG_SAMPLE_MS && s->run_ms >= CFG_RUN_HOLDOFF_MS && !s->settle_ms) {
+        s->t_ms = 0;
+        s->v_pre = (uint16_t)vf;
+        s->i_pre = (int16_t)i;
+        s->rest_acc = 0;
+        s->pause_ms = DT;
+        out_off(n);
+        return;
+    }
+    if (i > 0) {                              /* minus the drop of the last R_int, capped */
+        uint32_t r = s->rint < CFG_VCORR_R_MAX_MOHM ? s->rint : CFG_VCORR_R_MAX_MOHM;
+        uint32_t d = (uint32_t)i * r / 1000u;
+        vc = vf > d ? vf - d : 0;
+    }
+#else
     s->v_load = (uint16_t)vf;
     /* live voltage sample for the job layer (own: no rest pause) */
     measure_v_slow_push(n);
@@ -333,24 +520,48 @@ static void tick_run(unsigned n, slot_t *s, uint32_t vf, int32_t i)
         s->rest_new = 1;
     }
     if (s->rint_wait) rint_measure(n, s, i);
+#endif
 
-    /* absolute voltage ceiling of the battery type [own] */
-    if (vf > (s->vmax ? s->vmax : CFG_VMAX_DEFAULT_MV)) {
-        if (++s->v_over >= CFG_VMAX_TICKS) { fault(n, s); return; }
-    } else {
+    /* An open slot (battery pulled while charging): no current and the output
+     * at the stock no-battery level. The ceilings below would fault it within
+     * 20 ms, before the removal test (CFG_REMOVE_MS) sees it; nothing can be
+     * overcharged without current, so they wait and the slot counts as
+     * removed, not as a fault with its cooldown [own]. The current is also
+     * taken unfiltered, from the same ADC block as the voltage: the filtered
+     * one still showed 1 A for the first ticks after a pull (first board). */
+    if (s->run_mode == STG_CHARGE && (int)vf >= CFG_REMOVE_CHG_V_MV &&
+        (i <= CFG_REMOVE_CHG_I_MA || measure_i_now_ma(n) <= CFG_REMOVE_CHG_I_MA)) {
         s->v_over = 0;
-    }
-    if (s->run_mode == STG_CHARGE) {
-        uint32_t rm = (uint32_t)s->rint * CFG_CEIL_RMULT;
-        uint32_t ia = i > 0 ? (uint32_t)i : 0u;
-        if (rm < CFG_CEIL_RMIN_MOHM) rm = CFG_CEIL_RMIN_MOHM;
-        if (vf > s->v_rest + CFG_CEIL_BASE_MV + ia * rm / 1000u) {
-            if (++s->v_dyn >= CFG_CEIL_TICKS) { fault(n, s); return; }
+        s->v_dyn = 0;
+    } else {
+        /* absolute voltage ceiling of the battery type [own] */
+        if (vc > (s->vmax ? s->vmax : CFG_VMAX_DEFAULT_MV)) {
+            if (++s->v_over >= CFG_VMAX_TICKS) { fault(n, s); return; }
         } else {
-            s->v_dyn = 0;
+            s->v_over = 0;
+        }
+        /* dynamic ceiling: the rise above the rest voltage must fit the current.
+         * Not in the first CFG_RUN_HOLDOFF_MS (the current is still ramping),
+         * and with the larger of the filtered and the unfiltered current: the
+         * filtered one lags the voltage (a start right after an insertion
+         * faulted on the first board) [own] */
+        if (s->run_mode == STG_CHARGE && s->run_ms >= CFG_RUN_HOLDOFF_MS) {
+            uint32_t rm = (uint32_t)s->rint * CFG_CEIL_RMULT;
+            int32_t  inow = measure_i_now_ma(n);
+            uint32_t ia = (inow > i ? inow : i) > 0 ? (uint32_t)(inow > i ? inow : i) : 0u;
+            if (rm < CFG_CEIL_RMIN_MOHM) rm = CFG_CEIL_RMIN_MOHM;
+            if (vf > s->v_rest + CFG_CEIL_BASE_MV + ia * rm / 1000u) {
+                if (++s->v_dyn >= CFG_CEIL_TICKS) { fault(n, s); return; }
+            } else {
+                s->v_dyn = 0;
+            }
         }
     }
     if (measure_i_saturated(n)) { fault(n, s); return; }
+    if (s->settle_ms) {                       /* just back from a rest pause */
+        if (i > CFG_I_ABS_MAX_MA || i < -CFG_I_ABS_MAX_MA) fault(n, s);
+        return;
+    }
 
     if (s->run_mode == STG_CHARGE) {
         int err;
@@ -451,13 +662,14 @@ static void tick_slot(unsigned n, slot_t *s)
              * slot is empty: no new pulse (repeated pulses pump the unloaded
              * output up to 7..10 V and are audible, first board) */
             s->state = ST_NOBAT;
+            s->nobat_v = 0;
             s->t_ms = 0;
         } else if (s->t_ms >= CFG_WAIT_MS) {
             s->state = ST_PROBE;
             s->t_ms = 0;
             s->cnt_ms = 0;
             s->cmp_min = (uint16_t)probe_floor();
-            apply_chg(n, s, start_cmp(vf));
+            apply_chg(n, s, probe_start_cmp(s, vf));
         }
         break;
 
@@ -467,6 +679,7 @@ static void tick_slot(unsigned n, slot_t *s)
         if (vf >= CFG_PROBE_NOBAT_MV || s->t_ms >= CFG_PROBE_TIMEOUT_MS) {
             out_off(n);
             s->state = ST_NOBAT;
+            s->nobat_v = 0;
             s->t_ms = 0;
             s->off_ms = 0;
             break;
@@ -479,21 +692,45 @@ static void tick_slot(unsigned n, slot_t *s)
             apply_chg(n, s, (int)s->duty - (i < 5 ? CFG_PROBE_FAST_STEP : CFG_PROBE_STEP));
         } else {
             s->cnt_ms += DT;
-            if (s->cnt_ms >= CFG_PROBE_CONFIRM_MS) enter_hold(n, s, vf, i);
+            if (s->cnt_ms >= CFG_PROBE_CONFIRM_MS) {
+                /* learn the stage shortfall at this compare for the next probe [own] */
+                uint32_t ideal = measure_vin_mv() * (uint32_t)(HAL_CHARGE_OFF - s->duty) / HAL_CHARGE_OFF;
+                s->loss_mv = (uint16_t)(ideal > vf && ideal - vf < CFG_PROBE_LOSS_MAX_MV ? ideal - vf : 0);
+                enter_hold(n, s, vf, i);
+            }
         }
         break;
 
     case ST_NOBAT:                                  /* [V state 3, present flag 0] */
         /* The stock firmware keeps the probe drive on an empty slot and probes
          * again when the voltage falls below 4.4 V (a battery pulls it down).
-         * Own: the stage stays off instead; the unloaded output holds its
-         * voltage and is visible with the stage off, so a fall below 4.4 V
-         * (insertion, or slow decay) starts the next probe. */
+         * Own: the stage stays off instead. With the stage-side sense the
+         * unloaded output holds its voltage, so a fall below 4.4 V (insertion,
+         * or slow decay) starts the next probe. With the cell-side sense
+         * (CFG_SENSE_PA6) an empty slot decays towards 0 V (about 1.5 s from
+         * a pulse), so the next probe waits CFG_NOBAT_REPROBE_MS; but a cell
+         * is visible with the stage off there: a reading in the cell range
+         * that holds within CFG_NOBAT_STEADY_MV over CFG_NOBAT_STEADY_MS (an
+         * empty output keeps falling) is an insertion: probe now. */
         out_off(n);
         s->present = 0;
         s->t_ms += DT;
         s->off_ms += DT;
-        if (s->t_ms >= CFG_NOBAT_COOLDOWN_MS && (int)vf < CFG_PROBE_NOBAT_MV - CFG_PROBE_WINDOW_MV) {
+#if CFG_SENSE_PA6
+        if (s->t_ms % CFG_NOBAT_STEADY_MS == 0u) {
+            int d = (int)vf - (int)s->nobat_v;
+            if (s->t_ms >= 2u * CFG_NOBAT_STEADY_MS && (int)vf >= CFG_NOBAT_EMPTY_MV &&
+                (int)vf < CFG_PROBE_NOBAT_MV - CFG_PROBE_WINDOW_MV &&
+                d <= CFG_NOBAT_STEADY_MV && d >= -CFG_NOBAT_STEADY_MV) {
+                s->state = ST_WAIT;           /* a steady cell voltage: a cell was put in */
+                s->t_ms = 0;
+                break;
+            }
+            s->nobat_v = (uint16_t)vf;
+        }
+#endif
+        if (s->t_ms >= (CFG_SENSE_PA6 ? CFG_NOBAT_REPROBE_MS : CFG_NOBAT_COOLDOWN_MS) &&
+            (int)vf < CFG_PROBE_NOBAT_MV - CFG_PROBE_WINDOW_MV) {
             s->state = ST_WAIT;
             s->t_ms = 0;
         }
@@ -543,6 +780,7 @@ void stage_init(void)
     }
     s_main_on = 0;
     hal_vin_trip_arm(0);
+    hal_aux(CFG_SENSE_PA6);           /* PA6 high: slot voltage sensed on the cell side (config.h) */
     hal_main_power(1);
     s_main_on = 1;
 }

@@ -16,7 +16,7 @@ It follows the same approach as `screen_fw`: the pins and the hardware come from
 | `src/app/chem.[ch]` | Access to the chemistry table |
 | `src/app/link.[ch]` | Stock protocol: `00`, `D0`/`D2` addressing and chain, `D4` → `D5`, `E0` → `E1`, `F0`; and our own `D6` → `D7` (per-slot jobs). `FE` and `AC` are never executed. |
 | `src/app/measure.[ch]` | Filters, factory calibration, voltage, current, current zero, NTC temperatures, input voltage |
-| `src/app/stage.[ch]` | Per-slot power stage, every 10 ms: battery detection, soft start, charge and discharge current loops, live voltage samples, removal, protections |
+| `src/app/stage.[ch]` | Per-slot power stage, every 10 ms: battery detection, soft start, charge and discharge current loops, rest pauses (rest voltage and R_int), removal, protections |
 | `src/app/job.[ch]` | Per-slot job, every 100 ms: tasks, auto start, auto chemistry, CC/CV and Ni end detection, discharge end, temperature and capacity stops, power budget, meters, LEDs |
 | `src/app/app.[ch]` | Scheduler: `app_init()` and `app_poll()` |
 | `src/board/` | HC32F030 target: `startup.c` (vector table, `VTOR` first), `main.c` (init order), `hal_board.c` (register-level HAL), `app_info.c` (image info table), `hc32f030_regs.h` |
@@ -41,7 +41,8 @@ pio run -e power        # board image: .pio/build/power/firmware.bin and firmwar
 pio run -e sim          # simulator
 .pio/build/sim/program.exe              # every scenario; exit code 0 = all passed
 .pio/build/sim/program.exe --verbose li # traces, scenarios whose name contains "li"
-.pio/build/sim/program.exe --board-sense # slot voltage reads 0 with the stage off, as on the first board
+.pio/build/sim/program.exe --board-sense # slot voltage reads 0 with the stage off (PA6 low only; no effect with CFG_SENSE_PA6)
+.pio/build/sim_nobl/program.exe --diode  # first board: series diode, PA6 moves the sense to the cell side
 ```
 
 **Detect-only build** (`pio run -e power_detect`, simulator `sim_detect`), for the first tests on hardware: batteries are found and reported exactly as in `power`, but no charge or discharge job is ever started, whatever the screen asks. On an erased board, flash `.pio/build/power_detect/firmware_standalone.bin`.
@@ -59,13 +60,13 @@ The `D4` settings are global per board, as in the stock protocol: one task, one 
 - A found battery is held under a light drive, as the stock firmware does until its job starts 500 ms later; the screen gets its voltage. Own: the hold may last (no job in `power_detect`, or no settings from the screen), so the drive is trimmed to a trickle of 5–30 mA and backs off when the voltage rises 30 mV above where it was found. A pulled battery takes no current: the drive then rises, and 300 mV above the found voltage with no current counts as removed, within about half a second. The stock rule (4.5 V reached) is kept too.
 
 **Charge end:**
-- **Li-Ion, LiHv, LiFePO4, NiZn:** pre-charge at 100 mA below the cutoff voltage, CC at the set current, CV at the charge target of the type. The voltage used for CC/CV is the live, loaded voltage, sampled every 1.5 s while the stage runs: CV starts as soon as it reaches the target, and the charge ends when the CV current has dropped (finish code 1). Own: the stock firmware switches the stage off for 100 ms every 1.5 s and uses that rest voltage, but on the first board the slot voltage reads nothing while the stage is off. The internal resistance is measured once at each start instead (own): the loaded voltage at the hold trickle against the loaded voltage once the set current has been stable for 1 s, R = ΔV / ΔI. Both points are under load, so the value includes the slot contacts, as a tester's DC resistance does; it is shown from 5 s after the start, as in the stock firmware.
+- **Li-Ion, LiHv, LiFePO4, NiZn:** pre-charge at 100 mA below the cutoff voltage, CC at the set current, CV at the charge target of the type. The voltage used for CC/CV is the rest voltage: as in the stock firmware, the stage switches off every 1.5 s, here for 40 ms (stock: 100 ms), and the cell voltage is read with no current. CV starts as soon as it reaches the target, and the charge ends when the CV current has dropped (finish code 1). The internal resistance is measured at every pause: R = (V_loaded − V_rest) / I from the last loaded reading before it. The value includes the slot contacts, as a tester's DC resistance does; it is shown from 5 s after the start, as in the stock firmware. The rest reading needs PA6 high (`CFG_SENSE_PA6`, the default): with PA6 low the sense sits on the stage side of a series diode and reads nothing with the stage off (see `docs/hardware.md`, "Calibration switch").
 - **NiMH, NiCd, Eneloop:** CC. Ends on −ΔV (finish 2), flat voltage (finish 5) or a drop below the peak (finish 8). It never exceeds the charge maximum of the type.
 - **Auto:** Li or Ni chosen from the measured voltage, as in the stock firmware. A cell between NiMH and Li voltage ends with finish code 9 here, where the stock firmware says code 1 ("Full"): nothing was charged.
 - **Voltage too high at the start (own, finish code 9):** if the rest voltage when a charge starts is already at or above the charge target + 100 mV, the charge ends at once with code 9 and the screen shows "High V" instead of "Full". It means a wrong battery type or a faulty cell. The check runs once, before any current flows; a charge that has run still ends with code 1 on overvoltage.
 - **All:** over-temperature stop at 61 °C for 5 s (finish 3), capacity limit (finish 4), temperature derating, input power budget.
 
-**Discharge end:** at the cutoff voltage of the type, measured under load (live voltage), with the stock current taper near the end. There is also a guard on the loaded voltage, and an over-temperature stop at 66 °C.
+**Discharge end:** at the cutoff voltage of the type, measured at the rest pauses, with the stock current taper near the end. There is also a guard on the loaded voltage, and an over-temperature stop at 66 °C.
 
 **Change the voltages:** edit the `charge` and `cutoff` columns of `CFG_CHEM_ROWS` in `src/app/config.h`. For example, NiMH charged to 1500 mV and discharged to 1000 mV is a change in rows 6–9.
 
@@ -109,5 +110,5 @@ These need the hardware:
 - UART transmit timing;
 - watchdog timeout (about 3.3 s, inferred);
 - contact and wiring resistance: CC/CV now acts on the loaded voltage, so a high contact resistance ends the CC phase early (safe, slower);
-- why the slot voltage reads nothing with the stage off, while the stock firmware relies on it (rest pauses, idle watch);
+- why the stock firmware keeps PA6 low in normal operation, although the slot voltage then reads nothing with the stage off while it relies on rest pauses (PA6 high fixes it here, see `docs/hardware.md`);
 - bootloader: entry at power-on, and whether it needs the board address at RAM `0x200015E4` on multi-board units.

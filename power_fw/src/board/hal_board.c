@@ -189,6 +189,11 @@ void board_gpio_safe_init(void)
     gpio_init(SBRD_AUX_PORT, SBRD_AUX_PIN, 0, 0, PULL_NONE, 0);
 }
 
+void hal_aux(int on)
+{
+    gpio_write(SBRD_AUX_PORT, SBRD_AUX_PIN, on ? 1 : 0);
+}
+
 /* The mux select pins PC13..15 hold the position of the RS2251: A = bit 0. */
 static inline void mux_select(unsigned pos)
 {

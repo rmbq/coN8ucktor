@@ -309,7 +309,13 @@ Resolved since the first version:
 - A host test command sets PA6 to a host-supplied value together with raw PWM values.
 - `Safety_AllOff` sets it low.
 
-**Inferred:** PA6 switches a reference path that the factory current calibration needs. Keep it low in your firmware unless you reproduce the calibration.
+**Measured on the first board (2026-12-18):** PA6 moves the slot voltage sense of every slot to the cell side.
+- PA6 low: the sense sits on the stage side of a series element after the charge stage. It reads about one diode drop high (618 mV at 13 mA, more with current) and, with the stage off, decays from the last output voltage to 0 V (time constant about 0.55 s). It never shows the cell at rest.
+- PA6 high: with the stage off it reads the cell within 10 ms and stays there (1411 mV, meter 1417 mV, no offset); under the hold drive it also reads the cell. The charge current does not change with PA6, so the switch is in the sense path only.
+- Under 1 A the PA6-high reading is the cell plus the slot contacts and wiring (1620 mV against 1460 mV on the cell, about 0.16 Ω on that slot).
+- With PA6 high an empty slot reads 0 V within about 100 ms after its stage stops (no stored output voltage).
+
+`power_fw` sets PA6 high at start-up (`CFG_SENSE_PA6` in `power_fw/src/app/config.h`). Why the vendor keeps it low in normal operation is not known.
 
 Still open (need a look at the board):
 1. **Slot LED colours.** Red/green pair (yellow = both). bit 1 = green, bit 0 = red is inferred; confirm with one test write (2.5).

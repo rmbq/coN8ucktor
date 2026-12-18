@@ -45,6 +45,7 @@ static uint32_t s_rng = 12345u;
 static double   s_rchg = 2.0;      /* ohm, buck output path */
 static int      s_sense_drive;     /* slot voltage reads 0 while the slot is not driven (first board) */
 static int      s_diode;           /* series diode after the charge stage, sense before it (first board) */
+static int      s_aux;             /* PA6: with s_diode, the sense moves to the cell side */
 static double   s_scale[HAL_SLOTS];
 static int      s_stall, s_open[5], s_stick[HAL_SLOTS], s_trip_count;
 
@@ -143,7 +144,7 @@ void sim_reset(void)
     }
     for (n = 0; n < 5; n++) { s_force[n] = -1000; s_open[n] = 0; }
     for (n = 0; n < HAL_SLOTS; n++) { s_stick[n] = 0; s_scale[n] = 1.0; }
-    s_stall = 0; s_rchg = 2.0; s_trip_count = 0; s_sense_drive = 0; s_diode = 0;
+    s_stall = 0; s_rchg = 2.0; s_trip_count = 0; s_sense_drive = 0; s_diode = 0; s_aux = 0;
     s_now = 1000; s_vin = 12000; s_main = 0; s_block_ready = 0; s_vin_arm = 0; s_vin_cnt = 0;
     s_trips = 0; s_locked = 0; s_reboot = 0; s_chain_in = 1; s_chain_out = 0;
     s_rx_h = s_rx_t = s_tx_h = s_tx_t = 0;
@@ -231,7 +232,8 @@ static void build_block(void)
             double vs = c->vterm + diode_mv(c->i);
             v = vs < vset ? vs : vset;
         }
-        if (s_sense_drive && (!s_main || (s_chg[n] >= HAL_CHARGE_OFF && s_dis[n] == 0))) v = 0;
+        if (s_sense_drive && !s_aux && (!s_main || (s_chg[n] >= HAL_CHARGE_OFF && s_dis[n] == 0))) v = 0;
+        if (s_diode && s_aux) v = c->present ? c->vterm : c->vout;   /* PA6 high: cell side */
         double i = (c->present && !s_stick[n]) ? c->i * s_scale[n] : 0;
         unsigned k = sm_slot_ntc(n);
         if (c->present && c->temp > sensor[k]) sensor[k] = c->temp;
@@ -291,6 +293,8 @@ int hal_adc_read(hal_adc_block_t *out)
     s_block_ready = 0;
     return 1;
 }
+
+void hal_aux(int on) { s_aux = on ? 1 : 0; }
 
 void hal_main_power(int on)
 {

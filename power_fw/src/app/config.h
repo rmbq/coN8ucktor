@@ -115,6 +115,25 @@
 #define CFG_ZERO_OFF_MS            50     /* [V PowerHw_ChannelStateMachine state 5: filter
                                            * valid after 0x32 ms off] */
 
+/* Slot voltage sense point. PA6 high moves the sense of every slot to the
+ * cell side of the series element after the charge stage (measured on the
+ * first board, 2026-12-18, NiMH cell at 1417 mV on a meter):
+ *   PA6 low:  the sense sits on the stage side, about one diode drop high
+ *             (618 mV at 13 mA, more with current), and with the stage off
+ *             it decays to 0 V (time constant about 0.55 s): no rest reading.
+ *   PA6 high: 1411 mV with the stage off, steady within 10 ms; 1408..1411 mV
+ *             under the 13 mA hold trickle; no offset. The charge current
+ *             path is unchanged (same current with PA6 high or low).
+ * Under 1 A the PA6-high reading was 1620 mV against 1460 mV on the cell:
+ * the drop across the slot contacts and wiring (about 0.16 ohm), which the
+ * rest pause and CFG_VCORR_R_MAX_MOHM deal with.
+ * The vendor sets PA6 high only in self-test and factory calibration
+ * (docs/hardware.md). 1: PA6 high from start-up; 0: the old stage-side sense
+ * with CFG_CAL_V_OFFSET_MV on erased boards. */
+#ifndef CFG_SENSE_PA6
+#define CFG_SENSE_PA6              1
+#endif
+
 /* Fixed calibration for a board whose factory block at 0xFC00 was erased
  * (env:power_nobl sets CFG_CAL_FIXED). The flash block is then never read:
  * the gains stay 1.0 and a per-slot offset is subtracted from the slot
@@ -150,6 +169,14 @@
                                            * from about 0.6 V (the slot reads 0 with the stage off) at the stock step:
                                            * a 4.2 V cell takes about 3 s at 5.5 V input */
 #define CFG_NOBAT_COOLDOWN_MS      100    /* [V state 3: 0x65] stage off after a probe pulse */
+#define CFG_NOBAT_REPROBE_MS       2000   /* [own] with the cell-side sense an empty slot reads 0 within about
+                                           * 100 ms of the pulse: probe it again only after this long ... */
+#define CFG_NOBAT_EMPTY_MV         300    /* [own] ... or at once when it reads a steady cell voltage: at least
+                                           * this, ... */
+#define CFG_NOBAT_STEADY_MV        10     /* [own] ... changing by at most this ... */
+#define CFG_NOBAT_STEADY_MS        100    /* [own] ... over this (an empty output keeps decaying) */
+#define CFG_PROBE_LOSS_MAX_MV      6000   /* [own] stage shortfall learned at a find: plausible below this */
+#define CFG_PROBE_LOSS_MARGIN_MV   300    /* [own] the next probe starts this far below the learned no-current point */
 
 /* Hold: a found battery stays under a light drive [V state 3, present flag 1]; the slot voltage
  * sense reads nothing with both stages off (first board). Stock removal: the voltage reaches
@@ -164,18 +191,29 @@
 #define CFG_HOLD_REMOVE_MV         300    /* [own] removed: this far above the find with no current ... */
 #define CFG_HOLD_REMOVE_MS         50     /* [own] ... for this long */
 
-/* Voltage while a job runs: the live, loaded voltage (slow filter), handed to the job layer every
- * CFG_SAMPLE_MS. Own: the stock firmware switches the stage off for 100 ms every 1.5 s and uses that
- * rest voltage; on the first board the slot voltage reads nothing with the stage off. The 1.5 s
- * pacing of the job decisions (CV steps, discharge taper) is kept. */
+/* Rest pause while a job runs [V PowerHw_ChannelStateMachine states 4 and 5: stage off, then the rest
+ * voltage after 100 ms, every 1.5 s]. With the cell-side sense (CFG_SENSE_PA6) the reading settles
+ * within 10 ms, so the pause is shorter than the vendor's: the rest voltage is the mean of the last
+ * CFG_REST_AVG ticks of CFG_REST_PAUSE_MS with both stages off. It is handed to the job layer, which
+ * makes its decisions on it (CV steps, -dV, discharge taper), every CFG_SAMPLE_MS. Without
+ * CFG_SENSE_PA6 there is no pause and the slow-filtered loaded voltage is used instead. */
 #define CFG_SAMPLE_MS              1500
-/* Internal resistance, once per start from the hold [own]: between the hold point and the run current,
- * both loaded (stage.c rint_measure). */
+#define CFG_REST_PAUSE_MS          40     /* [own] stage off this long (vendor 100) */
+#define CFG_REST_AVG               2      /* [own] ticks averaged at the end of the pause */
+#define CFG_REST_SETTLE_MS         50     /* [own] after the pause: no regulation step, sense or removal test */
+/* Internal resistance [own]: at every rest pause, R = (V_loaded - V_rest) / I from the last loaded
+ * tick before the pause. It includes the slot contacts and wiring, as a tester's DC resistance does.
+ * Without CFG_SENSE_PA6: once per start, between the hold point and the run current (rint_measure). */
+#define CFG_RINT_MIN_I_MA          100    /* smaller current: no result */
 #define CFG_RINT_BAND_PCT          10     /* run current within this % of the target ... */
 #define CFG_RINT_BAND_MIN_MA       20     /* ... or this many mA ... */
 #define CFG_RINT_STABLE_MS         1000   /* ... for this long: measure */
 #define CFG_RINT_MIN_DI_MA         100    /* smaller current step: no result */
 #define CFG_RINT_TIMEOUT_MS        15000  /* no stable current by then: no result for this start */
+/* Live voltage for the static ceiling [own]: the loaded reading minus I x R, R the R_int of the last
+ * pause capped at this, so the contact drop does not trip the ceiling at high current. The cap keeps a
+ * wrong R_int from hiding a real over-voltage. */
+#define CFG_VCORR_R_MAX_MOHM       200
 #define CFG_RUN_HOLDOFF_MS         100    /* [V state 7: 0x64] no regulation or removal test before */
 
 /* Soft start: the first compare is computed from the measured cell voltage so that the open-circuit

@@ -312,9 +312,19 @@ static void sc_removal(void)
     run_ms(8000);
     ok = S(slot, 1) == 3;
     sim_cell_remove((unsigned)slot);
-    run_ms(1500);
-    ok = ok && S(slot, 1) == 0 && S(slot, 3) == 4;
-    report("battery removed mid-charge", ok, "state=%d presence=%d", S(slot, 1), S(slot, 3));
+    {
+        uint32_t t;
+        int faulted = 0;
+        for (t = 0; t < 1500; t += 10) { run_ms(10); if (stage_state((unsigned)slot) == 7) faulted = 1; }
+        ok = ok && S(slot, 1) == 0 && S(slot, 3) == 4 && !faulted;
+        report("battery removed mid-charge", ok, "state=%d presence=%d slot fault=%d", S(slot, 1), S(slot, 3), faulted);
+    }
+    {   /* put back while the empty slot waits: found without the full re-probe wait */
+        uint32_t t;
+        sim_cell_set((unsigned)slot, CELL_LIION, 2000, 0.5, 100);
+        for (t = 0; t < 5000 && stage_state((unsigned)slot) != 8 && stage_state((unsigned)slot) != 6; t += 10) run_ms(10);
+        report("battery put back is found quickly", t < 1500, "found after %u ms (state %d)", (unsigned)t, stage_state((unsigned)slot));
+    }
 }
 
 static void sc_overtemp(void)
@@ -811,9 +821,10 @@ static void sc_slot_ni_cap(void)
            (unsigned)(sim_now() / 1000));
 }
 
-/* Ni voltage stop of a slot job: 1650 mV instead of 1550 (loaded voltage, high
- * contact resistance). A cell whose loaded voltage sits at about 1.6 V keeps
- * charging under a slot job, and is stopped by the type's 1.55 V under D4. */
+/* Ni voltage stop of a slot job: 1650 mV instead of 1550. A cell whose loaded
+ * voltage sits at about 1.6 V keeps charging under a slot job. Under D4 the
+ * type's 1.55 V applies, but to the rest voltage of the rest pause, so the
+ * loaded 1.6 V does not stop it either. */
 static void sc_slot_ni_vstop(void)
 {
     const int s = 6;
@@ -829,9 +840,11 @@ static void sc_slot_ni_vstop(void)
     g_step = 5; g_type = 9; g_cur = 1000;
     sim_cell_set((unsigned)s, CELL_NIMH, 2000, 0.3, 250);
     until_state(s, 4, 4, 3600000);
-    fin_d4 = S(s, 6); cap_d4 = s32(s, 23);
+    fin_d4 = S(s, 1) == 4 ? S(s, 6) : 0; cap_d4 = s32(s, 23);
+    /* The D4 job (1.55 V target) decides on the rest voltage: the 1.6 V
+     * loaded voltage of this high-R_int cell must not stop it. */
     report("slot job: Ni voltage stop 1.65 V", fin_own == CFG_FINISH_CAP_SET && cap_own >= 600 && vmax_own < 1750 &&
-           fin_d4 == 1 && cap_d4 < 600,
+           fin_d4 != 1 && cap_d4 >= 600,
            "slot job finish=%d at %d mAh (max terminal %.0f mV); D4 job finish=%d at %d mAh", fin_own, cap_own, vmax_own,
            fin_d4, cap_d4);
 }

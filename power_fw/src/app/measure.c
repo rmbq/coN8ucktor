@@ -11,6 +11,7 @@ static sm_filt_t s_fi[HAL_SLOTS];
 static int16_t   s_zero[HAL_SLOTS];
 static uint16_t  s_raw_v[HAL_SLOTS];
 static uint16_t  s_raw_aux[HAL_SLOTS];
+static uint16_t  s_raw_i[HAL_SLOTS];
 static int8_t    s_temp[5];
 static uint32_t  s_vin_mv;
 static uint32_t  s_last_block_ms;
@@ -20,7 +21,10 @@ static int       s_have_data;
 static uint8_t   s_sat[HAL_SLOTS];
 static uint8_t   s_open[5];
 
-#ifdef CFG_CAL_FIXED
+#if CFG_SENSE_PA6
+/* PA6 high: the slot voltage is sensed on the cell side, no diode offset */
+#define v_corr(n, mv) (mv)
+#elif defined(CFG_CAL_FIXED)
 /* Erased board: fixed per-slot offsets from config.h, 0xFC00 never read */
 static const uint16_t s_v_off[HAL_SLOTS] = CFG_CAL_V_OFFSET_MV;
 static uint32_t v_corr(unsigned n, uint32_t mv) { return mv > s_v_off[n] ? mv - s_v_off[n] : 0; }
@@ -56,6 +60,7 @@ int measure_poll(void)
     for (n = 0; n < HAL_SLOTS; n++) {
         s_raw_v[n]   = b.vbat[n];
         s_raw_aux[n] = b.aux[n];
+        s_raw_i[n]   = b.ibat[n];
         sm_filt_update(&s_fi[n], b.ibat[n]);
         s_sat[n] = (uint8_t)(b.ibat[n] >= CFG_ADC_SAT_HI || b.ibat[n] <= CFG_ADC_SAT_LO);
     }
@@ -66,6 +71,26 @@ int measure_poll(void)
     s_have_data = 1;
     return 1;
 }
+
+uint16_t measure_raw_v(unsigned n) { return n < HAL_SLOTS ? s_raw_v[n] : 0; }
+int32_t measure_i_now_ma(unsigned n)
+{
+    sm_filt_t f;                                 /* the newest block value, same scaling as measure_i_ma */
+    if (n >= HAL_SLOTS) return 0;
+    sm_filt_init(&f, 0, SM_FILT_I_JUMP);
+    sm_filt_update(&f, s_raw_i[n]);
+    return sm_ibat_ma(&f, s_zero[n], s_cal.gainI[n]);
+}
+
+uint32_t measure_v_now_mv(unsigned n)
+{
+    sm_filt_t f;                                 /* the newest block value through the same scaling */
+    if (n >= HAL_SLOTS) return 0;
+    sm_filt_init(&f, 0, SM_FILT_V_JUMP);
+    sm_filt_update(&f, s_raw_v[n]);
+    return v_corr(n, sm_vbat_mv(&f, s_cal.gainV[n]));
+}
+uint16_t measure_raw_i(unsigned n) { return n < HAL_SLOTS ? s_raw_i[n] : 0; }
 
 uint32_t measure_age_ms(void) { return hal_millis() - s_last_block_ms; }
 int measure_have_data(void) { return s_have_data; }
