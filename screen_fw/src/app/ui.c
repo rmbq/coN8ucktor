@@ -356,9 +356,10 @@ static void main_draw(uint32_t now)
         snprintf(b, sizeof b, "%02lu:%02lu:%02lu", t / 3600u, t / 60u % 60u, t % 60u);
         field(FD_ROW1, PX + 22, ROW_Y0 + ROW_DY, 168, b, F_ROW, TH_FG, TH_BG, ALIGN_LEFT);
         {
-            int ia = s->i_ma < 0 ? -s->i_ma : s->i_ma;
+            /* rounded to 10 mA, not truncated: 199 mA reads 0.20 A */
+            int ia = ((s->i_ma < 0 ? -s->i_ma : s->i_ma) + 5) / 10;
             fmt_mv(b2, sizeof b2, s->v_mv, 3);
-            snprintf(b, sizeof b, "%s / %d.%02dA", b2, ia / 1000, ia % 1000 / 10);
+            snprintf(b, sizeof b, "%s / %d.%02dA", b2, ia / 100, ia % 100);
         }
         field(FD_ROW2, PX + 22, ROW_Y0 + 2 * ROW_DY, 168, b, F_ROW, TH_FG, TH_BG, ALIGN_LEFT);
         if (s->r_mohm) snprintf(b, sizeof b, "%um" GLYPH_OHM " / %d" GLYPH_DEGREE "C", s->r_mohm, s->temp_slot);

@@ -223,7 +223,9 @@
 #define CFG_CHG_ERR_DIV            2      /* [V RegulateCharge 0x5724] (I - target) / 2 */
 #define CFG_CHG_ERR_MAX            300    /* [V RegulateCharge: 0x12D] */
 #define CFG_CHG_ERR_MIN            (-20)  /* [V RegulateCharge: -0x14] */
-#define CFG_CHG_DEADBAND           5      /* [V RegulateCharge: 10 < err + 5] */
+#define CFG_CHG_DEADBAND           1      /* [own] no step while |err| <= this, so |I - target| < 4 mA. The vendor
+                                           * uses 5 [V RegulateCharge: 10 < err + 5]: the current then settles
+                                           * anywhere within about 11 mA of the target, and 200 mA shows as 0.19 A */
 #define CFG_CHG_CMP_MIN_INIT       800    /* [V state 4: 0x320] lowest compare (most drive) */
 #define CFG_CHG_CMP_MIN_ABS        400    /* [own] never below this, whatever the foldback does */
 #define CFG_FB_PEAK_MIN_MA         400    /* [V RegulateCharge: 400 < peak] */
