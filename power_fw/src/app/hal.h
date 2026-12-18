@@ -15,7 +15,7 @@
 #include <stdint.h>
 
 #define HAL_SLOTS        8u
-#define HAL_PWM_PERIOD   4800u   /* 10 kHz at 48 MHz                       */
+#define HAL_PWM_PERIOD   4800u   /* compare scale; the board timer period may be shorter (board.h) */
 #define HAL_CHARGE_OFF   4800u   /* charge compare is inverted: 4800 = off */
 #define HAL_DISCHARGE_OFF   0u   /* discharge compare: 0 = off             */
 

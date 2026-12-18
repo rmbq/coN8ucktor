@@ -266,7 +266,24 @@ void board_wdt_init(void)
 /* PWM                                                                       */
 /* ------------------------------------------------------------------------- */
 
-#define PWM_PERIOD  HAL_PWM_PERIOD
+#define PWM_PERIOD  BOARD_PWM_PERIOD
+
+_Static_assert(48000000u % BOARD_PWM_HZ == 0u, "BOARD_PWM_HZ must divide 48 MHz");
+_Static_assert(HAL_PWM_PERIOD % BOARD_PWM_PERIOD == 0u, "PWM period must divide 4800");
+_Static_assert(BOARD_PWM_PERIOD <= 0xFFFFu, "PWM period must fit 16 bits");
+
+/* App compare (0..4800) to timer compare (0..PWM_PERIOD). Each rounds toward
+ * "off": the charge compare is inverted, so it rounds up; the discharge
+ * compare rounds down. 4800 maps to PWM_PERIOD and 0 to 0 exactly. */
+static uint32_t chg_hw(uint32_t v)
+{
+    return (v + BOARD_PWM_SCALE - 1u) / BOARD_PWM_SCALE;
+}
+
+static uint32_t dis_hw(uint32_t v)
+{
+    return v / BOARD_PWM_SCALE;
+}
 
 static M0P_TIM0_MODE23_TypeDef * const BT[3] = {
     M0P_TIM0_MODE23,
@@ -301,8 +318,8 @@ static void pwm_all_off(void)
 {
     unsigned s;
     for (s = 0; s < HAL_SLOTS; s++) {
-        pwm_write(&SBRD_CHARGE_PWM[s], HAL_CHARGE_OFF);
-        pwm_write(&SBRD_DISCHARGE_PWM[s], HAL_DISCHARGE_OFF);
+        pwm_write(&SBRD_CHARGE_PWM[s], BOARD_CHARGE_OFF_HW);
+        pwm_write(&SBRD_DISCHARGE_PWM[s], BOARD_DISCHARGE_OFF_HW);
     }
 }
 
@@ -325,7 +342,8 @@ void board_pwm_init(void)
     /* Bt_Mode23_Init 0x79FC / Tim3_Mode23_Init 0x7FA2 with the struct {MODE 2,
      * DIR 0, PRS 0, CT 0, COMP 0, PWM2S 1, ONESHOT 0, URS 0}:
      * M23CR = (2 << 12) | (1 << 3). Then Bt_M23_ARRSet 0x7CBC / Tim3_M23_ARRSet
-     * 0x807A: ARR = 48 MHz / 10 kHz = 4800 and M23CR.BUFPEN (bit 7) = 1. */
+     * 0x807A: the vendor sets ARR = 48 MHz / 10 kHz = 4800; here ARR =
+     * BOARD_PWM_PERIOD (board.h). M23CR.BUFPEN (bit 7) = 1. */
     for (u = 0; u < 3; u++) {
         BT[u]->M23CR = (2u << 12) | (1u << 3);
         BT[u]->ARR = (BT[u]->ARR & 0xFFFF0000u) | PWM_PERIOD;
@@ -336,14 +354,14 @@ void board_pwm_init(void)
     M0P_TIM3_MODE23->M23CR |= (1u << 7);
 
     /* Adt_Init 0x8718 with {count mode 0, DIR up, CKDIV 0}: GCONR = bit 8.
-     * Adt_SetPeriod 0x87C8: PERAR = 4800. */
+     * Adt_SetPeriod 0x87C8: PERAR = BOARD_PWM_PERIOD (vendor: 4800). */
     for (u = 0; u < 3; u++) {
         ADT[u]->GCONR = (ADT[u]->GCONR & ~0x7Fu) | (0u << 1) | (0u << 4);
         ADT[u]->GCONR |= (1u << 8);
         ADT[u]->PERAR = PWM_PERIOD;
     }
 
-    /* Compare values: every charge output 4800 (off), every discharge 0 (off).
+    /* Compare values: every charge output at the period (off), every discharge 0 (off).
      * The compare buffers are still disabled, so this reaches the compare
      * registers directly. */
     pwm_all_off();
@@ -384,7 +402,8 @@ void board_pwm_init(void)
         ADT[u]->GCONR |= 1u;
     pwm_all_off();                                    /* "again right after they start" */
 
-    /* One PWM period (100 us) plus margin: every output has run a period */
+    /* Several PWM periods (20 us at 50 kHz; 100 us at the vendor's 10 kHz):
+     * every output has run a period */
     SPIN_US(150);
 
     /* Pins (Gpio_SetAfMode 0x8DF8, AF numbers from board_slave.h) */
@@ -427,8 +446,8 @@ static volatile uint16_t s_blocked;            /* bit n: slot n stages locked; b
 
 static void slot_off(unsigned s)
 {
-    pwm_write(&SBRD_CHARGE_PWM[s], HAL_CHARGE_OFF);
-    pwm_write(&SBRD_DISCHARGE_PWM[s], HAL_DISCHARGE_OFF);
+    pwm_write(&SBRD_CHARGE_PWM[s], BOARD_CHARGE_OFF_HW);
+    pwm_write(&SBRD_DISCHARGE_PWM[s], BOARD_DISCHARGE_OFF_HW);
 }
 
 /* Adc_Init 0x690E */
@@ -641,7 +660,7 @@ void hal_set_charge(unsigned slot, uint16_t compare)
         compare = HAL_CHARGE_OFF;                      /* PowerHw_SetChargePwm clamp */
     pm = irq_save();
     if (compare == HAL_CHARGE_OFF || !(s_blocked & (TRIP_VIN_BIT | (1u << slot))))
-        pwm_write(&SBRD_CHARGE_PWM[slot], compare);
+        pwm_write(&SBRD_CHARGE_PWM[slot], chg_hw(compare));
     irq_restore(pm);
 }
 
@@ -655,7 +674,7 @@ void hal_set_discharge(unsigned slot, uint16_t compare)
         compare = HAL_CHARGE_OFF;
     pm = irq_save();
     if (compare == HAL_DISCHARGE_OFF || !(s_blocked & (TRIP_VIN_BIT | (1u << slot))))
-        pwm_write(&SBRD_DISCHARGE_PWM[slot], compare);
+        pwm_write(&SBRD_DISCHARGE_PWM[slot], dis_hw(compare));
     irq_restore(pm);
 }
 

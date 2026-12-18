@@ -17,6 +17,7 @@
 #include <stdint.h>
 #include "hc32f030_regs.h"
 #include "board_slave.h"
+#include "board.h"
 
 typedef void (*vector_t)(void);
 
@@ -171,7 +172,7 @@ void fault_pwm_write(const sbrd_pwm_t *m, uint32_t v)
 }
 
 /* Second stage of the fault path, entered with a valid stack: every charge
- * compare to 4800 and every discharge compare to 0 (direct register writes,
+ * compare to the PWM period (BOARD_CHARGE_OFF_HW) and every discharge compare to 0 (direct register writes,
  * nothing that could fault again), then wait for the watchdog to reset the
  * chip. */
 void fault_stages_off(void) __attribute__((noreturn, used));
@@ -180,8 +181,8 @@ void fault_stages_off(void)
     unsigned s;
 
     for (s = 0; s < SBRD_SLOTS; s++) {
-        fault_pwm_write(&SBRD_CHARGE_PWM[s], SBRD_CHARGE_OFF);
-        fault_pwm_write(&SBRD_DISCHARGE_PWM[s], SBRD_DISCHARGE_OFF);
+        fault_pwm_write(&SBRD_CHARGE_PWM[s], BOARD_CHARGE_OFF_HW);
+        fault_pwm_write(&SBRD_DISCHARGE_PWM[s], BOARD_DISCHARGE_OFF_HW);
     }
     for (;;) {
     }
