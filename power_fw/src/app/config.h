@@ -197,9 +197,9 @@
  * CFG_REST_AVG ticks of CFG_REST_PAUSE_MS with both stages off. It is handed to the job layer, which
  * makes its decisions on it (CV steps, -dV, discharge taper), every CFG_SAMPLE_MS. Without
  * CFG_SENSE_PA6 there is no pause and the slow-filtered loaded voltage is used instead. */
-#define CFG_SAMPLE_MS              1500
+#define CFG_SAMPLE_MS              5000   /* [own] vendor 1500 */
 #define CFG_REST_PAUSE_MS          40     /* [own] stage off this long (vendor 100) */
-#define CFG_REST_FIRST_MS          500    /* [own] first pause this long after a run starts: R_int early */
+#define CFG_REST_FIRST_MS          2000   /* [own] first pause this long after a run starts: R_int early */
 #define CFG_REST_JUMP_MV           300    /* [own] rest voltage this far from the last one: the slot is open */
 #define CFG_REST_AVG               2      /* [own] ticks averaged at the end of the pause */
 #define CFG_REST_SETTLE_MS         50     /* [own] after the pause: no regulation step, sense or removal test */
@@ -315,7 +315,7 @@
 #define CFG_RINT_BOARD_MOHM        225    /* [own] slot contacts and wiring in the raw R_int: 234, 219, 226 mOhm
                                            * on slots 1..3 of the first board (meter on the cell, 1.2..1.5 A).
                                            * Subtracted from the reported R_int only */
-#define CFG_RINT_AVG_DIV           4      /* [own] reported R_int: filter step 1/4 per rest pause (about 6 s) */
+#define CFG_RINT_AVG_DIV           4      /* [own] reported R_int: filter step 1/4 per rest pause (CFG_SAMPLE_MS) */
 #define CFG_SOC_MIN                1      /* [V Channel_ChargeStep 0x3F24] reported SoC while running */
 #define CFG_SOC_MAX                99
 
