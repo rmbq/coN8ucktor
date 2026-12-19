@@ -680,9 +680,11 @@ static void menu_commit(void)
     {
         int was_linked = g_set.link;
         *val = s_edit_val;
-        settings_save();
         /* Switched on: every slot gets the linked job, nobody is restarted.
-         * Switched off: nothing is sent, the slots keep the job they have. */
+         * Switched off: nothing is sent, the slots keep the job they have,
+         * stored as their own jobs. */
+        if (menu_cur_item() == MI_LINK && !g_set.link && was_linked) settings_save_slot_jobs();
+        else settings_save();
         if (menu_cur_item() == MI_LINK && g_set.link && !was_linked) settings_apply_linked(0);
     }
     s_editing = 0;
@@ -1047,7 +1049,12 @@ void ui_key(key_event_t ev)
             else if (row == SJ_START) {
                 pb_job_t j = s_jd;
                 sj_finish(&j);
-                if (pb_job_start(s_jslot, &j)) { beep(1); s_sel = s_jslot; go(SCR_MAIN); }
+                if (pb_job_start(s_jslot, &j)) {
+                    settings_save_slot_job(s_jslot, &j);
+                    beep(1);
+                    s_sel = s_jslot;
+                    go(SCR_MAIN);
+                }
                 else beep(2);
             } else {
                 s_jsave = s_jd;

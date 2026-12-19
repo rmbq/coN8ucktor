@@ -33,9 +33,13 @@ const int N_LANGUAGES = sizeof LANGUAGES / sizeof LANGUAGES[0];
 
 settings_t g_set;
 
+/* Slots whose stored own job is not sent yet since the start (bit g) */
+static uint32_t s_restore;
+
 #define SETTINGS_MAGIC 0x5343u   /* "CS" */
-#define SETTINGS_VER   5u       /* 3: buzzer default changed to Off; 4: Eneloop removed from the types;
-                                 * 5: Link slots and the linked job replace task, type, current, Capacity Plus */
+#define SETTINGS_VER   6u       /* 3: buzzer default changed to Off; 4: Eneloop removed from the types;
+                                 * 5: Link slots and the linked job replace task, type, current, Capacity Plus;
+                                 * 6: every slot's own job */
 
 typedef struct {
     uint16_t   magic;
@@ -52,6 +56,12 @@ static uint8_t sum8(const settings_t *s)
     return v;
 }
 
+static void no_slot_job(pb_job_t *j)
+{
+    memset(j, 0, sizeof *j);
+    j->task = PB_JOB_GLOBAL;
+}
+
 static void defaults(void)
 {
     memset(&g_set, 0, sizeof g_set);
@@ -59,6 +69,16 @@ static void defaults(void)
     sj_default(&g_set.job);   /* Charge, NiMH, 1.0 A both ways, -dV 10 mV, capacity cut-off Off */
     g_set.backlight = 0;      /* High */
     g_set.buzzer = 3;         /* Off */
+    for (int g = 0; g < PB_MAX_BOARDS * PB_SLOTS; g++) no_slot_job(&g_set.slot_job[g]);
+}
+
+/* A stored own job: none, Stop, or a job as the slot job screen makes it */
+static int slot_job_valid(const pb_job_t *j)
+{
+    pb_job_t t = *j;
+    if (t.task == PB_JOB_GLOBAL) return 1;
+    if (t.task == PB_JOB_NONE) t.task = PB_TASK_CHARGE;   /* Stop keeps the values it was edited with */
+    return sj_valid(&t);
 }
 
 void settings_load(void)
@@ -71,6 +91,11 @@ void settings_load(void)
         b.s.backlight >= N_BACKLIGHTS || b.s.buzzer >= N_BUZZERS || b.s.language >= N_LANGUAGES)
         return;
     g_set = b.s;
+    s_restore = 0;
+    for (int g = 0; g < PB_MAX_BOARDS * PB_SLOTS; g++) {
+        if (!slot_job_valid(&g_set.slot_job[g])) no_slot_job(&g_set.slot_job[g]);   /* only this slot */
+        else if (g_set.slot_job[g].task != PB_JOB_GLOBAL) s_restore |= 1ul << g;
+    }
 }
 
 void settings_save(void)
@@ -126,10 +151,36 @@ static int job_same(const pb_job_t *a, const pb_job_t *b)      /* not memcmp: pa
            a->cut_mv == b->cut_mv && a->chg_ma == b->chg_ma && a->dis_ma == b->dis_ma && a->cap_mah == b->cap_mah;
 }
 
+void settings_save_slot_job(int g, const pb_job_t *j)
+{
+    if (g < 0 || g >= PB_MAX_BOARDS * PB_SLOTS) return;
+    g_set.slot_job[g] = *j;
+    s_restore &= ~(1ul << g);
+    settings_save();
+}
+
+void settings_save_slot_jobs(void)
+{
+    for (int g = 0; g < PB_MAX_BOARDS * PB_SLOTS; g++)
+        if (!pb_job_get(g, &g_set.slot_job[g])) no_slot_job(&g_set.slot_job[g]);
+    s_restore = 0;
+    settings_save();
+}
+
+/* Not linked: a slot that shows up the first time since the start gets its
+ * stored own job back, without the start flag. A running job goes on; the
+ * slot's next one is the stored job. */
+static void restore_slot_jobs(void)
+{
+    for (int g = 0; s_restore && g < PB_MAX_BOARDS * PB_SLOTS; g++)
+        if ((s_restore & (1ul << g)) && pb_job_supported(g) && pb_job_set(g, &g_set.slot_job[g], 0))
+            s_restore &= ~(1ul << g);
+}
+
 void settings_link_sync(void)
 {
     pb_job_t j, cur;
-    if (!settings_linked()) { pb_set_link_job(0); return; }
+    if (!settings_linked()) { pb_set_link_job(0); restore_slot_jobs(); return; }
     settings_linked_job(&j);
     pb_set_link_job(&j);            /* slots the board already runs a job for, when this screen restarted */
     for (int g = 0; g < PB_MAX_BOARDS * PB_SLOTS; g++)

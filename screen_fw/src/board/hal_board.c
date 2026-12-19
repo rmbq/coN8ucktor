@@ -6,7 +6,7 @@
  *   keys       PB4 pulse train decoded in keys_board.c from the SysTick
  *   LCD        lcd_st7789.c, straight to the panel (no frame buffer)
  *   link       USART2 115200 8N1: RX interrupt into a ring buffer, TX polled
- *   settings   RAM only for now
+ *   settings   a log of records in the flash sector at 0x7A000 (EFM)
  */
 #include <string.h>
 #include "hc32_ddl.h"
@@ -187,20 +187,92 @@ int hal_link_read(uint8_t *buf, int max)
 }
 
 /* ---- settings ---------------------------------------------------------------- */
-/* TODO: persist the settings in flash. Page 0x7A000 (BRD_FLASH_SETTINGS) is
- * the stock firmware's settings page and is not used yet; until then the
- * settings live in RAM and are lost at reset. */
+/* The settings live in the 8 KB flash sector at BRD_FLASH_SETTINGS (the stock
+ * firmware's settings page) as a log of records. Each save appends one
+ * record; the last one is in force. The sector is erased only when it is
+ * full, so one erase serves about 8 KB / record size saves.
+ *
+ *   word 0     SET_REC_MAGIC << 16 | payload length in bytes
+ *   words 1..  the payload, the last word padded with 0xFF
+ *
+ * The payload is written before its header word. A save cut short by a reset
+ * leaves no header: the scan stops there, and the next save finds that space
+ * not erased and erases the sector first. settings.c checks the payload
+ * itself (magic, version, sum) and falls back to the defaults.
+ *
+ * The CPU runs from the same flash: it stalls while the flash is busy (a
+ * sector erase takes milliseconds). Interrupts are off meanwhile, as in the
+ * stock firmware; the link recovers lost bytes by its retries. */
+#define SET_SECTOR      BRD_FLASH_SETTINGS
+#define SET_SECTOR_LEN  0x2000u
+#define SET_SECTOR_END  (SET_SECTOR + SET_SECTOR_LEN)
+#define SET_REC_MAGIC   0xC5E7u
+
+static uint32_t flash_rd(uint32_t a) { return *(const volatile uint32_t *)a; }
+static uint32_t rec_bytes(uint32_t len) { return 4u + ((len + 3u) & ~3u); }
+
+/* Address of the last record, 0 if none; *end = the address after it */
+static uint32_t set_scan(uint32_t *end)
+{
+    uint32_t a = SET_SECTOR, last = 0;
+    while (a + 4u <= SET_SECTOR_END) {
+        uint32_t h = flash_rd(a), len = h & 0xFFFFu;
+        if ((h >> 16) != SET_REC_MAGIC || len == 0 || a + rec_bytes(len) > SET_SECTOR_END) break;
+        last = a;
+        a += rec_bytes(len);
+    }
+    *end = a;
+    return last;
+}
+
+static int set_erased(uint32_t a, uint32_t n)
+{
+    for (uint32_t i = 0; i < n; i += 4u)
+        if (flash_rd(a + i) != 0xFFFFFFFFu) return 0;
+    return 1;
+}
+
 int hal_settings_load(void *blob, int len)
 {
-    (void)blob;
-    (void)len;
-    return 0;
+    uint32_t end, a = set_scan(&end);
+    if (!a || len <= 0 || (flash_rd(a) & 0xFFFFu) != (uint32_t)len) return 0;
+    memcpy(blob, (const void *)(a + 4u), (size_t)len);
+    return 1;
 }
 
 void hal_settings_save(const void *blob, int len)
 {
-    (void)blob;
-    (void)len;
+    const uint8_t *p = (const uint8_t *)blob;
+    uint32_t end, last, n, primask;
+    int ok = 1;
+    if (len <= 0 || rec_bytes((uint32_t)len) > SET_SECTOR_LEN) return;
+    n = rec_bytes((uint32_t)len);
+    last = set_scan(&end);
+    if (last && (flash_rd(last) & 0xFFFFu) == (uint32_t)len &&
+        memcmp((const void *)(last + 4u), blob, (size_t)len) == 0)
+        return;                                     /* unchanged: spare the flash */
+
+    BSP_WatchdogFeed();
+    primask = __get_PRIMASK();
+    __disable_irq();
+    EFM_Unlock();
+    EFM_FlashCmd(Enable);
+    for (uint32_t t = 0; t < 0x100000u && EFM_GetFlagStatus(EFM_FLAG_RDY) != Set; t++) {}
+    if (end + n > SET_SECTOR_END || !set_erased(end, n)) {
+        ok = EFM_SectorErase(SET_SECTOR) == Ok && set_erased(SET_SECTOR, SET_SECTOR_LEN);
+        end = SET_SECTOR;
+    }
+    for (uint32_t i = 0; ok && i < (uint32_t)len; i += 4u) {
+        uint32_t w = 0xFFFFFFFFu, k = (uint32_t)len - i < 4u ? (uint32_t)len - i : 4u;
+        memcpy(&w, p + i, k);
+        if (w != 0xFFFFFFFFu) ok = EFM_SingleProgram(end + 4u + i, w) == Ok;
+    }
+    if (ok) EFM_SingleProgram(end, (uint32_t)SET_REC_MAGIC << 16 | (uint32_t)len);
+    EFM_DataCacheRstCmd(Enable);                    /* no stale cache lines of the sector */
+    EFM_DataCacheRstCmd(Disable);
+    EFM_Lock();
+    __set_PRIMASK(primask);
+    BSP_WatchdogFeed();
 }
 
 /* ---- system -------------------------------------------------------------------- */

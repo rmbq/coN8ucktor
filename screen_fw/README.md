@@ -85,7 +85,7 @@ What reaches the power boards:
 - **Start** sends the job (`D6`, protocol doc section 11) with the start flag: the slot stops what it was doing and starts the new job 0.5 s later. It also restarts a finished slot with the same battery.
 - The job stays with the slot: the next battery in that slot gets it too. **Stop** keeps the slot idle (header "Stopped").
 - Slots with their own job ignore D4 and keep running when it changes.
-- The screen keeps the jobs in RAM and sends them again after a power board restart. After a screen restart, with Link Off, the slots follow D4 again (running jobs go on); with Link On they get the linked job.
+- The screen keeps the jobs and sends them again after a power board restart. Each slot's own job is also stored with the settings (on Start, and for every slot when Link is switched Off), so after a restart of the screen or of the whole charger, with Link Off, every slot gets its stored job back without the start flag (a running job goes on; the stored one is the slot's next job). With Link On the slots get the linked job.
 
 ### Slot tiles (task colours)
 
@@ -137,7 +137,7 @@ Settings
 - Self Check does not start the power board self-test (`FE` / task 5, protocol doc 9); it only shows what the screen board knows.
 - Input power limit, like the stock firmware: 6.0–10.0 V input 18 W, 10.0–13.0 V 36 W (18 W with the 18W option), anything else 10 W. The band changes only after the voltage has been clearly inside another band (±150 mV) for 1 s, so the budget does not jitter. Budget per board = limit / boards − 500 mW.
 - Self Check shows "fw bootloader" for a power board that answers from its bootloader. Such a board is not polled; the others are.
-- **Settings persistence on the board is RAM-only for now**: they are lost at reset. `hal_board.c` has a TODO; flash page `0x7A000` is the stock settings page and is not used yet. The simulator also keeps them in RAM (they survive its simulated reboot).
+- **Settings persistence:** the settings (menu values, the linked job and every slot's own job) are stored in the flash sector at `0x7A000` (8 KB, the stock settings page) as a log of records (`hal_board.c`). Each change appends one record and the last one is in force; the sector is erased only when full (about 22 saves per erase), and an unchanged record is not written again. A save cut short by a reset is ignored: the previous settings, or the defaults, are used. The sector is outside the application area, so a firmware update keeps the settings unless the record layout changes (`SETTINGS_VER` in `settings.c`), which brings back the defaults. The simulator keeps them in RAM (they survive its simulated reboot, `restart` and `powercycle`).
 
 ## Power board update
 
@@ -227,6 +227,8 @@ Commands are separated by `;` or new lines; `#` starts a comment. The clock is v
 | `pbfail N [COUNT]` | the next COUNT (default 1) `F4` writes to board N fail |
 | `pbstock N [0\|1]` | power board N (1–3) behaves like the stock firmware, without per-slot jobs (1, the default) or takes them again (0); the board is rediscovered |
 | `pbinfo` | each simulated board (application version or bootloader) and the screen's update state |
+| `restart` | restart the screen firmware; the power boards run on |
+| `powercycle` | restart the screen and the power boards (batteries out), as after a power cut |
 | `echo TEXT` | print TEXT |
 
 `scripts/screenshots.sim` captures every screen into `sim_out/` (ignored by git).

@@ -125,6 +125,11 @@ static int command(char *line)
         printf("update: %s, error %s, attempt %u, %u/%u writes; screen sees %u board(s)\n",
                pb_update_phase_name(u->phase), pb_update_error_name(u->error), u->attempt,
                u->done, u->total, pb_state()->board_count);
+    } else if (!strcmp(argv[0], "restart")) {
+        app_init();                       /* the screen restarts; the boards run on */
+    } else if (!strcmp(argv[0], "powercycle")) {
+        pbsim_init(pbsim_boards());       /* everything restarts, the batteries are out */
+        app_init();
     } else if (!strcmp(argv[0], "echo")) {
         for (int i = 1; i < argc; i++) printf("%s%s", argv[i], i + 1 < argc ? " " : "\n");
     } else {

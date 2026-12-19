@@ -17,7 +17,7 @@ static uint8_t  s_keys;
 static uint32_t s_vin = 9000;
 static uint8_t  s_bl = 100, s_led;
 static int      s_reboot;
-static uint8_t  s_settings[64];
+static uint8_t  s_settings[1024];
 static int      s_settings_len;
 
 /* screen -> boards pipe (the boards answer at once, as within their 1 ms task) */

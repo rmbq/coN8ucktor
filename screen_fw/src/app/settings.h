@@ -29,6 +29,10 @@ typedef struct {
     uint8_t backlight;     /* index into BACKLIGHTS[]                         */
     uint8_t buzzer;        /* index into BUZZERS[]                            */
     uint8_t language;      /* index into LANGUAGES[]                          */
+    /* Every slot's own job (Link slots Off), g = board * 8 + slot, kept so it
+     * is sent again after a restart. task PB_JOB_GLOBAL: none, the slot
+     * follows D4. */
+    pb_job_t slot_job[PB_MAX_BOARDS * PB_SLOTS];
 } settings_t;
 
 typedef struct { const char *name; uint16_t value; } option_t;
@@ -63,8 +67,16 @@ void settings_linked_job(pb_job_t *j);
 void settings_apply_linked(int start);
 
 /* Called every step: while linked, keep every slot's job equal to the linked
- * job, so a board that shows up later gets it too (no start flag). */
+ * job, so a board that shows up later gets it too (no start flag). While not
+ * linked, give each slot its stored own job once it shows up after a restart
+ * (no start flag). */
 void settings_link_sync(void);
+
+/* Store the own job of slot g (Link Off, set from the slot job screen) */
+void settings_save_slot_job(int g, const pb_job_t *j);
+
+/* Link switched Off: store the job every slot has now, as its own job */
+void settings_save_slot_jobs(void);
 
 /* Values sent to the power boards in D4, from the linked job. The current is
  * the charge current, or the discharge current for the task Discharge. */
