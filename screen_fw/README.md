@@ -35,8 +35,8 @@ The N8 has three front panel keys: UP, DOWN and FUNC. FUNC short is "enter/confi
 
 | Screen | Shows | UP / DOWN | FUNC short | FUNC long |
 |---|---|---|---|---|
-| Working screen | Slot bar (the 8 slots of one power board, the shown slot with its number), battery type, status, capacity / %, job time, V / A, internal resistance / temperature, voltage curve, energy / power / board temperature, input voltage / power limit, input power | previous / next slot | channel overview (Link slots Off, power_fw boards: the slot's job) | settings |
-| Channel overview | All slots of all boards as tiles, 4 per row (N16/N24 "Overview of channel state"); opened from the working screen or the settings menu | move the cursor | show that slot on the working screen (Link slots Off, power_fw boards: that slot's job) | settings |
+| Working screen | Slot bar (the 8 slots of one power board, the shown slot with its number), battery type, status, capacity / %, job time, V / A, internal resistance / temperature, voltage curve, energy / power / board temperature, input voltage / power limit, input power | previous / next slot | channel overview, or two beeps without it (Link slots Off, power_fw boards: the slot's job) | settings |
+| Channel overview | All slots of all boards as tiles, 4 per row (N16/N24 "Overview of channel state"); opened from the working screen or the settings menu. Only built with `-D UI_CHANNEL_OVERVIEW` (off in the firmware environments, on in the simulator) | move the cursor | show that slot on the working screen (Link slots Off, power_fw boards: that slot's job) | settings |
 | Slot job (Link slots Off) | Job, battery, charge target, −ΔV, cut-off, charge and discharge current (only the rows the job uses), Start, Back | previous / next row | edit the row; on Start: send the job | back to the working screen |
 | Slot job, editing | `< value >` | change the value (numbers: UP = more) | confirm | cancel the edit |
 | Settings | Item list with values; with Link slots On, the rows of the linked job after it | previous / next item | edit the value, or open the item | back to the working screen |
@@ -117,7 +117,7 @@ Settings
   Chg current        0.10A ... 1.50A (50 mA steps), jobs with a charge
   Dis current        0.10A ... 1.00A (the power board caps discharge at 1.0A), jobs with a discharge
   --
-  Channel overview   all slots of all boards
+  Channel overview   all slots of all boards (only with -D UI_CHANNEL_OVERVIEW)
   Input Power Limit  Auto (from the input voltage) | 18W
   Backlight          High | Medium | Low
   Buzzer             High | Medium | Low | Off   (no volume control: the level sets the beep length; default Off)

@@ -37,7 +37,9 @@ static uint8_t  s_scr;
 static uint8_t  s_full;          /* redraw the whole screen */
 static uint8_t  s_dirty;         /* refresh the values now */
 static int      s_sel;           /* slot shown on the working screen (global index) */
+#ifdef UI_CHANNEL_OVERVIEW
 static int      s_cursor;        /* overview cursor */
+#endif
 static uint32_t s_last_key;
 static uint32_t s_last_activity;
 static uint32_t s_last_refresh;
@@ -410,6 +412,9 @@ static void main_draw(uint32_t now)
 }
 
 /* ---- overview (N16/N24 "Overview of channel state") --------------------- */
+/* Built only with -D UI_CHANNEL_OVERVIEW: without it there is no overview
+ * screen and no "Channel overview" item in the settings. */
+#ifdef UI_CHANNEL_OVERVIEW
 /* Four tiles per row as in the manual; with fewer boards the tiles get taller. */
 #define OV_PITCH_X 60
 #define OV_TW      44
@@ -474,6 +479,7 @@ static void overview_draw(void)
     snprintf(b, sizeof b, "%d board%s", pb_state()->board_count, pb_state()->board_count == 1 ? "" : "s");
     field(1, 132, OV_BAR_Y + 3, 100, b, F_INFO, TH_DIM, TH_HEADER_BG, ALIGN_RIGHT);
 }
+#endif /* UI_CHANNEL_OVERVIEW */
 
 /* ---- settings ------------------------------------------------------------- */
 #define MHDR_H  34
@@ -521,7 +527,12 @@ static void menu_update(void)
         int r = sj_menu_rows(menu_job(), settings_d4_only(), rows);
         for (int i = 0; i < r; i++) item[n++] = (uint8_t)(MI_JOB | rows[i]);
     }
-    for (int k = MI_OVERVIEW; k < MI_COUNT; k++) item[n++] = (uint8_t)k;
+    for (int k = MI_OVERVIEW; k < MI_COUNT; k++) {
+#ifndef UI_CHANNEL_OVERVIEW
+        if (k == MI_OVERVIEW) continue;
+#endif
+        item[n++] = (uint8_t)k;
+    }
 
     same = n == s_mn;
     for (int i = 0; same && i < n; i++) if (item[i] != s_mitem[i]) same = 0;
@@ -711,7 +722,9 @@ static void menu_activate(void)
         return;
     }
     switch (item) {
+#ifdef UI_CHANNEL_OVERVIEW
     case MI_OVERVIEW:  s_cursor = s_sel; go(SCR_OVERVIEW); break;
+#endif
     case MI_SELFCHECK: go(SCR_SELFCHECK); break;
     case MI_ABOUT:     go(SCR_ABOUT); break;
     case MI_REBOOT:    s_confirm_btn = 0; go(SCR_CONFIRM); break;
@@ -1024,18 +1037,25 @@ void ui_key(key_event_t ev)
     case SCR_MAIN:
         /* FUNC on a slot: with Link slots Off, its own job (power_fw boards).
          * Linked slots have no job of their own, and boards with the stock
-         * firmware have no per-slot jobs: the overview. */
+         * firmware have no per-slot jobs: the overview, or two beeps when
+         * it is not built in. */
         if (nav) s_sel = step_wrap(s_sel, d, n_slots());
         else if (fshort && !settings_linked() && pb_job_supported(s_sel)) job_open(s_sel);
+#ifdef UI_CHANNEL_OVERVIEW
         else if (fshort) { s_cursor = s_sel; go(SCR_OVERVIEW); }
+#else
+        else if (fshort) beep(2);
+#endif
         else if (flong) go(SCR_MENU);
         break;
+#ifdef UI_CHANNEL_OVERVIEW
     case SCR_OVERVIEW:
         if (nav) s_cursor = step_wrap(s_cursor, d, n_slots());
         else if (fshort && !settings_linked() && pb_job_supported(s_cursor)) { s_sel = s_cursor; job_open(s_cursor); }
         else if (fshort) { s_sel = s_cursor; go(SCR_MAIN); }
         else if (flong) go(SCR_MENU);
         break;
+#endif
     case SCR_JOB:
         if (s_jedit) {
             int row = s_jrows[s_jcur];
@@ -1219,7 +1239,9 @@ void ui_step(void)
 
     switch (s_scr) {
     case SCR_MAIN:      main_draw(now); break;
+#ifdef UI_CHANNEL_OVERVIEW
     case SCR_OVERVIEW:  overview_draw(); break;
+#endif
     case SCR_MENU:      menu_draw(); break;
     case SCR_JOB:       job_draw(); break;
     case SCR_SELFCHECK: selfcheck_draw(); break;

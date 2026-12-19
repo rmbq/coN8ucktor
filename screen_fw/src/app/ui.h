@@ -7,10 +7,12 @@
  *               UP / DOWN    previous / next slot (held: repeats)
  *               FUNC short   with Link slots Off: the slot's job (power_fw
  *                            boards). Linked, or with stock power boards:
- *                            the channel state overview
+ *                            the channel state overview (two beeps
+ *                            without UI_CHANNEL_OVERVIEW)
  *               FUNC long    settings
  *   OVERVIEW  all slots of all boards as tiles (N16/N24 "Overview of
- *             channel state"); also from the settings menu
+ *             channel state"); also from the settings menu. Only
+ *             built with -D UI_CHANNEL_OVERVIEW (off by default)
  *               UP / DOWN    move the cursor
  *               FUNC short   with Link slots Off: that slot's job (power_fw
  *                            boards). Else show that slot on the working
