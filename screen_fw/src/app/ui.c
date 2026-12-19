@@ -1036,16 +1036,19 @@ static void reboot_draw(void)
 /* ---- keys ------------------------------------------------------------------ */
 static int step_wrap(int v, int d, int n) { return ((v + d) % n + n) % n; }
 
-/* UP/DOWN on the slots: the next slot with a battery in, skipping empty ones.
- * With no battery anywhere every slot can be selected, so a job can still be
- * set before a battery goes in. */
+/* UP/DOWN on the slots: the next slot. With UI_SKIP_EMPTY_SLOTS, the next slot
+ * with a battery in, skipping empty ones; with no battery anywhere every slot
+ * can still be selected. Without it, empty slots can be selected too, so a
+ * job can be set before a battery goes in. */
 static int step_slot(int v, int d)
 {
     int n = n_slots();
+#ifdef UI_SKIP_EMPTY_SLOTS
     for (int i = 1; i <= n; i++) {
         int g = step_wrap(v, d * i, n);
         if (slot_at(g)->valid && slot_at(g)->presence == PB_PRESENT) return g;
     }
+#endif
     return step_wrap(v, d, n);
 }
 

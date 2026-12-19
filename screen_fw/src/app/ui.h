@@ -4,9 +4,10 @@
  *   WORKING   slot bar (8 slots of one power board) + details of one slot:
  *             type, status, capacity / %, time, V / A, IR / temperature,
  *             voltage curve, input voltage / power limit
- *               UP / DOWN    previous / next slot with a battery, empty
- *                            slots skipped (all slots when none has one;
- *                            held: repeats)
+ *               UP / DOWN    previous / next slot (held: repeats). Built
+ *                            with -D UI_SKIP_EMPTY_SLOTS: only slots with
+ *                            a battery, empty ones skipped (all slots when
+ *                            none has one)
  *               FUNC short   with Link slots Off: the slot's job (power_fw
  *                            boards). Linked, or with stock power boards:
  *                            the channel state overview (two beeps
@@ -15,8 +16,8 @@
  *   OVERVIEW  all slots of all boards as tiles (N16/N24 "Overview of
  *             channel state"); also from the settings menu. Only
  *             built with -D UI_CHANNEL_OVERVIEW (off by default)
- *               UP / DOWN    move the cursor, empty slots skipped as on
- *                            the working screen
+ *               UP / DOWN    move the cursor (empty slots skipped as on
+ *                            the working screen)
  *               FUNC short   with Link slots Off: that slot's job (power_fw
  *                            boards). Else show that slot on the working
  *                            screen
