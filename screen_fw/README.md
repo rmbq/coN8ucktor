@@ -35,7 +35,7 @@ The N8 has three front panel keys: UP, DOWN and FUNC. FUNC short is "enter/confi
 
 | Screen | Shows | UP / DOWN | FUNC short | FUNC long |
 |---|---|---|---|---|
-| Working screen | Slot bar (the 8 slots of one power board, the shown slot with its number), battery type, status, capacity (no state of charge: an estimate from the voltage has no meaning during a job), job time, V / A, internal resistance / temperature, voltage curve, energy / power / board temperature, input voltage / power limit, input power | previous / next slot | channel overview, or two beeps without it (Link slots Off, power_fw boards: the slot's job) | settings |
+| Working screen | Slot bar (the 8 slots of one power board, the shown slot marked on the right), battery type, status, capacity (no state of charge: an estimate from the voltage has no meaning during a job), job time, V / A, internal resistance / temperature, voltage curve, energy / power / board temperature, input voltage / power limit, input power | previous / next slot | channel overview, or two beeps without it (Link slots Off, power_fw boards: the slot's job) | settings |
 | Channel overview | All slots of all boards as tiles, 4 per row (N16/N24 "Overview of channel state"); opened from the working screen or the settings menu. Only built with `-D UI_CHANNEL_OVERVIEW` (off in the firmware environments, on in the simulator) | move the cursor | show that slot on the working screen (Link slots Off, power_fw boards: that slot's job) | settings |
 | Slot job (Link slots Off) | Job, battery, charge target, −ΔV, cut-off, charge and discharge current (only the rows the job uses), Start, Back | previous / next row | edit the row; on Start: send the job | back to the working screen |
 | Slot job, editing | `< value >` | change the value (numbers: UP = more) | confirm | cancel the edit |
@@ -98,6 +98,8 @@ Rests change in steps of 5 s up to 1 min, 30 s up to 10 min, then 60 s. The edit
 - The screen keeps the jobs and sends them again after a power board restart. Each slot's own job is also stored with the settings (on Start, and for every slot when Link is switched Off), so after a restart of the screen or of the whole charger, with Link Off, every slot gets its stored job back without the start flag (a running job goes on; the stored one is the slot's next job). With Link On the slots get the linked job.
 
 ### Slot tiles (task colours)
+
+Every tile shows the slot number on top and the job below it, in the slot bar and in the overview.
 
 | Tile | Meaning |
 |---|---|

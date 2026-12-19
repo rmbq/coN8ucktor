@@ -184,37 +184,40 @@ static const char *job_tag(int g, const pb_slot_t *s)
     return task_tag(pb_job_get(g, &j) ? j.task : settings_task_code());
 }
 
-static void tile(int x, int y, int w, int h, int g, int selected)
+/* A tile: the slot number on top, the job below it (its tag, the tick when
+ * done, "!" on a fault, dashes when empty). The shown slot has the marker of
+ * the slot bar (N8) or the cursor frame (overview). */
+static void tile(int x, int y, int w, int h, int g)
 {
     const pb_slot_t *s = slot_at(g);
     slot_class_t c = slot_class(s);
     uint16_t bg = slot_color(s);
     uint16_t ink = (c == SC_EMPTY || c == SC_NONE) ? TH_FG : TH_HEADER_BG;
+    int half = h / 2, ty = y + (half - F_INFO->height) / 2 + 1, by = y + half + (h - half - F_INFO->height) / 2 - 1;
     char t[12];
 
     gfx_fill(x, y, w, h, bg);
-    if (selected) {
-        snprintf(t, sizeof t, "%02d", g + 1);
-        gfx_text(x + (w - gfx_text_w(t, F_TITLE)) / 2, y + (h - F_TITLE->height) / 2, t, F_TITLE, ink, bg);
-    } else if (c == SC_DONE) {
-        gfx_icon(x + (w - 20) / 2, y + (h - TICK_N) / 2, IC_TICK, TICK_N, 1, ink, bg);
+    snprintf(t, sizeof t, "%02d", g + 1);
+    gfx_text(x + (w - gfx_text_w(t, F_INFO)) / 2, ty, t, F_INFO, ink, bg);
+    if (c == SC_DONE) {
+        gfx_icon(x + (w - 20) / 2, y + half + (h - half - TICK_N) / 2 - 1, IC_TICK, TICK_N, 1, ink, bg);
     } else if (c == SC_FAULT) {
-        gfx_text(x + (w - F_TITLE->width) / 2, y + (h - F_TITLE->height) / 2, "!", F_TITLE, ink, bg);
+        gfx_text(x + (w - F_INFO->width) / 2, by, "!", F_INFO, ink, bg);
     } else if (c == SC_RUN || c == SC_WAIT) {
         const char *tag = job_tag(g, s);
-        gfx_text(x + (w - gfx_text_w(tag, F_ROW)) / 2, y + (h - F_ROW->height) / 2, tag, F_ROW, ink, bg);
+        gfx_text(x + (w - gfx_text_w(tag, F_INFO)) / 2, by, tag, F_INFO, ink, bg);
     } else {
-        for (int i = 0; i < 5; i++) gfx_fill(x + (w - 19) / 2 + i * 4, y + h / 2 - 1, 3, 2, ink);
+        for (int i = 0; i < 5; i++) gfx_fill(x + (w - 19) / 2 + i * 4, by + F_INFO->height / 2 - 1, 3, 2, ink);
     }
 }
 
-static uint32_t tile_sig(int g, int selected)
+static uint32_t tile_sig(int g)
 {
     const pb_slot_t *s = slot_at(g);
     const char *tag = job_tag(g, s);
     uint32_t th = ((uint32_t)(uint8_t)tag[0] * 31u + (uint8_t)tag[1]) & 0xFFu;
     return (uint32_t)slot_class(s) | (uint32_t)s->state << 4 | th << 12 |
-           (uint32_t)selected << 20 | (uint32_t)g << 21 | 1u << 31;
+           (uint32_t)g << 21 | 1u << 31;
 }
 
 /* ---- working screen ------------------------------------------------------ */
@@ -343,10 +346,10 @@ static void main_draw(uint32_t now)
     /* slot bar */
     for (int i = 0; i < PB_SLOTS; i++) {
         int g = board * PB_SLOTS + i;
-        uint32_t sig = tile_sig(g, g == s_sel);
+        uint32_t sig = tile_sig(g);
         if (sig != s_tsig[i]) {
             s_tsig[i] = sig;
-            tile(3, i * 40 + 3, TILE, TILE, g, g == s_sel);
+            tile(3, i * 40 + 3, TILE, TILE, g);
         }
     }
     if (s_marker != s_sel % PB_SLOTS) {
@@ -502,18 +505,13 @@ static void overview_draw(void)
         gfx_fill(0, OV_BAR_Y, HAL_LCD_W, HAL_LCD_H - OV_BAR_Y, TH_HEADER_BG);
         memset(s_osig, 0, sizeof s_osig);
         s_ocur_drawn = -1;
-        for (int g = 0; g < n; g++) {
-            snprintf(b, sizeof b, "%02d", g + 1);
-            gfx_text(ov_x(g) + (OV_TW - gfx_text_w(b, F_SMALL)) / 2, ov_y(g) + s_ov_th + 6, b, F_SMALL,
-                     TH_FG, TH_BG);
-        }
     }
     if (s_cursor >= n) s_cursor = n - 1;
     for (int g = 0; g < n; g++) {
-        uint32_t sig = tile_sig(g, 0);
+        uint32_t sig = tile_sig(g);
         if (sig != s_osig[g]) {
             s_osig[g] = sig;
-            tile(ov_x(g), ov_y(g), OV_TW, s_ov_th, g, 0);
+            tile(ov_x(g), ov_y(g), OV_TW, s_ov_th, g);
         }
     }
     if (s_ocur_drawn != s_cursor) {
