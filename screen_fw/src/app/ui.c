@@ -278,7 +278,9 @@ static void graph(int g, const pb_slot_t *s)
         if (h->mv[i] < vmin) vmin = h->mv[i];
         if (h->mv[i] > vmax) vmax = h->mv[i];
     }
-    range = vmax - vmin < 200u ? 200u : vmax - vmin;   /* a flat curve stays flat */
+    /* a flat curve stays flat: at least 400 mV, so the small bump and sag of a
+     * Ni cell in the first minute of a charge (about 20-30 mV) stays small */
+    range = vmax - vmin < 400u ? 400u : vmax - vmin;
     lo = vmin > range / 6u ? vmin - range / 6u : 0u;
     hi = vmax + range / 6u;
 
