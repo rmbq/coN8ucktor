@@ -310,7 +310,8 @@
 #define CFG_I_MIN_MA               100    /* [V Channel_SetChargeCurrent 0x49A8: floor 100] */
 #define CFG_I_CHG_MAX_MA           1500   /* [V Charge_LimitByPower: DAT_0000467c 0x5DC, doc 8] */
 #define CFG_I_DIS_MAX_MA           1000   /* [V Discharge_ComputeLimits: DAT_00004ec8 0x3E9 - 1, doc 8] */
-#define CFG_I_RAMP_MA              10     /* [V Charge_CCCV: current + 10 per step, doc 8] */
+#define CFG_I_RAMP_MA              100    /* [own] current + 100 per job tick (100 ms): full current in about
+                                           * 1.5 s. Stock: + 10 per step [V Charge_CCCV, doc 8], about 15 s */
 #define CFG_REST_MS                10000  /* [V Channel_ChargeDischargeStep: DAT_00004364 0x2710] rest between phases */
 #define CFG_METER_PCT              97     /* [V Meter_Integrate 0x3CF2: * 0x61 / 100] */
 #define CFG_METER_DIV              3600000u /* [V Meter_Integrate: 0x36EE80] mA*ms per mAh */
