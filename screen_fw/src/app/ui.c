@@ -1036,6 +1036,19 @@ static void reboot_draw(void)
 /* ---- keys ------------------------------------------------------------------ */
 static int step_wrap(int v, int d, int n) { return ((v + d) % n + n) % n; }
 
+/* UP/DOWN on the slots: the next slot with a battery in, skipping empty ones.
+ * With no battery anywhere every slot can be selected, so a job can still be
+ * set before a battery goes in. */
+static int step_slot(int v, int d)
+{
+    int n = n_slots();
+    for (int i = 1; i <= n; i++) {
+        int g = step_wrap(v, d * i, n);
+        if (slot_at(g)->valid && slot_at(g)->presence == PB_PRESENT) return g;
+    }
+    return step_wrap(v, d, n);
+}
+
 void ui_key(key_event_t ev)
 {
     int up = ev.key == HAL_KEY_UP, down = ev.key == HAL_KEY_DOWN;
@@ -1058,7 +1071,7 @@ void ui_key(key_event_t ev)
          * Linked slots have no job of their own, and boards with the stock
          * firmware have no per-slot jobs: the overview, or two beeps when
          * it is not built in. */
-        if (nav) s_sel = step_wrap(s_sel, d, n_slots());
+        if (nav) s_sel = step_slot(s_sel, d);
         else if (fshort && !settings_linked() && pb_job_supported(s_sel)) job_open(s_sel);
 #ifdef UI_CHANNEL_OVERVIEW
         else if (fshort) { s_cursor = s_sel; go(SCR_OVERVIEW); }
@@ -1069,7 +1082,7 @@ void ui_key(key_event_t ev)
         break;
 #ifdef UI_CHANNEL_OVERVIEW
     case SCR_OVERVIEW:
-        if (nav) s_cursor = step_wrap(s_cursor, d, n_slots());
+        if (nav) s_cursor = step_slot(s_cursor, d);
         else if (fshort && !settings_linked() && pb_job_supported(s_cursor)) { s_sel = s_cursor; job_open(s_cursor); }
         else if (fshort) { s_sel = s_cursor; go(SCR_MAIN); }
         else if (flong) go(SCR_MENU);
