@@ -89,7 +89,7 @@ static void handle(const link_frame_t *f, uint32_t now)
             memcpy(&r[2], "NNXSLAVEP", 9);
             memcpy(&r[11], bi, 8);
             memcpy(&r[19], ver, 4);
-            r[23] = CFG_CAPS;                    /* stock: 0; bit 0 = D6 per-slot jobs */
+            r[23] = CFG_CAPS;                    /* stock: 0; bit 0 = D6 per-slot jobs, bit 1 = cycle job */
             r[24] = measure_calib_valid() ? 0x00 : 0xFF;
             memcpy(&r[25], (const uint8_t *)measure_calib_block() + 0x24, 6);
         }
@@ -130,6 +130,14 @@ static void handle(const link_frame_t *f, uint32_t now)
         k.chg_ma = (uint16_t)(d[11] | (d[12] << 8));
         k.dis_ma = (uint16_t)(d[13] | (d[14] << 8));
         k.cap_mah = (uint16_t)(d[15] | (d[16] << 8));
+        if (f->len >= 22) {                     /* cycle job values; a 17-byte D6 has none */
+            k.cycles     = d[17];
+            k.rest_chg_s = (uint16_t)(d[18] | (d[19] << 8));
+            k.rest_dis_s = (uint16_t)(d[20] | (d[21] << 8));
+        } else {
+            k.cycles = 0;
+            k.rest_chg_s = k.rest_dis_s = 0;
+        }
         r[0] = 0xD7;
         r[1] = d[1];
         r[2] = d[2];

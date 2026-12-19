@@ -109,6 +109,9 @@ static void store_status(pb_board_t *b, const uint8_t *s)
     t->time_s      = u32(&s[27]);
     t->selftest    = s[32];
     t->job_gen     = (b->caps & PB_CAP_SLOT_JOBS) ? s[33] : 0;
+    t->cyc_n       = (b->caps & PB_CAP_CYCLE) ? s[34] : 0;
+    t->cyc_total   = (b->caps & PB_CAP_CYCLE) ? s[35] : 0;
+    t->cyc_dis_mah = (b->caps & PB_CAP_CYCLE) ? u16(&s[36]) : 0;
 }
 
 /* ---- per-slot jobs ------------------------------------------------------- */
@@ -145,7 +148,7 @@ static void send_job(uint8_t dst, uint8_t b, int k)
 {
     const job_slot_t *js = &s_jobs[b * PB_SLOTS + k];
     const pb_job_t *j = &js->job;
-    uint8_t d[17];
+    uint8_t d[22];
     d[0] = 0xD6;
     d[1] = (uint8_t)k;
     d[2] = js->gen;
@@ -158,6 +161,9 @@ static void send_job(uint8_t dst, uint8_t b, int k)
     d[11] = (uint8_t)j->chg_ma; d[12] = (uint8_t)(j->chg_ma >> 8);
     d[13] = (uint8_t)j->dis_ma; d[14] = (uint8_t)(j->dis_ma >> 8);
     d[15] = (uint8_t)j->cap_mah; d[16] = (uint8_t)(j->cap_mah >> 8);
+    d[17] = j->cycles;                       /* 22 bytes: a board before 0.2.2.0 reads the first 17 */
+    d[18] = (uint8_t)j->rest_chg_s; d[19] = (uint8_t)(j->rest_chg_s >> 8);
+    d[20] = (uint8_t)j->rest_dis_s; d[21] = (uint8_t)(j->rest_dis_s >> 8);
     s_jslot = (uint8_t)k;
     send(dst, d, sizeof d);
 }
@@ -430,6 +436,11 @@ int pb_job_supported(int g)
     if (g < 0 || b >= s_st.board_count || pb_update_running()) return 0;
     pb = &s_st.board[b];
     return pb->in_app && (pb->caps & PB_CAP_SLOT_JOBS) && pb->slot[g % PB_SLOTS].valid;
+}
+
+int pb_cycle_supported(int g)
+{
+    return pb_job_supported(g) && (s_st.board[g / PB_SLOTS].caps & PB_CAP_CYCLE);
 }
 
 int pb_job_get(int g, pb_job_t *out)

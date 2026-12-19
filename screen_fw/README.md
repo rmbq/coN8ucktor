@@ -55,22 +55,22 @@ The N8 has three front panel keys: UP, DOWN and FUNC. FUNC short is "enter/confi
 
 **Link slots** is the first item of the settings menu. Default On, as on the stock charger.
 
-- **On:** all slots run one shared job, the *linked job*. The menu shows its values as rows right after "Link slots", the same rows the slot job editor has (the table below, without Start and Back). Rows come and go with the job and the type: Charge with NiMH shows −dV peak and Capacity, Charge with Li-Ion shows Charge to. Task list: Charge, Discharge, Analysis, Activation, Cap. Plus (Cap. Plus only for NiMH and NiCd; a type change to another type turns it back into Charge). A FUNC tap on a slot does not open a job screen: on the working screen it opens the channel overview, on the overview it returns to the working screen on that slot.
+- **On:** all slots run one shared job, the *linked job*. The menu shows its values as rows right after "Link slots", the same rows the slot job editor has (the table below, without Start and Back). Rows come and go with the job and the type: Charge with NiMH shows −dV peak and Capacity, Charge with Li-Ion shows Charge to. Task list: Charge, Discharge, Cycle (Cycle only while every online board takes it, see "Slot jobs"). A FUNC tap on a slot does not open a job screen: on the working screen it opens the channel overview, on the overview it returns to the working screen on that slot.
 - **Off:** the job rows are hidden. Every slot has its own job, set by a FUNC tap on the slot (power_fw boards, below). In that editor the task list has no "Menu default" (there is no menu job to follow); "Stop" stays. A slot that has no job of its own yet starts from the linked job's values and runs them (D4).
-- **Stock power boards** have no per-slot jobs. While one is online its slots always follow the settings (D4), so Link slots shows `On (stock PB)` and cannot be changed (FUNC beeps twice). If no online board takes per-slot jobs, the rows that D4 cannot carry (Charge to, −dV peak, Capacity, Cut-off) are hidden: D4 has task, battery type and one current only.
+- **Stock power boards** have no per-slot jobs. While one is online its slots always follow the settings (D4), so Link slots shows `On (stock PB)` and cannot be changed (FUNC beeps twice). If no online board takes per-slot jobs, the rows that D4 cannot carry (Charge to, −dV peak, Capacity, Cut-off, Cycles and the rests) are hidden: D4 has task, battery type and one current only. D4 has no Cycle: a stored linked job Cycle goes to such boards as Charge.
 
 Editing a job row: FUNC edits a working copy (UP / DOWN change it, the rows follow), FUNC short confirms, FUNC long cancels. A confirmed value is saved and sent at once; nothing is sent while it is being chosen.
 
 What reaches the power boards:
-- **D4 (every board, also stock ones):** task, battery type and current of the linked job. The current is the charge current, or the discharge current for the task Discharge. It changes only when a value is confirmed.
-- **D6 (power_fw boards), while linked:** the linked job goes to every slot as its own job. A confirmed change of the task or the battery type is sent with the start flag: running and finished slots stop and start the new job 0.5 s later (like a D4 task change). Any other change (currents, voltages, −dV, capacity) is sent without the start flag. Switching Link On sends the job to every slot without the start flag. Switching Off sends nothing: slots keep the job they have. A slot that shows up later (a board coming online, or after a screen restart) gets the linked job without the start flag, and the screen compares every slot's job with the linked one in each step.
-- **What a D6 without the start flag does** (`power_fw/src/app/job.c`, `job_slot_config`): the power board stores the values and reports the new gen in `D5` `s[33]`. A running job of the same task and type takes the new charge and discharge currents at once and goes on. Its other values (voltages, −dV, capacity) stay as the job started, because they are copied when the job starts. A finished slot stays finished. The new values are used by the slot's next job: the next battery in that slot, or a slot that is idle with a battery in and has now a job to run (it starts 0.5 s later). So a changed current applies to a running charge at once, a changed voltage only to the next job, and a changed task or type restarts the slot, because it is sent with the start flag.
+- **D4 (every board, also stock ones):** task, battery type and current of the linked job (Cycle as Charge). The current is the charge current, or the discharge current for the task Discharge. It changes only when a value is confirmed.
+- **D6 (power_fw boards), while linked:** the linked job goes to every slot as its own job. A confirmed change of the task or the battery type is sent with the start flag: running and finished slots stop and start the new job 0.5 s later (like a D4 task change). Any other change (currents, voltages, −dV, capacity, cycles, rests) is sent without the start flag. Switching Link On sends the job to every slot without the start flag. Switching Off sends nothing: slots keep the job they have. A slot that shows up later (a board coming online, or after a screen restart) gets the linked job without the start flag, and the screen compares every slot's job with the linked one in each step.
+- **What a D6 without the start flag does** (`power_fw/src/app/job.c`, `job_slot_config`): the power board stores the values and reports the new gen in `D5` `s[33]`. A running job of the same task and type takes the new charge and discharge currents at once and goes on. Its other values (voltages, −dV, capacity, cycles, rests) stay as the job started, because they are copied when the job starts. A finished slot stays finished. The new values are used by the slot's next job: the next battery in that slot, or a slot that is idle with a battery in and has now a job to run (it starts 0.5 s later). So a changed current applies to a running charge at once, a changed voltage only to the next job, and a changed task or type restarts the slot, because it is sent with the start flag.
 
 **Slot jobs** (Link slots Off, `power_fw` on the power boards: it sets bit 0 of `D3` byte 23). A FUNC tap on the working screen, or on a tile of the overview, opens the job of that slot:
 
 | Row | Values | Shown for |
 |---|---|---|
-| Job | Charge, Discharge, Analysis, Activation, Cap. Plus, Stop | always |
+| Job | Charge, Discharge, Cycle, Stop (Cycle only on power boards with power_fw 0.2.2.0 or later: bit 1 of `D3` byte 23) | always |
 | Battery | the types of the settings menu | every job |
 | Charge to | Li-Ion 3.600–4.200 V, LiHv 3.800–4.350 V, LiFePO4 3.200–3.650 V, NiZn 1.700–1.900 V; 10 mV steps | jobs with a charge, Li types and NiZn |
 | −dV peak | 3–20 mV, default 10 mV | jobs with a charge, NiMH/NiCd and Auto |
@@ -78,6 +78,13 @@ What reaches the power boards:
 | Cut-off | Li-Ion 2.50–3.50 V, LiHv 2.80–3.60 V, LiFePO4 2.00–3.00 V (50 mV steps), NiZn 1.100–1.500 V, NiMH/NiCd 0.800–1.200 V (10 mV steps) | jobs with a discharge, not with Auto |
 | Chg current | 0.10–1.50 A, 50 mA steps | jobs with a charge |
 | Dis current | 0.10–1.00 A, 50 mA steps (the power board's limit) | jobs with a discharge |
+| Cycles | 1–100, default 3: discharge/charge pairs | Cycle |
+| Chg rest | 0–3600 s, default 300 s: the rest after each charge (none after the last one) | Cycle |
+| Dis rest | 0–3600 s, default 300 s: the rest after each discharge | Cycle |
+
+Rests change in steps of 5 s up to 1 min, 30 s up to 10 min, then 60 s. The editor shows 9 rows; a Cycle job has more, and the list scrolls with the cursor.
+
+- **Cycle** (task 6, power_fw's own, `D6` only): Cycles times discharge to the cut-off, rest, charge to the normal end of the type (−ΔV, CV end, capacity cut-off), rest; no rest after the last charge, so the job ends with a charged cell. Every phase runs to its end. The header shows the phase (`Discharge`, `Rest`, `Charge`, then `Cycled`); the info line below the curve shows the cycle and the capacity of the last discharge, `Cycle 2/3 dis 1890mAh`. A fault (over temperature, over capacity, voltage drop, a cell above the type's voltage) ends the whole job with its finish code.
 
 - A NiMH or NiCd charge has no target voltage: it ends on −ΔV, flat voltage or the capacity cut-off. With the capacity Off, the power board's capacity limit of the type stays. As a backstop the power board also ends it when the loaded voltage stays at 1.65 V for 5 s (1.55 V for slots that follow D4, as stock).
 - A charge that starts with the cell above the type's voltage ends at once with finish code 9, "High V" (see "Slot tiles").
@@ -93,8 +100,7 @@ What reaches the power boards:
 |---|---|
 | mint, bars + % | charging |
 | azure, bars + % | discharging |
-| yellow, bars + % | analysis |
-| lavender, bars + % | activation, Capacity Plus |
+| lavender, bars + % | cycle job, rest between two phases (its discharges are azure, its charges mint) |
 | pink with a tick | finished, waits for removal |
 | coral with `!` | charge stopped by a fault (over temperature, over capacity, voltage drop) |
 | grey-pink, bars + % | battery present, job not started yet |
@@ -108,7 +114,7 @@ The header shows the end reason of a finished charge: `Full`, `Full -dV`, `Full 
 Settings
   Link slots         Off | On   (default On; "On (stock PB)" and fixed while a stock power board is online)
   -- only with Link slots On: the linked job, only the rows its task and type use --
-  Job                Charge | Discharge | Analysis | Activation | Cap. Plus   (Cap. Plus only for NiMH/NiCd)
+  Job                Charge | Discharge | Cycle   (Cycle only while every online board takes it)
   Battery            Auto | NiMH | NiCd | Li-Ion | NiZn | LiFePO4 | LiHv   (no Eneloop: it is NiMH)
   Charge to          Li-Ion, LiHv, LiFePO4, NiZn
   -dV peak           NiMH, NiCd, Auto
@@ -116,6 +122,9 @@ Settings
   Cut-off            jobs with a discharge
   Chg current        0.10A ... 1.50A (50 mA steps), jobs with a charge
   Dis current        0.10A ... 1.00A (the power board caps discharge at 1.0A), jobs with a discharge
+  Cycles             1 ... 100, Cycle
+  Chg rest           0 ... 3600 s, Cycle
+  Dis rest           0 ... 3600 s, Cycle
   --
   Channel overview   all slots of all boards (only with -D UI_CHANNEL_OVERVIEW)
   Input Power Limit  Auto (from the input voltage) | 18W
@@ -132,8 +141,8 @@ Settings
 - **Settings reach the power boards only when confirmed** (FUNC short in the edit). The power boards rewrite their settings flash on every change of task, type, current or budget, so nothing is sent while a value is being chosen.
 - Changing task or battery type aborts the running jobs on every board (power board behaviour); batteries still inserted start again with the new settings. See "Link slots" for what a change of another value does.
 - The linked job is global: with Link slots On it is every slot's job; with Off it is the job of the slots that have none of their own.
-- The task Cap. Plus is task code 4 (discharge, then charge).
-- The settings blob has version 5 (Link slots and the linked job); an older or invalid blob gives the defaults: Link On, Charge, NiMH (cut-off 0.900 V), 1.0 A charge and discharge, −dV 10 mV, capacity Off.
+- The task Cycle is task code 6, power_fw's own; it reaches the power boards only in `D6` (protocol doc 11). The stock tasks Analysis, Activation and Charge with activation (codes 2–4) are not offered.
+- The settings blob has version 7 (Cycle and its values); an older or invalid blob gives the defaults: Link On, Charge, NiMH (cut-off 0.900 V), 1.0 A charge and discharge, −dV 10 mV, capacity Off, 3 cycles, 300 s rests.
 - Self Check does not start the power board self-test (`FE` / task 5, protocol doc 9); it only shows what the screen board knows.
 - Input power limit, like the stock firmware: 6.0–10.0 V input 18 W, 10.0–13.0 V 36 W (18 W with the 18W option), anything else 10 W. The band changes only after the voltage has been clearly inside another band (±150 mV) for 1 s, so the budget does not jitter. Budget per board = limit / boards − 500 mW.
 - Self Check shows "fw bootloader" for a power board that answers from its bootloader. Such a board is not polled; the others are.
@@ -197,7 +206,7 @@ Run `.pio/build/sim/program.exe` from `screen_fw` (SDL3.dll is copied next to it
 | S | screenshot `sim_out/shot_NNN.bmp` |
 | Esc | quit |
 
-An inserted battery has the chemistry the board is set to (Auto: NiMH) and a state of charge that depends on the slot. Battery model: open-circuit voltage curve per chemistry, internal resistance, CC/CV charge for Li types and NiZn (ends when the current falls to a tenth of the set current), constant current charge for Ni types (ends when full, "-dV"), discharge to the cut-off voltage, analysis / activation / Capacity Plus as phase sequences, shared power budget, temperature, capacity / energy / time counters.
+An inserted battery has the chemistry the board is set to (Auto: NiMH) and a state of charge that depends on the slot. Battery model: open-circuit voltage curve per chemistry, internal resistance, CC/CV charge for Li types and NiZn (ends when the current falls to a tenth of the set current), constant current charge for Ni types (ends when full, "-dV"), discharge to the cut-off voltage, analysis / activation / Capacity Plus as phase sequences (D4), the cycle job with its rests (D6 task 6), shared power budget, temperature, capacity / energy / time counters.
 
 ### Headless scripts
 

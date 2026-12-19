@@ -73,7 +73,7 @@ static uint8_t s_confirm_btn;
 static int      s_jslot;                 /* global slot being edited */
 static pb_job_t s_jd, s_jsave;           /* the job being edited, its value before an edit */
 static uint8_t  s_jrows[SJ_ROW_COUNT];
-static int      s_jn, s_jcur;            /* visible rows, cursor */
+static int      s_jn, s_jcur, s_jtop;    /* rows of the job, cursor, first row on screen */
 static uint8_t  s_jedit;
 
 static const pb_slot_t s_noslot;
@@ -367,10 +367,21 @@ static void main_draw(uint32_t now)
         if (s->r_mohm) snprintf(b, sizeof b, "%um" GLYPH_OHM " / %d" GLYPH_DEGREE "C", s->r_mohm, s->temp_slot);
         else           snprintf(b, sizeof b, "--m" GLYPH_OHM " / %d" GLYPH_DEGREE "C", s->temp_slot);
         field(FD_ROW3, PX + 22, ROW_Y0 + 3 * ROW_DY, 168, b, F_ROW, TH_FG, TH_BG, ALIGN_LEFT);
-        snprintf(b, sizeof b, "%u.%02uWh %u.%02uW PCB %d" GLYPH_DEGREE "C",
-                 s->e_mwh / 1000u, s->e_mwh % 1000u / 10u, s->p_mw / 1000u, s->p_mw % 1000u / 10u,
-                 s->temp_board);
-        field(FD_INFO, PX, INFO_Y, GW, b, F_INFO, TH_DIM, TH_BG, ALIGN_LEFT);
+        if (s->cyc_total && (slot_is_running(s->state) || s->state == PB_ST_CYC_DONE)) {
+            /* a cycle job: its progress and the capacity of the last discharge */
+            int k = snprintf(b, sizeof b, "Cycle %u/%u", s->cyc_n, s->cyc_total);
+            if (s->cyc_dis_mah) {
+                snprintf(b + k, sizeof b - (size_t)k, " dis %umAh", s->cyc_dis_mah);
+                if ((int)strlen(b) > GW / F_INFO->width)           /* too long: without "Cycle " */
+                    snprintf(b, sizeof b, "%u/%u dis %umAh", s->cyc_n, s->cyc_total, s->cyc_dis_mah);
+            }
+            field(FD_INFO, PX, INFO_Y, GW, b, F_INFO, TH_DIM, TH_BG, ALIGN_LEFT);
+        } else {
+            snprintf(b, sizeof b, "%u.%02uWh %u.%02uW PCB %d" GLYPH_DEGREE "C",
+                     s->e_mwh / 1000u, s->e_mwh % 1000u / 10u, s->p_mw / 1000u, s->p_mw % 1000u / 10u,
+                     s->temp_board);
+            field(FD_INFO, PX, INFO_Y, GW, b, F_INFO, TH_DIM, TH_BG, ALIGN_LEFT);
+        }
     } else {
         field(FD_ROW0, PX + 22, ROW_Y0, 168, "--", F_ROW, TH_DIM, TH_BG, ALIGN_LEFT);
         field(FD_ROW1, PX + 22, ROW_Y0 + ROW_DY, 168, "--:--:--", F_ROW, TH_DIM, TH_BG, ALIGN_LEFT);
@@ -502,6 +513,8 @@ static const char *const *job_row_icon(int row)
     case SJ_TYPE:  return IC_BATTERY;
     case SJ_DV:    return IC_WAVE;
     case SJ_CAP:   return IC_CAPACITY;
+    case SJ_CYCLES: return IC_TASK;
+    case SJ_REST_CHG: case SJ_REST_DIS: return IC_CLOCK;
     default:       return IC_BOLT;
     }
 }
@@ -749,6 +762,7 @@ static void footer(const char *s)
 #define JROW_H  26
 #define JVAL_X  112
 #define JVAL_W  (HAL_LCD_W - 6 - JVAL_X)
+#define JROWS   9                /* rows on screen; a Cycle job has more: the list scrolls */
 
 static void job_open(int g)
 {
@@ -756,6 +770,7 @@ static void job_open(int g)
     sj_init(&s_jd, g);
     s_jn = sj_rows(&s_jd, s_jrows);
     s_jcur = 0;
+    s_jtop = 0;
     go(SCR_JOB);
     s_jedit = 0;
 }
@@ -768,9 +783,10 @@ static void job_relayout(int row)
     for (int i = 0; i < s_jn; i++) if (s_jrows[i] == row) s_jcur = i;
 }
 
+/* Screen row i shows job row s_jtop + i */
 static void job_row(int i)
 {
-    int row = i < s_jn ? s_jrows[i] : -1, y = JROW_Y0 + i * JROW_H, sel = i == s_jcur;
+    int k = s_jtop + i, row = k < s_jn ? s_jrows[k] : -1, y = JROW_Y0 + i * JROW_H, sel = k == s_jcur;
     uint16_t bg = sel ? TH_SELECTED : TH_BG;
     char v[24], e[32];
     const char *t;
@@ -781,7 +797,7 @@ static void job_row(int i)
     if (row < 0) return;
     if (sel) gfx_fill(0, y, 4, JROW_H - 1, TH_ACCENT);
     if (row == SJ_START || row == SJ_BACK) {
-        t = row == SJ_BACK ? "Back" : s_jd.task > PB_TASK_CHARGE_ACTIVATION ? "Apply" : "Start";
+        t = row == SJ_BACK ? "Back" : s_jd.task == PB_JOB_NONE ? "Apply" : "Start";
         gfx_text((HAL_LCD_W - gfx_text_w(t, F_ROW)) / 2, y + (JROW_H - 1 - F_ROW->height) / 2, t, F_ROW,
                  row == SJ_START ? TH_CHARGING : TH_FG, bg);
         return;
@@ -814,8 +830,11 @@ static void job_draw(void)
     else
         snprintf(b, sizeof b, "Now: %s", s->valid ? "no battery" : "--");
     field(2, 12, JINFO_Y, HAL_LCD_W - 24, b, F_INFO, TH_DIM, TH_BG, ALIGN_LEFT);
+    if (s_jcur < s_jtop) s_jtop = s_jcur;
+    if (s_jcur >= s_jtop + JROWS) s_jtop = s_jcur - JROWS + 1;
+    if (s_jtop > 0 && s_jtop > s_jn - JROWS) s_jtop = s_jn > JROWS ? s_jn - JROWS : 0;
     if (s_full || s_dirty)
-        for (int i = 0; i < SJ_ROWS_MAX; i++) job_row(i);
+        for (int i = 0; i < JROWS; i++) job_row(i);
 }
 
 /* ---- self check and about -------------------------------------------- */
@@ -1059,7 +1078,7 @@ void ui_key(key_event_t ev)
     case SCR_JOB:
         if (s_jedit) {
             int row = s_jrows[s_jcur];
-            if (nav) { sj_step(&s_jd, row, up ? 1 : -1, SJ_LIST_SLOT); job_relayout(row); }
+            if (nav) { sj_step(&s_jd, row, up ? 1 : -1, SJ_LIST_SLOT, pb_cycle_supported(s_jslot)); job_relayout(row); }
             else if (fshort) s_jedit = 0;
             else if (flong) { s_jd = s_jsave; s_jedit = 0; job_relayout(row); }
         } else if (nav) {
@@ -1091,7 +1110,7 @@ void ui_key(key_event_t ev)
         if (s_editing && menu_is_job(menu_cur_item())) {
             /* a row of the linked job: edit a working copy, the rows follow it */
             int row = menu_cur_item() & 0x7F;
-            if (nav) { sj_step(&s_mjob, row, up ? 1 : -1, SJ_LIST_LINKED); menu_update(); }
+            if (nav) { sj_step(&s_mjob, row, up ? 1 : -1, SJ_LIST_LINKED, settings_cycle_ok()); menu_update(); }
             else if (fshort) { menu_commit_job(); beep(1); }
             else if (flong) { s_editing = 0; menu_update(); }
         } else if (s_editing) {

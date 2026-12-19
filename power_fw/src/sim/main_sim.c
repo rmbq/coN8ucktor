@@ -832,6 +832,87 @@ static int send_d6(int slot, int gen, int flags, int task, int type, int chg, in
     return send_d6c(slot, gen, flags, task, type, chg, dv, cut, ichg, idis, 0);
 }
 
+/* D6 of a cycle job (task 6, 22 bytes): cycles, rest after a charge, rest after a discharge */
+static int send_d6y(int slot, int gen, int type, int ichg, int idis, int cycles, int rest_chg, int rest_dis)
+{
+    uint8_t d[22];
+    int before = g_d7_count;
+    memset(d, 0, sizeof d);
+    d[0] = 0xD6; d[1] = (uint8_t)slot; d[2] = (uint8_t)gen; d[3] = JOB_FLAG_START;
+    d[4] = JOB_TASK_CYCLE; d[5] = (uint8_t)type;
+    d[11] = (uint8_t)ichg; d[12] = (uint8_t)(ichg >> 8);
+    d[13] = (uint8_t)idis; d[14] = (uint8_t)(idis >> 8);
+    d[17] = (uint8_t)cycles;
+    d[18] = (uint8_t)rest_chg; d[19] = (uint8_t)(rest_chg >> 8);
+    d[20] = (uint8_t)rest_dis; d[21] = (uint8_t)(rest_dis >> 8);
+    host_send(3, d, 22);
+    run_ms(30);
+    return g_d7_count > before && g_d7[1] == slot && g_d7[2] == gen ? g_d7[3] : -1;
+}
+
+/* Cycle job: 2 x (discharge, rest 20 s, charge, rest 30 s), no rest after the
+ * last charge. Every phase runs to its end; s[34..37] report the cycle, the
+ * count and the last discharge capacity. Out-of-range values, and task 6 in a
+ * 17-byte D6 (no cycle values), are refused. */
+static void sc_slot_cycle(void)
+{
+    const int s = 3;
+    int bad0, bad_n, bad_r, bad_len, ok, st, prev = -1, n_dis = 0, n_chg = 0, n_rest = 0, max_cyc = 0, dis_mah = 0;
+    uint32_t t, rest_from = 0, rest_ms[4] = { 0 }, nr = 0;
+    begin();
+    g_step = 5;
+    bad0 = send_d6y(s, 1, 2, 500, 500, 0, 30, 20);
+    bad_n = send_d6y(s, 2, 2, 500, 500, CFG_SLOT_CYCLES_MAX + 1, 30, 20);
+    bad_r = send_d6y(s, 3, 2, 500, 500, 2, CFG_SLOT_REST_MAX_S + 1, 20);
+    bad_len = send_d6(s, 4, JOB_FLAG_START, JOB_TASK_CYCLE, 2, 0, 0, 0, 500, 500);
+    st = send_d6y(s, 5, 2, 500, 500, 2, 30, 20);
+    sim_cell_set((unsigned)s, CELL_LIION, 100, 0.5, 100);
+    for (t = 0; t < 14400000; t += 100) {
+        run_ms(100);
+        if (!g_st[s].valid) continue;
+        if (S(s, 1) != prev) {
+            if (prev == JOB_ST_CYC_REST && nr < 4) rest_ms[nr++] = t - rest_from;
+            if (S(s, 1) == JOB_ST_CYC_DIS) n_dis++;
+            if (S(s, 1) == JOB_ST_CYC_CHG) n_chg++;
+            if (S(s, 1) == JOB_ST_CYC_REST) { n_rest++; rest_from = t; }
+            prev = S(s, 1);
+            trace("phase", s);
+        }
+        if (S(s, 34) > max_cyc) max_cyc = S(s, 34);
+        if (S(s, 1) == JOB_ST_CYC_DONE || S(s, 1) == 4) break;
+    }
+    dis_mah = u16(s, 36);
+    trace("end", s);
+    ok = bad0 == 1 && bad_n == 1 && bad_r == 1 && bad_len == 1 && st == 0;
+    report("cycle job: out of range refused", ok, "D7 %d %d %d %d, ok %d", bad0, bad_n, bad_r, bad_len, st);
+    ok = S(s, 1) == JOB_ST_CYC_DONE && n_dis == 2 && n_chg == 2 && n_rest == 3 && max_cyc == 2 && S(s, 35) == 2 &&
+         dis_mah > 50 && dis_mah < 120 &&
+         rest_ms[0] >= 19500 && rest_ms[0] <= 20500 && rest_ms[1] >= 29500 && rest_ms[1] <= 30500 &&
+         rest_ms[2] >= 19500 && rest_ms[2] <= 20500;
+    report("cycle job: 2 x D, rest, C, rest", ok,
+           "state=%d dis=%d chg=%d rests=%d (%u/%u/%u ms) cycle %d/%d last dis %d mAh t=%us",
+           S(s, 1), n_dis, n_chg, n_rest, (unsigned)rest_ms[0], (unsigned)rest_ms[1], (unsigned)rest_ms[2],
+           max_cyc, S(s, 35), dis_mah, (unsigned)(sim_now() / 1000));
+
+    /* NiMH, one cycle, no rests: ends on -dV, done without a rest after the charge */
+    begin();
+    g_step = 5;
+    st = send_d6y(6, 1, 9, 400, 400, 1, 0, 0);
+    sim_cell_set(6, CELL_NIMH, 60, 0.7, 80);
+    n_rest = 0; prev = -1;
+    for (t = 0; t < 14400000; t += 100) {
+        run_ms(100);
+        if (!g_st[6].valid) continue;
+        if (S(6, 1) != prev && S(6, 1) == JOB_ST_CYC_REST) n_rest++;
+        prev = S(6, 1);
+        if (S(6, 1) == JOB_ST_CYC_DONE || S(6, 1) == 4) break;
+    }
+    trace("end", 6);
+    report("cycle job: NiMH 1 cycle, no rest", st == 0 && S(6, 1) == JOB_ST_CYC_DONE && n_rest <= 1 && S(6, 34) == 1 &&
+           u16(6, 36) > 20, "state=%d finish/soc=%d rests seen=%d cycle %d/%d last dis %d mAh t=%us", S(6, 1), S(6, 6), n_rest,
+           S(6, 34), S(6, 35), u16(6, 36), (unsigned)(sim_now() / 1000));
+}
+
 /* NiMH charge with a capacity cut-off: ends at the set mAh, finish 6. A charge
  * target for a Ni type, or a capacity out of range, is refused. */
 static void sc_slot_ni_cap(void)
@@ -1047,6 +1128,7 @@ int main(int argc, char **argv)
     RUN(sc_slot_jobs);
     RUN(sc_slot_ni_cap);
     RUN(sc_slot_ni_vstop);
+    RUN(sc_slot_cycle);
     printf("%s (%d failed)\n", g_fail ? "FAILED" : "ALL PASSED", g_fail);
     return g_fail ? 1 : 0;
 }

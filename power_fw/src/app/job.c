@@ -30,6 +30,10 @@ typedef struct {
     uint16_t p_vchg, p_vcut, p_ichg, p_idis;
     uint16_t p_cap;           /* Ni charge: capacity cut-off, 0 = type limit */
     uint8_t  p_dv;
+    uint8_t  p_cycles;        /* cycle job: discharge/charge pairs */
+    uint16_t p_rest_chg, p_rest_dis;  /* cycle job: rests, s */
+    uint8_t  cyc_n;           /* cycle job: the cycle that runs, 1..p_cycles */
+    uint16_t cyc_dis_mah;     /* cycle job: capacity of the last finished discharge */
     /* measurements */
     uint8_t  present, rest_new;
     int8_t   temp_slot, temp_board;
@@ -71,8 +75,8 @@ static struct {
 } s_set;
 /* per-slot jobs from D6; task JOB_TASK_GLOBAL = follow the D4 settings */
 typedef struct {
-    uint8_t  gen, task, type, dv, restart;
-    uint16_t chg_mv, cut_mv, chg_ma, dis_ma, cap_mah;
+    uint8_t  gen, task, type, dv, restart, cycles;
+    uint16_t chg_mv, cut_mv, chg_ma, dis_ma, cap_mah, rest_chg_s, rest_dis_s;
 } slot_cfg_t;
 static slot_cfg_t s_cfg[HAL_SLOTS];
 static const uint16_t s_slot_lim[CHEM_TYPES][4] = { CFG_SLOT_LIMIT_ROWS };
@@ -731,6 +735,57 @@ static void step_cycle(job_t *c, unsigned slot)              /* task 2: D C D C 
     }
 }
 
+/* [own] Cycle job (task 6, D6 only): p_cycles times discharge, rest
+ * p_rest_dis, charge, rest p_rest_chg; no rest after the last charge. Every
+ * phase runs to its normal end (the stock activation cut its phases short at
+ * the taper or CV). A fault ends the job in state 4 with its finish code. */
+enum { CYC_DIS = 0, CYC_REST_DIS = 1, CYC_CHG = 2, CYC_REST_CHG = 3 };
+
+static int fault_code(uint8_t f) { return f == 3 || f == 4 || f == 8 || f == CFG_FINISH_HIGH_V; }
+
+static void step_cycles(job_t *c, unsigned slot)
+{
+    if (c->jstate == JOB_ST_CYC_DONE || c->jstate == 4) { stage_command(slot, STG_OFF, 0); return; }
+    switch (c->phase) {
+    case CYC_DIS:
+        discharge_step(c, slot);
+        if (c->done) {
+            int32_t m = c->mah < 0 ? -c->mah : c->mah;
+            c->cyc_dis_mah = (uint16_t)(m > 0xFFFF ? 0xFFFF : m);
+            c->t_rest = (uint32_t)c->p_rest_dis * 1000u;
+            c->phase = CYC_REST_DIS;
+            c->jstate = JOB_ST_CYC_REST;
+            stage_command(slot, STG_OFF, 0);
+        }
+        break;
+    case CYC_CHG:
+        charge_step(c, slot);
+        if (!c->done) break;
+        stage_command(slot, STG_OFF, 0);
+        if (fault_code(c->finish)) c->jstate = 4;
+        else if (c->cyc_n >= c->p_cycles) c->jstate = JOB_ST_CYC_DONE;
+        else {
+            c->t_rest = (uint32_t)c->p_rest_chg * 1000u;
+            c->phase = CYC_REST_CHG;
+            c->jstate = JOB_ST_CYC_REST;
+        }
+        break;
+    default:                                    /* a rest; a rest of 0 s ends at once */
+        if (rest_wait(c, slot) && c->t_rest) break;
+        if (c->phase == CYC_REST_DIS) {
+            begin_charge(c, slot, c->type_use);
+            c->phase = CYC_CHG;
+            c->jstate = JOB_ST_CYC_CHG;
+        } else {
+            c->cyc_n++;
+            begin_discharge(c, slot, c->type_use);
+            c->phase = CYC_DIS;
+            c->jstate = JOB_ST_CYC_DIS;
+        }
+        break;
+    }
+}
+
 /* ---- start / stop ------------------------------------------------------- */
 static void job_stop(job_t *c, unsigned slot)
 {
@@ -758,6 +813,13 @@ static void job_start(job_t *c, unsigned slot)
     case 2: begin_discharge(c, slot, c->type_sel); c->jstate = 13; break;
     case 3: begin_charge(c, slot, c->type_sel); c->jstate = 11; break;
     case 4: begin_discharge(c, slot, c->type_sel); c->jstate = 15; break;
+    case JOB_TASK_CYCLE:
+        c->cyc_n = 1;
+        c->cyc_dis_mah = 0;
+        c->phase = CYC_DIS;
+        begin_discharge(c, slot, c->type_sel);
+        c->jstate = JOB_ST_CYC_DIS;
+        break;
     default: job_stop(c, slot); break;
     }
 }
@@ -846,6 +908,9 @@ static void process_slot(job_t *c, unsigned slot)
                 c->p_vcut = k->cut_mv;
                 c->p_dv = k->dv;
                 c->p_cap = k->cap_mah;
+                c->p_cycles = k->cycles;
+                c->p_rest_chg = k->rest_chg_s;
+                c->p_rest_dis = k->rest_dis_s;
             } else {
                 c->task = s_set.task > 4 ? 0 : s_set.task;
                 c->type_sel = s_set.type;
@@ -853,6 +918,7 @@ static void process_slot(job_t *c, unsigned slot)
                 c->p_vchg = c->p_vcut = 0;
                 c->p_dv = 0;
                 c->p_cap = 0;
+                c->p_cycles = 0;
             }
             c->i_req = c->p_ichg;
             c->run = RUN_START;
@@ -887,6 +953,7 @@ static void process_slot(job_t *c, unsigned slot)
     case 2: step_cycle(c, slot); break;
     case 3: step_analysis(c, slot); break;
     case 4: step_discharge_charge(c, slot); break;
+    case JOB_TASK_CYCLE: step_cycles(c, slot); break;
     default: break;
     }
     if (c->flags) {
@@ -894,6 +961,10 @@ static void process_slot(job_t *c, unsigned slot)
         else if (c->task == 2) c->jstate = 14;           /* [own] the stock job stays "running" forever */
         else if (c->task == 3) c->jstate = 12;
         else if (c->task == 4) c->jstate = 16;
+        else if (c->task == JOB_TASK_CYCLE) {      /* [own] a stopped cycle job is a fault: show its code */
+            if (!c->finish) c->finish = (c->flags & FLAG_TEMP) ? 3 : CFG_FINISH_HIGH_V;
+            c->jstate = 4;
+        }
         else if (c->task == 1 && c->jstate == 5) c->jstate = 6;
         job_stop(c, slot);
     }
@@ -932,7 +1003,7 @@ int job_slot_config(unsigned slot, const job_slot_cfg_t *k)
     if (slot >= HAL_SLOTS || k->gen == 0) return JOB_CFG_BAD;
     d = &s_cfg[slot];
     if (k->gen == d->gen) return JOB_CFG_OK;            /* repeated frame: already applied */
-    if (k->task <= 4) {
+    if (k->task <= 4 || k->task == JOB_TASK_CYCLE) {
         const uint16_t *l;
         if (k->type >= CHEM_TYPES) return JOB_CFG_RANGE;
         l = s_slot_lim[k->type];
@@ -944,6 +1015,9 @@ int job_slot_config(unsigned slot, const job_slot_cfg_t *k)
         if (k->cap_mah && (k->cap_mah < CFG_SLOT_CAP_MIN_MAH || k->cap_mah > CFG_SLOT_CAP_MAX_MAH)) return JOB_CFG_RANGE;
         if (k->chg_ma < CFG_I_MIN_MA || k->chg_ma > CFG_I_CHG_MAX_MA) return JOB_CFG_RANGE;
         if (k->dis_ma < CFG_I_MIN_MA || k->dis_ma > CFG_I_DIS_MAX_MA) return JOB_CFG_RANGE;
+        if (k->task == JOB_TASK_CYCLE &&
+            (k->cycles < 1 || k->cycles > CFG_SLOT_CYCLES_MAX ||
+             k->rest_chg_s > CFG_SLOT_REST_MAX_S || k->rest_dis_s > CFG_SLOT_REST_MAX_S)) return JOB_CFG_RANGE;
     } else if (k->task != JOB_TASK_GLOBAL && k->task != JOB_TASK_NONE) {
         return JOB_CFG_RANGE;
     }
@@ -956,6 +1030,9 @@ int job_slot_config(unsigned slot, const job_slot_cfg_t *k)
     d->chg_ma = k->chg_ma;
     d->dis_ma = k->dis_ma;
     d->cap_mah = k->cap_mah;
+    d->cycles = k->cycles;
+    d->rest_chg_s = k->rest_chg_s;
+    d->rest_dis_s = k->rest_dis_s;
     if (k->flags & JOB_FLAG_START) d->restart = 1;
     else {
         /* [own] Without the start flag, a running slot job of the same task
@@ -1060,7 +1137,7 @@ void job_led_update(uint32_t now)
     last = now;
     for (n = 0; n < HAL_SLOTS; n++) {
         uint8_t st = s_j[n].jstate, bits = CFG_LED_OFF;
-        if (st == 4 || st == 6 || st == 12 || st == 14 || st == 16) bits = CFG_LED_DONE;
+        if (st == 4 || st == 6 || st == 12 || st == 14 || st == 16 || st == JOB_ST_CYC_DONE) bits = CFG_LED_DONE;
         else if (st >= 3) bits = CFG_LED_RUN;
         hal_led(n, bits);
     }
@@ -1092,6 +1169,13 @@ void job_fill_status(unsigned slot, uint8_t *s)
     t = c->time_ms / 1000u;
     s[27] = (uint8_t)t;  s[28] = (uint8_t)(t >> 8);  s[29] = (uint8_t)(t >> 16);  s[30] = (uint8_t)(t >> 24);
     s[31] = 0;
+    if (c->task == JOB_TASK_CYCLE && c->jstate >= 3) {      /* own: progress of a cycle job */
+        s[34] = c->cyc_n;
+        s[35] = c->p_cycles;
+        s[36] = (uint8_t)c->cyc_dis_mah;  s[37] = (uint8_t)(c->cyc_dis_mah >> 8);
+    } else {
+        s[34] = s[35] = s[36] = s[37] = 0;
+    }
 }
 
 int job_state(unsigned slot) { return slot < HAL_SLOTS ? s_j[slot].jstate : -1; }

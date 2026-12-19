@@ -26,29 +26,32 @@ static const lim_t LIM[10] = {
 };
 #define CHG_STEP 10u
 
-static const uint8_t TASK_LIST[] = {
-    PB_TASK_CHARGE, PB_TASK_DISCHARGE, PB_TASK_ANALYSIS, PB_TASK_ACTIVATION,
-    PB_TASK_CHARGE_ACTIVATION, PB_JOB_NONE,
-};
+static const uint8_t TASK_LIST[] = { PB_TASK_CHARGE, PB_TASK_DISCHARGE, PB_TASK_CYCLE, PB_JOB_NONE };
 #define N_TASK_LIST ((int)(sizeof TASK_LIST / sizeof TASK_LIST[0]))
 
 static const lim_t *lim(uint8_t type) { return &LIM[type < 10 ? type : 0]; }
-static int has_chg(uint8_t t) { return t == PB_TASK_CHARGE || t == PB_TASK_ACTIVATION ||
-                                       t == PB_TASK_ANALYSIS || t == PB_TASK_CHARGE_ACTIVATION; }
-static int has_dis(uint8_t t) { return t == PB_TASK_DISCHARGE || t == PB_TASK_ACTIVATION ||
-                                       t == PB_TASK_ANALYSIS || t == PB_TASK_CHARGE_ACTIVATION; }
+static int is_task(uint8_t t) { return t == PB_TASK_CHARGE || t == PB_TASK_DISCHARGE || t == PB_TASK_CYCLE; }
+static int has_chg(uint8_t t) { return t == PB_TASK_CHARGE || t == PB_TASK_CYCLE; }
+static int has_dis(uint8_t t) { return t == PB_TASK_DISCHARGE || t == PB_TASK_CYCLE; }
 static int is_ni(uint8_t type) { return type >= 6 && type <= 9; }
 static int wrap(int v, int d, int n) { return ((v + d) % n + n) % n; }
-static int is_ni_cap_plus(uint8_t type) { return type == 9 || type == 8; }        /* NiMH, NiCd */
 
-/* Is the task on offer in the Job row of this list for this job? */
-static int task_offered(uint8_t task, const pb_job_t *j, sj_list_t list)
+/* Is the task on offer in the Job row of this list? */
+static int task_offered(uint8_t task, sj_list_t list, int cycle_ok)
 {
-    if (list == SJ_LIST_LINKED) {
-        if (task == PB_JOB_NONE) return 0;
-        if (task == PB_TASK_CHARGE_ACTIVATION) return is_ni_cap_plus(j->type);
-    }
+    if (task == PB_JOB_NONE) return list == SJ_LIST_SLOT;
+    if (task == PB_TASK_CYCLE) return cycle_ok;
     return 1;
+}
+
+/* Rest steps: 5 s up to 1 min, 30 s up to 10 min, 60 s above */
+static uint16_t rest_step(uint16_t v, int dir)
+{
+    unsigned at = dir > 0 ? v : (v ? v - 1u : 0u), st = at < 60u ? 5u : at < 600u ? 30u : 60u;
+    int n = (int)v + dir * (int)st;
+    if (n < 0) n = 0;
+    if (n > (int)SJ_REST_MAX_S) n = (int)SJ_REST_MAX_S;
+    return (uint16_t)n;
 }
 
 static uint16_t clamp(int v, unsigned lo, unsigned hi)
@@ -73,6 +76,9 @@ void sj_default(pb_job_t *j)
     j->dv_mv = SJ_DV_DEFAULT;
     j->chg_ma = 1000;
     j->dis_ma = 1000;
+    j->cycles = SJ_CYCLES_DEFAULT;
+    j->rest_chg_s = SJ_REST_DEFAULT_S;
+    j->rest_dis_s = SJ_REST_DEFAULT_S;
 }
 
 int sj_valid(const pb_job_t *j)
@@ -80,7 +86,7 @@ int sj_valid(const pb_job_t *j)
     const lim_t *l;
     int known = 0;
     for (int i = 0; i < N_BATT_TYPES; i++) if (BATT_TYPES[i].value == j->type) known = 1;
-    if (j->task > PB_TASK_CHARGE_ACTIVATION || !known) return 0;
+    if (!is_task(j->task) || !known) return 0;
     l = lim(j->type);
     if (l->chg_max ? (j->chg_mv < l->chg_min || j->chg_mv > l->chg_max) : j->chg_mv != 0) return 0;
     if (l->cut_max ? (j->cut_mv < l->cut_min || j->cut_mv > l->cut_max) : j->cut_mv != 0) return 0;
@@ -88,6 +94,8 @@ int sj_valid(const pb_job_t *j)
     if (j->cap_mah && (j->cap_mah < SJ_CAP_MIN || j->cap_mah > SJ_CAP_MAX)) return 0;
     if (j->chg_ma < SJ_CHG_MA_MIN || j->chg_ma > SJ_CHG_MA_MAX) return 0;
     if (j->dis_ma < SJ_DIS_MA_MIN || j->dis_ma > SJ_DIS_MA_MAX) return 0;
+    if (j->cycles < SJ_CYCLES_MIN || j->cycles > SJ_CYCLES_MAX) return 0;
+    if (j->rest_chg_s > SJ_REST_MAX_S || j->rest_dis_s > SJ_REST_MAX_S) return 0;
     return 1;
 }
 
@@ -99,11 +107,16 @@ void sj_init(pb_job_t *j, int g)
     if (!j->dv_mv) j->dv_mv = SJ_DV_DEFAULT;
     if (!j->chg_ma) j->chg_ma = SJ_CHG_MA_MIN;
     if (!j->dis_ma) j->dis_ma = SJ_DIS_MA_MIN;
+    if (!j->cycles) {                         /* a job without Cycle values */
+        j->cycles = SJ_CYCLES_DEFAULT;
+        j->rest_chg_s = SJ_REST_DEFAULT_S;
+        j->rest_dis_s = SJ_REST_DEFAULT_S;
+    }
 }
 
 int sj_rows(const pb_job_t *j, uint8_t rows[SJ_ROW_COUNT])
 {
-    int n = 0, job = j->task <= PB_TASK_CHARGE_ACTIVATION;
+    int n = 0, job = is_task(j->task);
     rows[n++] = SJ_TASK;
     if (job) rows[n++] = SJ_TYPE;
     if (has_chg(j->task) && j->type && !is_ni(j->type)) rows[n++] = SJ_CHG_V;
@@ -114,6 +127,11 @@ int sj_rows(const pb_job_t *j, uint8_t rows[SJ_ROW_COUNT])
     if (has_dis(j->task) && j->type) rows[n++] = SJ_CUT_V;
     if (has_chg(j->task)) rows[n++] = SJ_CHG_I;
     if (has_dis(j->task)) rows[n++] = SJ_DIS_I;
+    if (j->task == PB_TASK_CYCLE) {
+        rows[n++] = SJ_CYCLES;
+        rows[n++] = SJ_REST_CHG;
+        rows[n++] = SJ_REST_DIS;
+    }
     rows[n++] = SJ_START;
     rows[n++] = SJ_BACK;
     return n;
@@ -126,13 +144,14 @@ int sj_menu_rows(const pb_job_t *j, int d4_only, uint8_t rows[SJ_ROW_COUNT])
     for (int i = 0; i < total; i++) {
         uint8_t r = all[i];
         if (r == SJ_START || r == SJ_BACK) continue;
-        if (d4_only && (r == SJ_CHG_V || r == SJ_DV || r == SJ_CAP || r == SJ_CUT_V)) continue;
+        if (d4_only && (r == SJ_CHG_V || r == SJ_DV || r == SJ_CAP || r == SJ_CUT_V ||
+                        r == SJ_CYCLES || r == SJ_REST_CHG || r == SJ_REST_DIS)) continue;
         rows[n++] = r;
     }
     return n;
 }
 
-void sj_step(pb_job_t *j, int row, int dir, sj_list_t list)
+void sj_step(pb_job_t *j, int row, int dir, sj_list_t list, int cycle_ok)
 {
     const lim_t *l = lim(j->type);
     switch (row) {
@@ -142,7 +161,7 @@ void sj_step(pb_job_t *j, int row, int dir, sj_list_t list)
         if (i >= N_TASK_LIST) i = 0;
         for (int n = 0; n < N_TASK_LIST; n++) {          /* the next task that is on offer */
             i = wrap(i, -dir, N_TASK_LIST);
-            if (task_offered(TASK_LIST[i], j, list)) break;
+            if (task_offered(TASK_LIST[i], list, cycle_ok)) break;
         }
         j->task = TASK_LIST[i];
         break;
@@ -152,7 +171,6 @@ void sj_step(pb_job_t *j, int row, int dir, sj_list_t list)
         while (i < N_BATT_TYPES && BATT_TYPES[i].value != j->type) i++;
         j->type = (uint8_t)BATT_TYPES[wrap(i < N_BATT_TYPES ? i : 0, -dir, N_BATT_TYPES)].value;
         type_defaults(j);
-        if (!task_offered(j->task, j, list)) j->task = PB_TASK_CHARGE;     /* Cap. Plus needs NiMH / NiCd */
         break;
     }
     case SJ_CHG_V: j->chg_mv = clamp(j->chg_mv + dir * (int)CHG_STEP, l->chg_min, l->chg_max); break;
@@ -165,6 +183,9 @@ void sj_step(pb_job_t *j, int row, int dir, sj_list_t list)
         break;
     case SJ_CHG_I: j->chg_ma = clamp(j->chg_ma + dir * (int)SJ_MA_STEP, SJ_CHG_MA_MIN, SJ_CHG_MA_MAX); break;
     case SJ_DIS_I: j->dis_ma = clamp(j->dis_ma + dir * (int)SJ_MA_STEP, SJ_DIS_MA_MIN, SJ_DIS_MA_MAX); break;
+    case SJ_CYCLES: j->cycles = (uint8_t)clamp(j->cycles + dir, SJ_CYCLES_MIN, SJ_CYCLES_MAX); break;
+    case SJ_REST_CHG: j->rest_chg_s = rest_step(j->rest_chg_s, dir); break;
+    case SJ_REST_DIS: j->rest_dis_s = rest_step(j->rest_dis_s, dir); break;
     default: break;
     }
 }
@@ -174,9 +195,7 @@ const char *sj_task_name(uint8_t task)
     switch (task) {
     case PB_TASK_CHARGE:            return "Charge";
     case PB_TASK_DISCHARGE:         return "Discharge";
-    case PB_TASK_ANALYSIS:          return "Analysis";
-    case PB_TASK_ACTIVATION:        return "Activation";
-    case PB_TASK_CHARGE_ACTIVATION: return "Cap. Plus";
+    case PB_TASK_CYCLE:             return "Cycle";
     case PB_JOB_NONE:               return "Stop";
     default:                        return "?";
     }
@@ -185,12 +204,13 @@ const char *sj_task_name(uint8_t task)
 const char *sj_row_name(int row)
 {
     static const char *const names[SJ_ROW_COUNT] = {
-        "Job", "Battery", "Charge to", "-dV peak", "Capacity", "Cut-off", "Chg current", "Dis current", "Start", "Back",
+        "Job", "Battery", "Charge to", "-dV peak", "Capacity", "Cut-off", "Chg current", "Dis current",
+        "Cycles", "Chg rest", "Dis rest", "Start", "Back",
     };
     return row >= 0 && row < SJ_ROW_COUNT ? names[row] : "";
 }
 
-int sj_row_editable(int row) { return row >= SJ_TASK && row <= SJ_DIS_I; }
+int sj_row_editable(int row) { return row >= SJ_TASK && row <= SJ_REST_DIS; }
 
 void sj_row_value(const pb_job_t *j, int row, char *b, size_t n)
 {
@@ -203,6 +223,9 @@ void sj_row_value(const pb_job_t *j, int row, char *b, size_t n)
     case SJ_CAP:   if (j->cap_mah) snprintf(b, n, "%umAh", j->cap_mah); else snprintf(b, n, "Off"); break;
     case SJ_CHG_I: snprintf(b, n, "%u.%02uA", j->chg_ma / 1000u, j->chg_ma % 1000u / 10u); break;
     case SJ_DIS_I: snprintf(b, n, "%u.%02uA", j->dis_ma / 1000u, j->dis_ma % 1000u / 10u); break;
+    case SJ_CYCLES: snprintf(b, n, "%u", j->cycles); break;
+    case SJ_REST_CHG: snprintf(b, n, "%us", j->rest_chg_s); break;
+    case SJ_REST_DIS: snprintf(b, n, "%us", j->rest_dis_s); break;
     default:       b[0] = 0; break;
     }
 }

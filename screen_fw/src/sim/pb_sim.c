@@ -14,6 +14,10 @@
  *       the slot's job in D5 s[33], D3 byte 23 = 1. A slot with its own job
  *       ignores the D4 task, type and current. pbsim_set_stock() makes a
  *       board behave like the stock firmware (no D6, D3 byte 23 = 0).
+ *       Task 6 (cycle job, power_fw 0.2.2.0: D3 byte 23 bit 1): cycles x
+ *       (discharge, rest, charge, rest), no rest after the last charge;
+ *       states 17/18/19 (discharge, charge, rest), 20 done; D5 s[34] cycle,
+ *       s[35] cycles, s[36..37] capacity of the last discharge.
  *
  * Battery model, per slot: chemistry, capacity, state of charge, internal
  * resistance, open-circuit voltage curve, temperature.
@@ -60,13 +64,15 @@
 
 typedef struct {
     int    present, chem, state, phase, cv, finish, type_used, hot;
+    int    cyc_n, cyc_dis_mah;              /* cycle job: cycle that runs, last discharge */
+    double rest_s;                          /* cycle job: rest left */
     double cap_mah, soc, r_ohm, temp;
     double idle_ms, v_mv, i_ma, cap_ctr, e_ctr, job_s, budget_mw, pin_mw;
 } cell_t;
 
 typedef struct {                        /* per-slot job (D6); task 0xFE = follow D4 */
-    uint8_t  gen, task, type, dv;
-    uint16_t chg_mv, cut_mv, chg_ma, dis_ma, cap;
+    uint8_t  gen, task, type, dv, cycles;
+    uint16_t chg_mv, cut_mv, chg_ma, dis_ma, cap, rest_chg, rest_dis;
 } sjob_t;
 
 typedef struct {
@@ -133,12 +139,13 @@ static job_t job_of(int task)
     case 2:  j.phases = "DCDC"; j.run = 13; j.done = 14; break;
     case 3:  j.phases = "CD";   j.run = 11; j.done = 12; break;
     case 4:  j.phases = "DC";   j.run = 15; j.done = 16; break;
+    case 6:  j.phases = "DC";   j.run = 17; j.done = 20; break;    /* cycle job: see cycle_end */
     default: j.phases = "C";    j.run = 3;  j.done = 4;  break;
     }
     return j;
 }
 
-static int running(int st) { return st == 3 || st == 5 || st == 11 || st == 13 || st == 15; }
+static int running(int st) { return st == 3 || st == 5 || st == 11 || st == 13 || st == 15 || (st >= 17 && st <= 19); }
 
 /* What a slot runs: its own job, or the board's D4 settings */
 static const sjob_t *own(const board_t *b, const cell_t *c)
@@ -160,6 +167,8 @@ static void reset_job(cell_t *c)
     c->idle_ms = 0;
     c->i_ma = 0;
     c->cap_ctr = c->e_ctr = c->job_s = 0;
+    c->cyc_n = c->cyc_dis_mah = 0;
+    c->rest_s = 0;
 }
 
 /* power_fw: the rest voltage at the start of a charge phase is already at or
@@ -188,13 +197,37 @@ static void start_job(board_t *b, cell_t *c)
     reset_job(c);
     j = job_of(eff_task(b, c));
     c->state = j.run;
+    if (eff_task(b, c) == 6) c->cyc_n = 1;
     c->type_used = eff_type(b, c) ? eff_type(b, c) : (is_li(c->chem) ? 4 : 6);
     if (j.phases[0] == 'C' && high_at_start(b, c)) high_end(c, 4);
+}
+
+/* Cycle job: a phase ended. Discharge: rest, then charge. Charge: the job is
+ * done after the last cycle, else rest, then the next discharge. */
+static void cycle_end(board_t *b, cell_t *c, int finish)
+{
+    const sjob_t *o = own(b, c);
+    c->cv = 0;
+    c->i_ma = 0;
+    if (c->state == 17) {
+        c->cyc_dis_mah = (int)lround(c->cap_ctr);
+        c->phase = 1;
+        c->state = 19;
+        c->rest_s = o->rest_dis;
+    } else if (c->cyc_n >= o->cycles) {
+        c->state = 20;
+        c->finish = finish;
+    } else {
+        c->phase = 0;
+        c->state = 19;
+        c->rest_s = o->rest_chg;
+    }
 }
 
 static void end_phase(board_t *b, cell_t *c, int finish)
 {
     job_t j = job_of(eff_task(b, c));
+    if (eff_task(b, c) == 6) { cycle_end(b, c, finish); return; }
     c->cv = 0;
     c->i_ma = 0;
     if (c->state == j.run && j.phases[c->phase + 1]) {
@@ -225,8 +258,23 @@ static void cell_step(board_t *b, cell_t *c, double dt, double slot_budget)
         if (own(b, c)->cut_mv) cut = own(b, c)->cut_mv;
     }
 
-    if (running(c->state)) {
-        char ph = job_of(eff_task(b, c)).phases[c->phase];
+    if (c->state == 19) {                                   /* cycle job: rest */
+        c->job_s += dt;
+        c->i_ma = 0;
+        c->v_mv = o;
+        c->rest_s -= dt;
+        if (c->rest_s <= 0) {
+            c->cap_ctr = c->e_ctr = 0;
+            if (c->phase == 1) {
+                c->state = 18;
+                if (high_at_start(b, c)) high_end(c, 4);
+            } else {
+                c->cyc_n++;
+                c->state = 17;
+            }
+        }
+    } else if (running(c->state)) {
+        char ph = eff_task(b, c) == 6 ? (c->state == 17 ? 'D' : 'C') : job_of(eff_task(b, c)).phases[c->phase];
         c->job_s += dt;
         c->budget_mw = slot_budget;
         if (ph == 'C') {
@@ -370,6 +418,11 @@ static void reply_d5(board_t *b, int slot)
         put32(&d[28], lround(c->job_s));
     }
     if (!b->stock) d[34] = b->sj[slot & 7].gen;          /* s[33]: the slot's job */
+    if (!b->stock && c->present && c->cyc_n && eff_task(b, c) == 6) {   /* s[34..37]: cycle job */
+        d[35] = (uint8_t)c->cyc_n;
+        d[36] = own(b, c)->cycles;
+        put16(&d[37], c->cyc_dis_mah);
+    }
     send(b->addr, d, sizeof d);
 }
 
@@ -486,7 +539,7 @@ static void handle(int k, const link_frame_t *f)
         d[1] = 0x01;
         memcpy(&d[2], "NNXSLAVEP", 9);
         memcpy(&d[19], b->version, 4);
-        d[23] = (uint8_t)(b->stock ? 0x00 : 0x01);            /* per-slot jobs (D6) */
+        d[23] = (uint8_t)(b->stock ? 0x00 : 0x03);            /* per-slot jobs (D6), cycle job */
         d[24] = 0x00;                                         /* calibration valid */
         d[25] = 0x53; d[26] = 0x49; d[27] = 0x4D; d[28] = (uint8_t)('0' + k);
         send(b->addr, d, sizeof d);
@@ -526,17 +579,23 @@ static void handle(int k, const link_frame_t *f)
             uint16_t chg = (uint16_t)(d[6] | d[7] << 8), cut = (uint16_t)(d[9] | d[10] << 8);
             uint16_t ic = (uint16_t)(d[11] | d[12] << 8), id = (uint16_t)(d[13] | d[14] << 8);
             uint16_t cap = (uint16_t)(d[15] | d[16] << 8);
-            if (task <= 4 && (d[5] > 9 || ic < 100 || ic > 1500 || id < 100 || id > 1000 ||
+            int cyc = f->len >= 22 ? d[17] : 0;
+            uint16_t rc = f->len >= 22 ? (uint16_t)(d[18] | d[19] << 8) : 0;
+            uint16_t rd = f->len >= 22 ? (uint16_t)(d[20] | d[21] << 8) : 0;
+            if (task == 6 && (cyc < 1 || cyc > 100 || rc > 3600 || rd > 3600)) r[3] = 1;
+            else if ((task <= 4 || task == 6) && (d[5] > 9 || ic < 100 || ic > 1500 || id < 100 || id > 1000 ||
                               (cap && (cap < 100 || cap > 5000)) || (chg && d[5] >= 6) ||
                               (d[8] && (d[8] < 3 || d[8] > 20)) || (cut && cut < 800))) r[3] = 1;
-            else if (task > 4 && task != 0xFE && task != 0xFF) r[3] = 1;
+            else if (task > 4 && task != 6 && task != 0xFE && task != 0xFF) r[3] = 1;
             else {
                 j = &b->sj[k2];
                 j->gen = d[2]; j->task = (uint8_t)task; j->type = d[5]; j->dv = d[8];
                 j->chg_mv = chg; j->cut_mv = cut; j->chg_ma = ic; j->dis_ma = id; j->cap = cap;
+                j->cycles = (uint8_t)cyc; j->rest_chg = rc; j->rest_dis = rd;
                 if (d[3] & 1) reset_job(&b->c[k2]);
-                fprintf(stderr, "pbsim: board %d slot %d job %u: task %u type %u %u/%u mV %u/%u mA%s\n", k + 1, k2 + 1,
-                        j->gen, j->task, j->type, chg, cut, ic, id, (d[3] & 1) ? " (start)" : "");
+                fprintf(stderr, "pbsim: board %d slot %d job %u: task %u type %u %u/%u mV %u/%u mA cycles %d rests %u/%u s%s\n",
+                        k + 1, k2 + 1, j->gen, j->task, j->type, chg, cut, ic, id, cyc, rc, rd,
+                        (d[3] & 1) ? " (start)" : "");
             }
         }
         send(b->addr, r, 4);

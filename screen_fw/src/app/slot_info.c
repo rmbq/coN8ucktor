@@ -5,13 +5,14 @@
 int slot_is_running(uint8_t st)
 {
     return st == PB_ST_CHARGING || st == PB_ST_DISCHARGING || st == PB_ST_ANALYSIS ||
-           st == PB_ST_ACTIVATION || st == PB_ST_CHG_ACT;
+           st == PB_ST_ACTIVATION || st == PB_ST_CHG_ACT ||
+           st == PB_ST_CYC_DIS || st == PB_ST_CYC_CHG || st == PB_ST_CYC_REST;
 }
 
 int slot_is_done(uint8_t st)
 {
     return st == PB_ST_CHARGE_DONE || st == PB_ST_DISCHARGE_DONE || st == PB_ST_ANALYSIS_DONE ||
-           st == PB_ST_ACTIVATION_DONE || st == PB_ST_CHG_ACT_DONE;
+           st == PB_ST_ACTIVATION_DONE || st == PB_ST_CHG_ACT_DONE || st == PB_ST_CYC_DONE;
 }
 
 /* Finish codes 3 (over temperature), 4 (over capacity), 8 (voltage drop) and
@@ -59,6 +60,10 @@ const char *slot_status_text(const pb_slot_t *s)
     case PB_ST_ANALYSIS_DONE:   return "Analyzed";
     case PB_ST_ACTIVATION_DONE: return "Activated";
     case PB_ST_CHG_ACT_DONE:    return "Done";
+    case PB_ST_CYC_DIS:         return "Discharge";     /* cycle job: the cycle shows in the info line */
+    case PB_ST_CYC_CHG:         return "Charge";
+    case PB_ST_CYC_REST:        return "Rest";
+    case PB_ST_CYC_DONE:        return "Cycled";
     default:                    return "Waiting";
     }
 }
@@ -68,8 +73,8 @@ uint16_t slot_color(const pb_slot_t *s)
     switch (slot_class(s)) {
     case SC_RUN:
         switch (s->state) {
-        case PB_ST_CHARGING:    return TH_CHARGING;
-        case PB_ST_DISCHARGING: return TH_DISCHARGING;
+        case PB_ST_CHARGING:    case PB_ST_CYC_CHG: return TH_CHARGING;
+        case PB_ST_DISCHARGING: case PB_ST_CYC_DIS: return TH_DISCHARGING;
         case PB_ST_ANALYSIS:    return TH_WARN;
         default:                return TH_ACTIVATE;
         }

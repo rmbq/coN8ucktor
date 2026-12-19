@@ -12,16 +12,20 @@
 #define PB_MAX_BOARDS 3
 #define PB_SLOTS      8
 
-/* Task codes (D4 DATA[4]) */
+/* Task codes (D4 DATA[4]; D6 DATA[4]). This screen offers Charge, Discharge
+ * and Cycle. Cycle is power_fw's own (D6 only, boards with PB_CAP_CYCLE). */
 enum { PB_TASK_CHARGE = 0, PB_TASK_DISCHARGE = 1, PB_TASK_ACTIVATION = 2,
-       PB_TASK_ANALYSIS = 3, PB_TASK_CHARGE_ACTIVATION = 4, PB_TASK_SELFTEST = 5 };
+       PB_TASK_ANALYSIS = 3, PB_TASK_CHARGE_ACTIVATION = 4, PB_TASK_SELFTEST = 5,
+       PB_TASK_CYCLE = 6 };
 
 /* Job states (D5 s[1]) */
 enum { PB_ST_IDLE = 0, PB_ST_CHARGING = 3, PB_ST_CHARGE_DONE = 4,
        PB_ST_DISCHARGING = 5, PB_ST_DISCHARGE_DONE = 6,
        PB_ST_ANALYSIS = 11, PB_ST_ANALYSIS_DONE = 12,
        PB_ST_ACTIVATION = 13, PB_ST_ACTIVATION_DONE = 14,
-       PB_ST_CHG_ACT = 15, PB_ST_CHG_ACT_DONE = 16 };
+       PB_ST_CHG_ACT = 15, PB_ST_CHG_ACT_DONE = 16,
+       /* cycle job (power_fw) */
+       PB_ST_CYC_DIS = 17, PB_ST_CYC_CHG = 18, PB_ST_CYC_REST = 19, PB_ST_CYC_DONE = 20 };
 
 /* Presence (D5 s[3]) */
 enum { PB_PRESENT = 1, PB_ABSENT = 4 };
@@ -46,6 +50,10 @@ typedef struct {
     uint32_t time_s;
     uint8_t  selftest;
     uint8_t  job_gen;        /* s[33]: per-slot job in use (boards with PB_CAP_SLOT_JOBS) */
+    /* cycle job (boards with PB_CAP_CYCLE), 0 otherwise */
+    uint8_t  cyc_n;          /* s[34]: the cycle that runs, 1..cyc_total     */
+    uint8_t  cyc_total;      /* s[35]: cycles of the job                     */
+    uint16_t cyc_dis_mah;    /* s[36..37]: capacity of the last discharge    */
 } pb_slot_t;
 
 typedef struct {
@@ -101,11 +109,12 @@ typedef struct {
  * job and sends it again whenever the board reports another one in D5 s[33]
  * (a board restarted, or this screen did). */
 #define PB_CAP_SLOT_JOBS 0x01
+#define PB_CAP_CYCLE     0x02        /* D6 task PB_TASK_CYCLE (power_fw 0.2.2.0 and later) */
 #define PB_JOB_GLOBAL    0xFE        /* follow the global settings (D4) */
 #define PB_JOB_NONE      0xFF        /* start nothing */
 
 typedef struct {
-    uint8_t  task;           /* PB_TASK_CHARGE .. PB_TASK_CHARGE_ACTIVATION, PB_JOB_NONE, PB_JOB_GLOBAL */
+    uint8_t  task;           /* PB_TASK_CHARGE, PB_TASK_DISCHARGE, PB_TASK_CYCLE, PB_JOB_NONE, PB_JOB_GLOBAL */
     uint8_t  type;           /* battery type code, 0 = auto                  */
     uint8_t  dv_mv;          /* -dV of a Ni charge, 0 = power board default  */
     uint16_t chg_mv;         /* charge target, 0 = type default (Ni: none)   */
@@ -113,6 +122,9 @@ typedef struct {
     uint16_t chg_ma;         /* charge current                               */
     uint16_t dis_ma;         /* discharge current                            */
     uint16_t cap_mah;        /* Ni charge: capacity cut-off, 0 = type limit  */
+    uint8_t  cycles;         /* Cycle: discharge/charge pairs, 1..100        */
+    uint16_t rest_chg_s;     /* Cycle: rest after each charge, s             */
+    uint16_t rest_dis_s;     /* Cycle: rest after each discharge, s          */
 } pb_job_t;
 
 /* Settings sent with every poll (global per board, see protocol doc 5.1) */
@@ -152,6 +164,7 @@ const char       *pb_update_error_name(uint8_t error);
 
 /* Per-slot jobs, g = global slot (board * 8 + slot) */
 int  pb_job_supported(int g);                    /* board online, runs power_fw, slot seen */
+int  pb_cycle_supported(int g);                  /* pb_job_supported, and the board has the cycle job */
 int  pb_job_get(int g, pb_job_t *out);           /* 1 if the slot has its own job (not PB_JOB_GLOBAL) */
 /* Sends the job; the slot's running job stops and the new one starts (after
  * 0.5 s with a battery in). Returns 0 if the slot's board cannot take it. */

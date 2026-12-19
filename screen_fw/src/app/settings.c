@@ -37,9 +37,10 @@ settings_t g_set;
 static uint32_t s_restore;
 
 #define SETTINGS_MAGIC 0x5343u   /* "CS" */
-#define SETTINGS_VER   6u       /* 3: buzzer default changed to Off; 4: Eneloop removed from the types;
+#define SETTINGS_VER   7u       /* 3: buzzer default changed to Off; 4: Eneloop removed from the types;
                                  * 5: Link slots and the linked job replace task, type, current, Capacity Plus;
-                                 * 6: every slot's own job */
+                                 * 6: every slot's own job; 7: Cycle replaces Analysis, Activation and
+                                 * Cap. Plus, with its cycles and rests */
 
 typedef struct {
     uint16_t   magic;
@@ -66,7 +67,8 @@ static void defaults(void)
 {
     memset(&g_set, 0, sizeof g_set);
     g_set.link = 1;           /* On, like the stock charger */
-    sj_default(&g_set.job);   /* Charge, NiMH, 1.0 A both ways, -dV 10 mV, capacity cut-off Off */
+    sj_default(&g_set.job);   /* Charge, NiMH, 1.0 A both ways, -dV 10 mV, capacity cut-off Off,
+                               * Cycle: 3 cycles, 5 min rests */
     g_set.backlight = 0;      /* High */
     g_set.buzzer = 3;         /* Off */
     for (int g = 0; g < PB_MAX_BOARDS * PB_SLOTS; g++) no_slot_job(&g_set.slot_job[g]);
@@ -119,6 +121,14 @@ int settings_link_forced(void)
 
 int settings_linked(void) { return g_set.link || settings_link_forced(); }
 
+int settings_cycle_ok(void)
+{
+    const pb_state_t *st = pb_state();
+    for (int i = 0; i < st->board_count; i++)
+        if (st->board[i].in_app && !(st->board[i].caps & PB_CAP_CYCLE)) return 0;
+    return 1;                    /* nothing online: nothing known, offer everything */
+}
+
 int settings_d4_only(void)
 {
     const pb_state_t *st = pb_state();
@@ -148,7 +158,8 @@ void settings_apply_linked(int start)
 static int job_same(const pb_job_t *a, const pb_job_t *b)      /* not memcmp: padding */
 {
     return a->task == b->task && a->type == b->type && a->dv_mv == b->dv_mv && a->chg_mv == b->chg_mv &&
-           a->cut_mv == b->cut_mv && a->chg_ma == b->chg_ma && a->dis_ma == b->dis_ma && a->cap_mah == b->cap_mah;
+           a->cut_mv == b->cut_mv && a->chg_ma == b->chg_ma && a->dis_ma == b->dis_ma && a->cap_mah == b->cap_mah &&
+           a->cycles == b->cycles && a->rest_chg_s == b->rest_chg_s && a->rest_dis_s == b->rest_dis_s;
 }
 
 void settings_save_slot_job(int g, const pb_job_t *j)
@@ -188,8 +199,13 @@ void settings_link_sync(void)
             pb_job_set(g, &j, 0);
 }
 
-/* D4 carries one current: the charge current, except for a plain discharge */
-uint8_t  settings_task_code(void)  { return g_set.job.task; }
+/* D4 carries one current: the charge current, except for a plain discharge.
+ * D4 has no Cycle (power_fw's own, D6 only): a board without per-slot jobs
+ * charges instead. */
+uint8_t  settings_task_code(void)
+{
+    return g_set.job.task == PB_TASK_CYCLE ? PB_TASK_CHARGE : g_set.job.task;
+}
 uint8_t  settings_type_code(void)  { return g_set.job.type; }
 uint16_t settings_current_ma(void)
 {

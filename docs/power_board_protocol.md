@@ -168,8 +168,8 @@ How the stock screen firmware fills the request:
 | 31 | u8 | byte 1 of the stored settings (meaning not traced) |
 | 32 | u8 | self-test status, section 9 (0 when no self-test was requested) |
 | 33 | u8 | byte at RAM `0x200011B6` (not traced). `power_fw`: the gen of the slot's job (section 11), 0 = none |
-| 34..35 | u16 | half-word at RAM `0x200011B2` (not traced) |
-| 36..37 | u16 | half-word at RAM `0x200011B4` (not traced) |
+| 34..35 | u16 | half-word at RAM `0x200011B2` (not traced). `power_fw`, cycle job (section 11): s[34] = the cycle that runs (1..cycles), s[35] = cycles; 0 for other jobs |
+| 36..37 | u16 | half-word at RAM `0x200011B4` (not traced). `power_fw`, cycle job: capacity of the last finished discharge, mAh; 0 for other jobs |
 
 **Voltage `s[7..8]` is the rest voltage.** The value comes from offset `+0x24` of the slot record in `PowerHw_ChannelStateMachine`. The chain is: `Channel_FillStatus` ← channel meter ← `Channel_ReadMeasurements` ← `PowerStage_ReadHw`. Only two places write that field:
 - battery detection (state 2): the voltage when the slot first sees a battery;
@@ -194,6 +194,7 @@ Measurement details (filters, calibration, how R_int is measured) are in `docs/m
 | 3 | Analysis | charge, then discharge (`Channel_ChargeDischargeStep`) | 11 → 12 |
 | 4 | Charge with the "Activation Charge" option on | discharge, then charge (`Channel_DischargeChargeStep`) | 15 → 16 |
 | 5 | (self-test flag) | requests the self-test (section 9) | – |
+| 6 | – (`screen_fw`: Cycle) | `power_fw` only, in `D6` (section 11), never in `D4`: cycles × (discharge, rest, charge, rest), no rest after the last charge | 17 / 19 / 18 → 20 |
 
 For the auto start, any value other than 1–4 (including 5) starts a charge, like 0.
 
@@ -226,6 +227,7 @@ The screen menu index differs: `Charger_ModeToSlaveMode` maps menu 0/7/4/6/1/3/2
 | 11, 12 | Analysis running, done |
 | 13, 14 | Activation running, done |
 | 15, 16 | Charge with activation running, done |
+| 17, 18, 19, 20 | `power_fw` cycle job (task 6): discharging, charging, resting, done. A fault ends it in state 4 with its finish code |
 
 The stock screen UI also has texts for states 7/8 ("Storaging", "Storage Done") and 9/10. The 1.2.0.7 power board never sets these states.
 
@@ -336,13 +338,13 @@ Details in `docs/measurement_and_control.md`.
 
 ## 11. Per-slot jobs: `D6` → `D7` (`power_fw` only)
 
-An extension of our own: the stock power board firmware does not have it and gives no reply to `D6`. A board offers it when bit 0 of `D3` byte 23 is set. `screen_fw` sends it only to such boards.
+An extension of our own: the stock power board firmware does not have it and gives no reply to `D6`. A board offers it when bit 0 of `D3` byte 23 is set. `screen_fw` sends it only to such boards. Bit 1 (`power_fw` 0.2.2.0 and later) means the board also takes the cycle job, task 6.
 
 A slot with its own job ignores the task, the battery type and the current of `D4`. It still shares the board's power budget, and it still needs `D4` polls (no `D4` for 10 s stops every job). A slot without one follows `D4` as before. `D4` task or type changes abort only the slots that follow `D4`.
 
 ### 11.1 `D6` request
 
-Sent to the board's own address. `LEN` = 17. All values little-endian.
+Sent to the board's own address. `LEN` = 22 (17 before `power_fw` 0.2.2.0: a board reads bytes 0..16 and ignores the rest; a 17-byte `D6` has no cycle values). All values little-endian.
 
 | DATA | Type | Content |
 |---|---|---|
@@ -350,7 +352,7 @@ Sent to the board's own address. `LEN` = 17. All values little-endian.
 | 1 | u8 | slot, 0..7 |
 | 2 | u8 | gen, 1..255: the screen counts it up for each new job. A `D6` with the gen the slot already has is not applied again (answered with status 0) |
 | 3 | u8 | flags. Bit 0 = start: the slot's running or finished job is stopped, and the new job starts 0.5 s later if a battery is in |
-| 4 | u8 | task: 0..4 as in `D4` (table 5.3); `FE` = follow `D4` again; `FF` = start nothing |
+| 4 | u8 | task: 0..4 as in `D4` (table 5.3), 6 = cycle job (bit 1 of `D3` byte 23); `FE` = follow `D4` again; `FF` = start nothing |
 | 5 | u8 | battery type, table 5.4 (0 = auto: bytes 6..7 and 9..10 are ignored) |
 | 6..7 | u16 | charge target, mV; 0 = the type's value. Must be 0 for the Ni types 6..9 |
 | 8 | u8 | −ΔV of a Ni charge, mV, 3..20; 0 = 10 mV. The low-voltage rule (below 1.401 V) uses twice this value |
@@ -358,6 +360,11 @@ Sent to the board's own address. `LEN` = 17. All values little-endian.
 | 11..12 | u16 | charge current, 100..1500 mA |
 | 13..14 | u16 | discharge current, 100..1000 mA |
 | 15..16 | u16 | capacity cut-off of a Ni charge, 100..5000 mAh; 0 = off (the type's capacity limit, finish code 4) |
+| 17 | u8 | cycle job: cycles, 1..100 (other tasks: ignored) |
+| 18..19 | u16 | cycle job: rest after each charge, 0..3600 s (none after the last charge) |
+| 20..21 | u16 | cycle job: rest after each discharge, 0..3600 s |
+
+**Cycle job (task 6).** Cycles times: discharge to the cut-off (state 17), rest (19), charge to the normal end of the type (18), rest (19); the last charge has no rest after it, and the job ends in state 20 with a charged cell. Every phase runs to its end (the stock activation, task 2, cuts its phases short). Capacity, energy and time: the capacity and energy restart with each phase, the time runs for the whole job. `D5` s[34..37] report the cycle, the count and the capacity of the last discharge. A fault in any phase (over temperature, capacity limit, voltage drop, a cell above the type's voltage: finish codes 3, 4, 8, 9) ends the whole job in state 4 with that code. A cycle job with a count or a rest out of range, or task 6 in a 17-byte `D6`, is refused with status 1.
 
 Allowed voltages (`power_fw/src/app/config.h`, `CFG_SLOT_LIMIT_ROWS`):
 

@@ -454,7 +454,10 @@
                                            * already at or above the target + CFG_OVERVOLT_MV, so nothing was
                                            * charged (wrong battery type, or a fault). A fault, not "Full".
                                            * The stock codes do not use 9. */
-#define CFG_CAPS                   0x01   /* D3 byte 23 (stock: 0): bit 0 = D6 per-slot jobs */
+#define CFG_SLOT_CYCLES_MAX        100    /* cycle job (task 6): discharge/charge pairs, 1..100 */
+#define CFG_SLOT_REST_MAX_S        3600   /* cycle job: each rest, 0..3600 s */
+#define CFG_CAPS                   0x03   /* D3 byte 23 (stock: 0): bit 0 = D6 per-slot jobs,
+                                           * bit 1 = cycle job (D6 task 6) */
 
 /* ======================================================================== */
 /* LEDs [doc hardware 2.5, V ChannelGroup_UpdateIndicators 0x75AC]          */
@@ -466,6 +469,6 @@
 /* ======================================================================== */
 /* Identity                                                                 */
 /* ======================================================================== */
-#define CFG_VERSION_BYTES          { 0x00, 0x02, 0x01, 0x00 }   /* [own] 0.2.1.0: finish code 9 (voltage too high at start); 0.2.0.0: per-slot jobs (D6) */
+#define CFG_VERSION_BYTES          { 0x00, 0x02, 0x02, 0x00 }   /* [own] 0.2.2.0: cycle job (D6 task 6); 0.2.1.0: finish code 9 (voltage too high at start); 0.2.0.0: per-slot jobs (D6) */
 
 #endif /* CONFIG_H */
