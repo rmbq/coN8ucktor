@@ -1021,6 +1021,7 @@ static void sc_slot_target(void)
                fabs(sim_cell_v_mv(6) - 1250.0) < 25.0, "D7 %d, left at-target %d, restarted %d, cell %.0f mV, state %d",
                st2, left, restarted, sim_cell_v_mv(6), S(6, 1));
     }
+    target_run("target job: NiMH down to 1.30 V", 4, CELL_NIMH, 2000, 0.95, 9, 1300, 1000, 1000, 25.0);
 }
 
 /* NiMH charge with a capacity cut-off: ends at the set mAh, finish 6. A charge

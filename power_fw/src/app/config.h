@@ -497,11 +497,12 @@
                                            * slowly charges the cell, so a cell held at its target gets a
                                            * small discharge now and then: that is still "at target" */
 #define CFG_TGT_SETTLE_MS          60000  /* hold this long at least before the next run */
-#define CFG_TGT_MA_PER_MV          3      /* Li: run current per mV of distance (100 mV: 300 mA). Keep it below
-                                           * 1 / R_polarisation of the cell (about 0.1 ohm): a run stops on the
-                                           * rest voltage of a pause, which the current has pushed by I x R_pol,
-                                           * and the next run must be smaller than the last */
-#define CFG_TGT_MA_PER_MV_NI       10     /* the same for the Ni family: a flat voltage curve, small polarisation */
+#define CFG_TGT_MA_PER_MV          5      /* Li: run current per mV of distance (100 mV: 500 mA; 1 A down to
+                                           * 200 mV). Keep it below 1 / R_polarisation of the cell (about 0.1 ohm):
+                                           * a run stops on the rest voltage of a pause, which the current has
+                                           * pushed by I x R_pol, and the next run must be smaller than the last */
+#define CFG_TGT_MA_PER_MV_NI       20     /* the same for the Ni family (1 A down to 50 mV): a flat voltage curve,
+                                           * small polarisation */
 #define CFG_TGT_I_MIN_MA           50     /* smallest run current */
 #define CFG_CAPS                   0x07   /* D3 byte 23 (stock: 0): bit 0 = D6 per-slot jobs,
                                            * bit 1 = cycle job (D6 task 6), bit 2 = target job (D6 task 7) */
