@@ -25,6 +25,7 @@ typedef struct {
     uint8_t  own;             /* the running job came from a D6 slot job, not from D4 */
     uint16_t flags;
     uint16_t i_req;           /* current of the running phase */
+    uint8_t  dis;             /* the running phase discharges: i_req comes from p_idis, else p_ichg */
     /* job values, fixed at the start: 0 in p_vchg / p_vcut = value of the type */
     uint16_t p_vchg, p_vcut, p_ichg, p_idis;
     uint16_t p_cap;           /* Ni charge: capacity cut-off, 0 = type limit */
@@ -194,6 +195,7 @@ static void begin_charge(job_t *c, unsigned slot, uint8_t type)
     if (c->own && ch->algo == CHEM_ALGO_NI && c->v_tgt < CFG_SLOT_NI_VSTOP_MV) c->v_tgt = CFG_SLOT_NI_VSTOP_MV;
     c->v_pre = ch->pre_mv;
     c->i_req = c->p_ichg;
+    c->dis = 0;
     meter_reset(c);
     memset(&c->det, 0, sizeof c->det);
     c->chem_det = 0;
@@ -221,6 +223,7 @@ static void begin_discharge(job_t *c, unsigned slot, uint8_t type)
     if (c->p_vcut && type == c->type_sel) c->cutoff = c->p_vcut;        /* slot job */
     c->type_use = type;
     c->i_req = c->p_idis;
+    c->dis = 1;
     meter_reset(c);
     c->done = 0; c->taper = 0; c->finish = 0;
     c->pwr_target = CFG_DIS_PWR_MW;
@@ -954,6 +957,17 @@ int job_slot_config(unsigned slot, const job_slot_cfg_t *k)
     d->dis_ma = k->dis_ma;
     d->cap_mah = k->cap_mah;
     if (k->flags & JOB_FLAG_START) d->restart = 1;
+    else {
+        /* [own] Without the start flag, a running slot job of the same task
+         * and type takes the new currents at once, as a D4 current change
+         * does for the D4 jobs. Everything else stays as the job started. */
+        job_t *c = &s_j[slot];
+        if (c->own && c->run != RUN_STOP && c->task == k->task && c->type_sel == k->type) {
+            c->p_ichg = k->chg_ma;
+            c->p_idis = k->dis_ma;
+            c->i_req = c->dis ? c->p_idis : c->p_ichg;
+        }
+    }
     return JOB_CFG_OK;
 }
 

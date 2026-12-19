@@ -654,8 +654,9 @@ static void menu_draw(void)
 }
 
 /* Commit of a value of the linked job. A change of task or type restarts
- * the slots (start flag); any other change is stored by the power boards for
- * the slots' next job and does not touch what runs (D6 without start, see
+ * the slots (start flag). Any other change goes without the start flag: a
+ * running job takes new currents at once, the other values are stored by the
+ * power boards for the slots' next job (D6 without start, see
  * power_fw/README.md). */
 static void menu_commit_job(void)
 {

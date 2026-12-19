@@ -934,6 +934,36 @@ static void sc_slot_jobs(void)
     report("slot job: repeat ignored, new gen restarts", okp && rep == 0 && left_done, "repeat kept state 4, new gen left done=%d", left_done);
 }
 
+/* D6 without the start flag, same task and type: a running slot job takes
+ * the new current at once and goes on (no restart, capacity kept). A
+ * discharge slot follows its new discharge current the same way. */
+static void sc_slot_current_change(void)
+{
+    const int sc = 2, sd = 6;
+    int st1, st2, st3, st4, ic1, ic2, id1, id2, cap1, cap2, restarted = 0;
+    uint32_t t;
+    begin();
+    g_step = 5;
+    st1 = send_d6(sc, 1, JOB_FLAG_START, 0, 2, 0, 0, 0, 800, 500);       /* Li-Ion charge, 800 mA */
+    st2 = send_d6(sd, 1, JOB_FLAG_START, 1, 2, 0, 0, 0, 1000, 400);      /* Li-Ion discharge, 400 mA */
+    sim_cell_set(sc, CELL_LIION, 3000, 0.3, 100);
+    sim_cell_set(sd, CELL_LIION, 3000, 0.7, 100);
+    run_ms(15000);
+    ic1 = s16(sc, 9); id1 = -s16(sd, 9); cap1 = s32(sc, 23);
+    st3 = send_d6(sc, 2, 0, 0, 2, 0, 0, 0, 1200, 500);
+    st4 = send_d6(sd, 2, 0, 1, 2, 0, 0, 0, 1000, 700);
+    for (t = 0; t < 8000; t += 20) {
+        run_ms(20);
+        if (S(sc, 1) != 3 || S(sd, 1) != 5) restarted = 1;
+    }
+    ic2 = s16(sc, 9); id2 = -s16(sd, 9); cap2 = s32(sc, 23);
+    report("slot job: current change without restart", st1 == 0 && st2 == 0 && st3 == 0 && st4 == 0 && !restarted &&
+           ic1 > 700 && ic1 < 850 && ic2 > 1100 && ic2 < 1260 && id1 > 340 && id1 < 450 && id2 > 620 && id2 < 760 &&
+           cap2 > cap1,
+           "charge %d -> %d mA, discharge %d -> %d mA, cap %d -> %d mAh, restarted=%d", ic1, ic2, id1, id2, cap1, cap2,
+           restarted);
+}
+
 /* A NiMH cell stays present from the find through the start of the charge
  * (first board: a cell showed for about a second, then the slot read empty). */
 static void sc_present_stays(void)
@@ -992,6 +1022,7 @@ int main(int argc, char **argv)
     RUN(sc_cycle);
     RUN(sc_task_change);
     RUN(sc_current_change);
+    RUN(sc_slot_current_change);
     RUN(sc_removal);
     RUN(sc_removal_phase);
     RUN(sc_overtemp);
