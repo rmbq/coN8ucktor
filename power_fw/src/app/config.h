@@ -245,7 +245,13 @@
 #define CFG_CHG_CMP_MIN_ABS        400    /* [own] never below this, whatever the foldback does */
 #define CFG_FB_PEAK_MIN_MA         400    /* [V RegulateCharge: 400 < peak] */
 #define CFG_FB_PEAK_PCT            50     /* [V RegulateCharge: peak * 5 / 10] */
-#define CFG_FB_HITS                2      /* [V RegulateCharge: 1 < counter] */
+#define CFG_FB_HITS                3      /* [own] low steps in a row (vendor: 2, counted since the last peak,
+                                           * not in a row [V RegulateCharge: 1 < counter]). The current
+                                           * reading has single-tick dips (first board, slot 2) */
+#define CFG_FB_RELAX_MS            1000   /* [own] a foldback limit holding the current this long below the
+                                           * target ... */
+#define CFG_FB_RELAX_STEP          50     /* ... is lowered by this (more drive), down to CFG_CHG_CMP_MIN_INIT */
+#define CFG_FB_RELAX_MARGIN_MA     20     /* "below the target": by more than this */
 #define CFG_FB_CMP_STEP            10     /* [V RegulateCharge: + 10] */
 #define CFG_FB_CMP_MAX             2000   /* [V RegulateCharge: DAT_000057e4 0x7D1 - 1] */
 #define CFG_FB_RESTART_CMP         3000   /* [V RegulateCharge: DAT_000057e8 0xBB8] peak memory reset value only;

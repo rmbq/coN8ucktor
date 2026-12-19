@@ -28,7 +28,7 @@ typedef struct {
     uint8_t  trips;
     uint8_t  fault_why;       /* STG_FAULT_* of the last fault, kept until the next one */
     uint8_t  fault_n;         /* faults since power-up, saturates at STG_FAULT_COUNT_MAX */
-    uint8_t  fb_hits;
+    uint8_t  fb_hits;         /* foldback: low regulation steps in a row */
     uint16_t target_ma;
     uint16_t duty;            /* regulation value: charge compare or discharge duty */
     uint16_t cmp_min;         /* lowest charge compare (most drive) */
@@ -50,6 +50,7 @@ typedef struct {
     uint8_t  rest_n;          /* how many of them are taken */
     uint16_t nobat_v;         /* no battery: the reading 100 ms ago (insertion test) */
     uint16_t loss_mv;         /* how far the stage output fell short of ideal at the last find; 0 unknown */
+    uint16_t fb_relax_ms;     /* foldback limit holding the current below the target this long */
 #ifdef CFG_REST_PROBE
     uint32_t rp_ms;           /* time in the hold since the last experiment window */
     uint16_t rp_t;            /* ms into the window, 0 = no window */
@@ -264,7 +265,7 @@ static void start_run(unsigned n, slot_t *s)
     s->v_over = 0;
     s->v_dyn = 0;
     s->cmp_min = CFG_CHG_CMP_MIN_INIT;
-    s->peak_ma = 0; s->peak_cmp = CFG_FB_RESTART_CMP; s->fb_hits = 0;
+    s->peak_ma = 0; s->peak_cmp = CFG_FB_RESTART_CMP; s->fb_hits = 0; s->fb_relax_ms = 0;
     measure_v_slow_push(n);
     measure_v_slow_restart(n);              /* slow filter from the present reading */
     if (s->run_mode == STG_CHARGE) {
@@ -634,25 +635,48 @@ static void tick_run(unsigned n, slot_t *s, uint32_t vf, int32_t i)
         if (err > CFG_CHG_DEADBAND || err < -CFG_CHG_DEADBAND) {
             int cmp = (int)s->duty + err;
             if (cmp < (int)s->cmp_min) cmp = (int)s->cmp_min;
-            /* foldback learning [V PowerHw_RegulateCharge 0x5724] */
+            /* foldback learning [V PowerHw_RegulateCharge 0x5724]. Only steps in a row count [own]: the
+             * vendor counted every low step since the last peak, so on the first board two single-tick
+             * dips of the current reading, 0.2 s apart at a steady 1 A, fired it; the limit then sat
+             * just short of the drive 1 A needs, and each restart ramp fired it again (slot 2 averaged
+             * about 0.4 A, live readout 2026-12-19). A real foldback keeps the current down. */
             if ((int)s->peak_ma < i) {
                 s->peak_ma = (uint16_t)i;
                 s->peak_cmp = (uint16_t)cmp;
                 s->fb_hits = 0;
             } else if (i < (int)s->peak_ma * CFG_FB_PEAK_PCT / 100 && cmp <= (int)s->peak_cmp &&
-                       (int)s->peak_ma > CFG_FB_PEAK_MIN_MA && ++s->fb_hits >= CFG_FB_HITS) {
-                int m = (int)s->peak_cmp + CFG_FB_CMP_STEP;
-                if (m > CFG_FB_CMP_MAX) m = CFG_FB_CMP_MAX;
-                s->cmp_min = (uint16_t)m;
-                s->peak_ma = 0;
+                       (int)s->peak_ma > CFG_FB_PEAK_MIN_MA) {
+                if (++s->fb_hits >= CFG_FB_HITS) {
+                    int m = (int)s->peak_cmp + CFG_FB_CMP_STEP;
+                    if (m > CFG_FB_CMP_MAX) m = CFG_FB_CMP_MAX;
+                    s->cmp_min = (uint16_t)m;
+                    s->peak_ma = 0;
+                    s->fb_hits = 0;
+                    s->fb_relax_ms = 0;
+                    s->peak_cmp = CFG_FB_RESTART_CMP;
+                    cmp = run_start_cmp(s);
+                    s->sense_cmp = (uint16_t)(cmp - CFG_SENSE_CMP_DROP);
+                }
+            } else {
                 s->fb_hits = 0;
-                s->peak_cmp = CFG_FB_RESTART_CMP;
-                cmp = run_start_cmp(s);
-                s->sense_cmp = (uint16_t)(cmp - CFG_SENSE_CMP_DROP);
             }
             /* drive high but no current: sense broken or output open. Hold the drive, fault after a while */
             if (i < CFG_SENSE_I_MA && i > -CFG_SENSE_I_MA && cmp < (int)s->sense_cmp) cmp = (int)s->sense_cmp;
             apply_chg(n, s, cmp);
+        }
+        /* [own] a foldback limit that holds the current below the target is given back step by step;
+         * a real foldback fires again and sets it anew. Without this one false trigger capped the slot
+         * for the rest of the run. */
+        if (s->cmp_min > CFG_CHG_CMP_MIN_INIT && s->duty <= s->cmp_min &&
+            i < (int)s->target_ma - CFG_FB_RELAX_MARGIN_MA) {
+            s->fb_relax_ms = (uint16_t)(s->fb_relax_ms + DT);
+            if (s->fb_relax_ms >= CFG_FB_RELAX_MS) {
+                int m = (int)s->cmp_min - CFG_FB_RELAX_STEP;
+                s->fb_relax_ms = 0;
+                s->cmp_min = (uint16_t)(m < CFG_CHG_CMP_MIN_INIT ? CFG_CHG_CMP_MIN_INIT : m);
+            }
+        } else {
+            s->fb_relax_ms = 0;
         }
         if (i < CFG_SENSE_I_MA && i > -CFG_SENSE_I_MA && s->duty <= s->sense_cmp) {
             s->sense_ms += DT;
