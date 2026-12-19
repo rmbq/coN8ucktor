@@ -498,7 +498,7 @@ static double run_sample_imax(uint32_t ms, int slot)
     return m;
 }
 
-static void pre_ocp(void) { sim_set_rchg(0.2); sim_cell_set(2, CELL_NIMH, 2000, 0.5, 60); }
+static void pre_ocp(void) { sim_set_rchg(0.035); sim_cell_set(2, CELL_NIMH, 2000, 0.5, 60); }   /* path 0.32 ohm with the slot contacts */
 static void sc_ocp(void)
 {
     int ok;

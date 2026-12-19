@@ -11,6 +11,8 @@
 #include "slave_measure.h"
 
 #define R_DIS   1.0526     /* ohm, discharge path (vendor limit V * 0.95 mA) */
+#define R_CONTACT 0.225    /* ohm, slot contacts and wiring between the cell and the voltage sense:
+                            * 219..234 mOhm on the first board, CFG_RINT_BOARD_MOHM in the firmware */
 #define TAU_I   3.0        /* ms, current response */
 
 typedef struct {
@@ -172,17 +174,18 @@ static void step_slot(unsigned n, double dt)       /* dt in ms */
     }
     {
         double e = ocv_mv(c) + c->pol, it = 0;
-        if (on > 0 && vset > e) it = (vset - e) / (s_rchg + c->rint);   /* mV / ohm = mA */
+        double r = c->rint + R_CONTACT;          /* cell plus slot contacts */
+        if (on > 0 && vset > e) it = (vset - e) / (s_rchg + r);   /* mV / ohm = mA */
         if (s_diode && it > 0) {                /* solve vset = e + I * R + Vd(I) */
             double lo = 0, hi = it, mid;
             int k;
             for (k = 0; k < 40; k++) {
                 mid = 0.5 * (lo + hi);
-                if (vset - e - mid * (s_rchg + c->rint) - diode_mv(mid) > 0) lo = mid; else hi = mid;
+                if (vset - e - mid * (s_rchg + r) - diode_mv(mid) > 0) lo = mid; else hi = mid;
             }
             it = lo;
         }
-        else if (d > 0) it = -d * e / (R_DIS + d * c->rint);
+        else if (d > 0) it = -d * e / (R_DIS + d * r);
         c->i += (it - c->i) * ek;
         {
             double a = c->i / 1000.0;
@@ -226,14 +229,15 @@ static void build_block(void)
     for (n = 0; n < 5; n++) sensor[n] = 25;
     for (n = 0; n < HAL_SLOTS; n++) {
         cell_t *c = &s_c[n];
-        double v = c->present ? c->vterm : c->vout;
+        double vc = c->vterm + c->i * R_CONTACT;   /* board side of the slot contacts */
+        double v = c->present ? vc : c->vout;
         if (s_diode && c->present && s_main && s_chg[n] < HAL_CHARGE_OFF) {   /* stage side of the diode */
             double vset = stage_mv((double)(HAL_PWM_PERIOD - s_chg[n]) / HAL_PWM_PERIOD);
-            double vs = c->vterm + diode_mv(c->i);
+            double vs = vc + diode_mv(c->i);
             v = vs < vset ? vs : vset;
         }
         if (s_sense_drive && !s_aux && (!s_main || (s_chg[n] >= HAL_CHARGE_OFF && s_dis[n] == 0))) v = 0;
-        if (s_diode && s_aux) v = c->present ? c->vterm : c->vout;   /* PA6 high: cell side */
+        if (s_diode && s_aux) v = c->present ? vc : c->vout;   /* PA6 high: cell side of the diode */
         double i = (c->present && !s_stick[n]) ? c->i * s_scale[n] : 0;
         unsigned k = sm_slot_ntc(n);
         if (c->present && c->temp > sensor[k]) sensor[k] = c->temp;
