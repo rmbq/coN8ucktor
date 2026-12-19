@@ -564,6 +564,7 @@ void ADC_IRQHandler(void)
         p = 0;
         if (++s_pass >= ADC_PASSES) {
             for (t = 0; t < ADC_POSITIONS; t++) {
+                s_block.vsum[t] = (uint16_t)s_sum[0][t];      /* at most 5 x 4095 */
                 s_block.vbat[t] = (uint16_t)(s_sum[0][t] / ADC_PASSES);
                 s_block.ibat[t] = (uint16_t)(s_sum[1][t] / ADC_PASSES);
                 s_block.aux[t]  = (uint16_t)(s_sum[2][t] / ADC_PASSES);
@@ -595,7 +596,9 @@ int hal_adc_read(hal_adc_block_t *out)
             out->vbat[i] = s_block.vbat[i];
             out->ibat[i] = s_block.ibat[i];
             out->aux[i]  = s_block.aux[i];
+            out->vsum[i] = s_block.vsum[i];
         }
+        out->passes = ADC_PASSES;
         s_block_new = 0;
     }
     irq_restore(pm);

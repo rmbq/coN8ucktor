@@ -193,12 +193,14 @@
 
 /* Rest pause while a job runs [V PowerHw_ChannelStateMachine states 4 and 5: stage off, then the rest
  * voltage after 100 ms, every 1.5 s]. With the cell-side sense (CFG_SENSE_PA6) the reading settles
- * within 10 ms, so the pause is shorter than the vendor's: the rest voltage is the median of the
+ * within 10 ms, so the pause is shorter than the vendor's: the rest voltage comes from the
  * last CFG_REST_N ticks of CFG_REST_PAUSE_MS with both stages off. It is handed to the job layer, which
  * makes its decisions on it (CV steps, -dV, discharge taper), every CFG_SAMPLE_MS. Without
  * CFG_SENSE_PA6 there is no pause and the slow-filtered loaded voltage is used instead. */
 #define CFG_SAMPLE_MS              5000   /* [own] vendor 1500 */
-#define CFG_REST_PAUSE_MS          40     /* [own] stage off this long (vendor 100) */
+#define CFG_REST_PAUSE_MS          50     /* [own] stage off this long (vendor 100). The readings are tick means
+                                           * (measure_v_tick_mv16), so the first tick after the stage goes off
+                                           * holds the settling: the CFG_REST_N readings cover 10..40 ms */
 #define CFG_REST_FIRST_MS          2000   /* [own] first pause this long after a run starts: R_int early */
 #define CFG_REST_JUMP_MV           300    /* [own] rest voltage this far from the last one: the slot is open */
 #define CFG_REST_DRIFT_MV          100    /* [own] no two of the CFG_REST_N readings within this: still moving,
@@ -209,6 +211,14 @@
                                            * 50 mV apart) slot 7 of the first board read 1334 and 1276 mV on a
                                            * NiMH cell at rest around 1300 mV, and the charge ended as removed */
 #define CFG_REST_N                 3      /* [own] readings at the end of the pause (the code takes a median of 3) */
+/* Rest voltage [own]: the mean of the CFG_REST_N tick means when they agree within this, else their
+ * median. Before, it was the median of three single ADC blocks (5 readings each, truncated to whole
+ * counts of 3.2 mV): on the first board it scattered by several mV from one pause to the next, and a
+ * Ni charge with a -dV of 4 mV ended on that scatter with the cell half full. */
+#define CFG_REST_AGREE_MV          15
+/* Tick mean of the slot voltage (measure.c): at most this many raw readings are summed between two
+ * latches, which keeps the sums in 32 bits. */
+#define CFG_V_ACC_MAX              4096u
 /* Loaded voltage: median of the last three readings before the filters, so a single bad reading
  * does not reach the ceilings (measure.c). 0: the vendor path, every reading goes to the filters. */
 #ifndef CFG_V_DESPIKE
@@ -367,6 +377,16 @@
 #define CFG_NI_DV_LOW_MS           60001  /* ... for this long (0xEA61) */
 #define CFG_NI_DV_MV               10     /* drop below the peak, normal rule */
 #define CFG_NI_DV_MS               30001  /* ... for this long (0x7531) */
+#define CFG_NI_DV_AVG_N            6      /* [own] -dV and the flat test run on the mean of the last this many
+                                           * rest voltages (CFG_SAMPLE_MS apart: 30 s), and the peak is the peak
+                                           * of that mean. On single rest voltages the peak caught the highest
+                                           * scatter, and the scatter alone then stayed more than a small -dV
+                                           * (4 mV) below it for the 30 s: the charge ended early */
+#define CFG_NI_DV_I_PCT            10     /* [own] commanded current moved by more than this % from the one the
+                                           * mean and the peak were taken at: -dV starts over */
+#define CFG_NI_DV_CUT_WAIT_MS      180000 /* [own] after a cut of more than CFG_NI_DV_I_PCT, -dV waits this long:
+                                           * the rest voltage went on sinking for more than 80 s after the
+                                           * current settled (first board, NiMH 2000 mAh, 1 A to 0.5 A) */
 #define CFG_NI_FLAT_MIN_MV         1451   /* flat test runs above this (0x5AB) */
 #define CFG_NI_FLAT_PERIOD_MS      360001 /* sample period (0x57E41) */
 #define CFG_NI_FLAT_SAMPLES        10     /* ring size and minimum count */

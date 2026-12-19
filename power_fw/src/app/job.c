@@ -64,7 +64,11 @@ typedef struct {
     uint32_t budget_out, pwr_target, pout_est, i_budget_max;
     /* timers */
     uint32_t t_derate, t_cv, t_rest, t_dis, t_low, t_ul, t_vmax, t_holdoff, t_flat, t_peak;
-    uint16_t v_peak;
+    uint16_t v_peak;          /* Ni charge: peak of the sum of the dv_ring (mV x CFG_NI_DV_AVG_N) */
+    uint16_t dv_ring[CFG_NI_DV_AVG_N];   /* Ni charge: the last rest voltages, for -dV and flat */
+    uint8_t  dv_n, dv_i;      /* readings in dv_ring (up to CFG_NI_DV_AVG_N), next index */
+    uint16_t dv_i_ref;        /* Ni charge: commanded current the dv_ring and the peak belong to */
+    uint32_t t_dv_wait;       /* Ni charge: ms left before -dV runs again after a current cut */
     uint8_t  flat_n, flat_i;
     uint8_t  ceil_n;          /* job ticks in a row near the static ceiling */
     uint16_t flat[CFG_NI_FLAT_SAMPLES];
@@ -210,6 +214,9 @@ static void begin_charge(job_t *c, unsigned slot, uint8_t type)
     memset(&c->det, 0, sizeof c->det);
     c->chem_det = 0;
     c->v_peak = 0;
+    c->dv_n = c->dv_i = 0;
+    c->dv_i_ref = 0;
+    c->t_dv_wait = 0;
     c->cv = 0; c->done = 0; c->finish = 0; c->taper = 0;
     c->chg_new = 1;
     c->lim_temp = c->lim_cv = CFG_I_CHG_MAX_MA;
@@ -418,30 +425,60 @@ static void charge_cccv(job_t *c, unsigned slot)
 /* ---- Ni charge [V Charge_Algorithm 0x4B98] ------------------------------ */
 static void charge_ni(job_t *c, unsigned slot)
 {
-    uint32_t v = c->v_rest;
-    uint32_t dv = c->p_dv ? c->p_dv : CFG_NI_DV_MV;
+    uint32_t v = c->v_rest, vs = 0, vm, k;
+    /* -dV in units of the ring sum (mV x CFG_NI_DV_AVG_N) */
+    uint32_t dv = (uint32_t)(c->p_dv ? c->p_dv : CFG_NI_DV_MV) * CFG_NI_DV_AVG_N;
     uint32_t dv_low = CFG_NI_DV_LOW_MV * dv / CFG_NI_DV_MV;   /* the low-voltage rule scales with it */
     if (c->done) return;
+    {   /* [own] the rest voltage follows the current (the cell's polarization has not decayed after
+         * the pause): a lower current lowers it by several mV. A peak taken at another current
+         * means nothing, so -dV starts over, ring and peak, when the current moves by more than
+         * CFG_NI_DV_I_PCT. After a cut the rest voltage goes on sinking for minutes at the new
+         * current, so -dV then also waits CFG_NI_DV_CUT_WAIT_MS. A rise lifts the rest voltage,
+         * which cannot look like -dV: no wait. On the first board the temperature rule cut all
+         * slots from 1 A to 0.2..0.6 A two to four minutes into a charge, and -dV ended 2000 mAh
+         * cells at 43..74 mAh: first on the peak from 1 A, then, with only the ring restarted, on
+         * the rest voltage still sinking (about 6 mV in the 80 s after the cut). */
+        uint32_t ia = (uint32_t)c->i_set, ref = c->dv_i_ref;
+        uint32_t d = ia > ref ? ia - ref : ref - ia;
+        if (!ref || d * 100u > ref * CFG_NI_DV_I_PCT) {
+            if (ref && ia < ref) c->t_dv_wait = CFG_NI_DV_CUT_WAIT_MS;
+            c->dv_i_ref = (uint16_t)ia;
+            c->dv_n = c->dv_i = 0;
+            c->v_peak = 0;
+            c->t_peak = 0;
+        }
+        if (c->t_dv_wait) c->t_dv_wait -= c->t_dv_wait > DT ? DT : c->t_dv_wait;
+    }
+    if (c->rest_new) {                                       /* [own] mean of the last rest voltages */
+        c->dv_ring[c->dv_i] = (uint16_t)v;
+        c->dv_i = (uint8_t)((c->dv_i + 1u) % CFG_NI_DV_AVG_N);
+        if (c->dv_n < CFG_NI_DV_AVG_N) c->dv_n++;
+    }
+    if (c->dv_n >= CFG_NI_DV_AVG_N)
+        for (k = 0; k < CFG_NI_DV_AVG_N; k++) vs += c->dv_ring[k];
+    vm = vs ? (vs + CFG_NI_DV_AVG_N / 2u) / CFG_NI_DV_AVG_N : v;
     if (high_at_start(c, slot, v)) return;
 
     c->t_holdoff += DT;
-    if (c->t_holdoff >= CFG_NI_HOLDOFF_MS) {
-        if (c->v_peak < v) { c->v_peak = (uint16_t)v; c->t_peak = 0; }
-        else if (v < CFG_NI_DV_LOW_V_MV) {
-            if (c->v_peak < v + dv_low) { if (c->t_peak) c->t_peak = 0; }
+    if (c->t_holdoff >= CFG_NI_HOLDOFF_MS && vs && !c->t_dv_wait) {
+        if (c->v_peak < vs) { c->v_peak = (uint16_t)vs; c->t_peak = 0; }
+        else if (vs < CFG_NI_DV_LOW_V_MV * CFG_NI_DV_AVG_N) {
+            if (c->v_peak < vs + dv_low) { if (c->t_peak) c->t_peak = 0; }
             else {
                 c->t_peak += DT;
                 if (c->t_peak >= CFG_NI_DV_LOW_MS) { finish(c, slot, 2); return; }
             }
-        } else if (c->v_peak < v + dv) {
+        } else if (c->v_peak < vs + dv) {
             if (c->t_peak) c->t_peak -= c->t_peak > DT ? DT : c->t_peak;
         } else {
             c->t_peak += DT;
             if (c->t_peak >= CFG_NI_DV_MS) { finish(c, slot, 2); return; }
         }
     }
-    /* voltage flat: one sample per period, newest against the oldest of the ring */
-    if (v < CFG_NI_FLAT_MIN_MV) {
+    /* voltage flat: one sample per period, newest against the oldest of the ring,
+     * on the mean of the last rest voltages [own] */
+    if (vm < CFG_NI_FLAT_MIN_MV) {
         c->t_flat = 0; c->flat_n = 0; c->flat_i = 0;
     } else {
         c->t_flat += DT;
@@ -449,10 +486,10 @@ static void charge_ni(job_t *c, unsigned slot)
             c->t_flat = 0;
             c->flat_n++;
             c->flat_i = (uint8_t)(c->flat_i % CFG_NI_FLAT_SAMPLES);
-            c->flat[c->flat_i] = (uint16_t)v;
+            c->flat[c->flat_i] = (uint16_t)vm;
             if (c->flat_n > CFG_NI_FLAT_SAMPLES) {
                 uint16_t oldest = c->flat[(c->flat_i + 1u) % CFG_NI_FLAT_SAMPLES];
-                if (v < (uint32_t)oldest + CFG_NI_FLAT_DELTA_MV) { finish(c, slot, 5); return; }
+                if (vm < (uint32_t)oldest + CFG_NI_FLAT_DELTA_MV) { finish(c, slot, 5); return; }
             }
             c->flat_i++;
         }

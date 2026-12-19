@@ -27,11 +27,16 @@ uint32_t hal_millis(void);              /* 1 ms tick, wraps after 49 days     */
  * over several passes. 12-bit raw values, reference 3300 mV.
  *   vbat[n]  AIN1 (PA1) at mux position n: battery voltage of slot n
  *   ibat[n]  AIN2 (PA2) at mux position n: current of slot n, offset binary
- *   aux[n]   AIN3 (PA3) at mux position n: 0..4 NTC sensors, 6 input voltage */
+ *   aux[n]   AIN3 (PA3) at mux position n: 0..4 NTC sensors, 6 input voltage
+ *   vsum[n]  sum of the `passes` raw AIN1 readings behind vbat[n], before the
+ *            division: vbat is truncated to whole counts (about 3.2 mV), the
+ *            sum keeps what the averaging gained for the rest voltage */
 typedef struct {
     uint16_t vbat[HAL_SLOTS];
     uint16_t ibat[HAL_SLOTS];
     uint16_t aux[HAL_SLOTS];
+    uint16_t vsum[HAL_SLOTS];
+    uint8_t  passes;
 } hal_adc_block_t;
 
 /* Copies the newest complete block into *out. Returns 1 if a block finished

@@ -687,6 +687,11 @@ static void sc_gain(void)
         g_cur = 1500; g_step = 5;
         sim_cell_set(2, CELL_LIION, 4000, 0.3, 100);
         run_ms(200000);
+        {   /* not inside a rest pause (stage off, no current by design) */
+            int w;
+            for (w = 0; w < 40 && sim_cell_i_ma(2) < 100.0; w++) run_ms(5);
+            if (w) run_ms(300);                                 /* back at the run current */
+        }
         im = sim_cell_i_ma(2);
         ok = S(2, 1) == 3 && sim_trip_count() == 0 && im > lo[k] && im < hi[k] && sim_max_i_ma(2) < 1650.0 &&
              abs(s16(2, 9) - (int)im) < 60 && stage_chg_max_ma(2) > 0;
@@ -1070,6 +1075,52 @@ static void sc_slot_ni_vstop(void)
            fin_d4, cap_d4);
 }
 
+/* A small -dV on a noisy slot: slot job NiMH, -dV 4 mV, the voltage reading
+ * scattering by +-12 mV. Before the tick means and the mean of the last rest
+ * voltages, the peak caught the highest scatter and the charge ended on -dV
+ * with the cell about half full (first board). It must now run until the cell
+ * is nearly full. */
+static void sc_slot_ni_small_dv(void)
+{
+    const int s = 1;
+    int st, fin, cap;
+    double soc;
+    begin();
+    g_step = 5;
+    sim_v_noise((unsigned)s, 12.0, 0.0, 0.0);
+    st = send_d6(s, 1, JOB_FLAG_START, 0, 9, 0, 4, 0, 1000, 500);
+    sim_cell_set((unsigned)s, CELL_NIMH, 2000, 0.2, 60);
+    until_state(s, 4, 4, 3 * 3600000);
+    fin = S(s, 1) == 4 ? S(s, 6) : -1;
+    cap = s32(s, 23);
+    soc = sim_cell_soc((unsigned)s);
+    trace("end", s);
+    report("slot job: NiMH -dV 4 mV on a noisy slot", st == 0 && fin >= 0 && soc > 0.85,
+           "D7 %d finish=%d cap=%d mAh cell soc=%.2f t=%us", st, fin, cap, soc, (unsigned)(sim_now() / 1000));
+}
+
+/* The power budget cuts a running NiMH charge from 1 A to a fraction of it
+ * after the -dV holdoff. The rest voltage falls with the current; -dV must
+ * start over at the new current instead of ending the charge (first board:
+ * every slot cut to about 0.2 A, one 2000 mAh cell ended at 54 mAh). */
+static void sc_ni_current_cut(void)
+{
+    const int s = 5;
+    int ran, fin, cap;
+    uint32_t t;
+    begin();
+    g_step = 5; g_type = 9; g_cur = 1000;
+    sim_cell_set((unsigned)s, CELL_NIMH, 2000, 0.2, 60);
+    run_ms(150000);
+    ran = S(s, 1) == 3 && s16(s, 9) > 900;
+    g_budget = 700;                                             /* 400 mW after the reserve: about 0.2 A */
+    for (t = 0; t < 900000 && S(s, 1) == 3; t += 1000) run_ms(1000);
+    fin = S(s, 1) == 4 ? S(s, 6) : -1;
+    cap = s32(s, 23);
+    report("NiMH: a current cut does not end the charge on -dV", ran && S(s, 1) == 3,
+           "ran at 1 A %d, then state=%d finish=%d I=%d mA cap=%d mAh", ran, S(s, 1), fin, s16(s, 9), cap);
+}
+
 static void sc_slot_jobs(void)
 {
     const int sd = 2, sc = 3, sn = 4, sg = 5;
@@ -1237,6 +1288,8 @@ int main(int argc, char **argv)
     RUN(sc_slot_jobs);
     RUN(sc_slot_ni_cap);
     RUN(sc_slot_ni_vstop);
+    RUN(sc_slot_ni_small_dv);
+    RUN(sc_ni_current_cut);
     RUN(sc_slot_cycle);
     RUN(sc_slot_target);
     printf("%s (%d failed)\n", g_fail ? "FAILED" : "ALL PASSED", g_fail);

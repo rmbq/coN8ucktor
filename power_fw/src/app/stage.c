@@ -46,8 +46,9 @@ typedef struct {
     uint8_t  early_used;      /* 1 once an early pause (suspected removal) ran since the last timed one */
     uint16_t v_pre;           /* loaded voltage and current of the tick before the pause */
     int16_t  i_pre;
-    uint16_t rest_v[CFG_REST_N]; /* rest readings at the end of the pause */
+    uint16_t rest_v[CFG_REST_N]; /* rest readings at the end of the pause (tick means, mV) */
     uint8_t  rest_n;          /* how many of them are taken */
+    uint32_t rest_acc16;      /* sum of the same readings, mV x 16 */
     uint16_t nobat_v;         /* no battery: the reading 100 ms ago (insertion test) */
     uint16_t loss_mv;         /* how far the stage output fell short of ideal at the last find; 0 unknown */
     uint16_t fb_relax_ms;     /* foldback limit holding the current below the target this long */
@@ -473,17 +474,30 @@ static int32_t closest_mv(int32_t a, int32_t b, int32_t c)
     return m;
 }
 
+/* Distance of the farthest two of three readings. */
+static int32_t spread_mv(int32_t a, int32_t b, int32_t c)
+{
+    int32_t m = dist_mv(a, b), x = dist_mv(b, c), y = dist_mv(a, c);
+    if (x > m) m = x;
+    if (y > m) m = y;
+    return m;
+}
+
 /* Rest pause [V states 4 and 5]: both stages off for CFG_REST_PAUSE_MS, the
- * rest voltage is the median of the unfiltered readings of the last
- * CFG_REST_N ticks, R_int follows from the loaded tick before the pause.
- * Then the drive returns at the value it had, and regulation waits
- * CFG_REST_SETTLE_MS. */
+ * rest voltage comes from the tick means of the last CFG_REST_N ticks (every
+ * ADC block of those ticks): their mean when they agree within
+ * CFG_REST_AGREE_MV, else their median. R_int follows from the loaded tick
+ * before the pause. Then the drive returns at the value it had, and
+ * regulation waits CFG_REST_SETTLE_MS. */
 static void rest_pause(unsigned n, slot_t *s)
 {
     out_off(n);                               /* keeps s->duty for the restart */
     s->pause_ms = (uint16_t)(s->pause_ms + DT);
-    if (s->pause_ms > CFG_REST_PAUSE_MS - CFG_REST_N * DT && s->rest_n < CFG_REST_N)
-        s->rest_v[s->rest_n++] = (uint16_t)measure_v_now_mv(n);
+    if (s->pause_ms > CFG_REST_PAUSE_MS - CFG_REST_N * DT && s->rest_n < CFG_REST_N) {
+        uint32_t m16 = measure_v_tick_mv16(n);
+        s->rest_v[s->rest_n++] = (uint16_t)((m16 + 8u) >> 4);
+        s->rest_acc16 += m16;
+    }
     if (s->pause_ms < CFG_REST_PAUSE_MS) return;
 
     {
@@ -500,6 +514,8 @@ static void rest_pause(unsigned n, slot_t *s)
             to_wait(n, s);
             return;
         }
+        if (spread_mv(s->rest_v[0], s->rest_v[1], s->rest_v[2]) <= CFG_REST_AGREE_MV)
+            v = (int32_t)((s->rest_acc16 + 8u * CFG_REST_N) / (16u * CFG_REST_N));
         s->v_rest = (uint16_t)v;
     }
     s->rest_new = 1;
@@ -527,6 +543,7 @@ static void pause_start(unsigned n, slot_t *s, uint32_t vf, int32_t i)
     s->v_pre = (uint16_t)vf;
     s->i_pre = (int16_t)i;
     s->rest_n = 0;
+    s->rest_acc16 = 0;
     s->pause_ms = DT;
     out_off(n);
 }
@@ -998,6 +1015,7 @@ void stage_tick10(void)
     int running = 0;
 
     trips = hal_trips_take();     /* first: the HAL keeps tripped stages locked until this is read */
+    measure_v_tick_latch();       /* closes the voltage window of the tick that ended */
     if (!measure_have_data() || measure_age_ms() > CFG_MEASURE_TIMEOUT_MS) {
         /* no trustworthy measurement: nothing may stay driven */
         hal_all_stages_off();

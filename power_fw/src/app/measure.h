@@ -23,6 +23,14 @@ void     measure_v_slow_restart(unsigned slot);   /* acc = last sample */
 uint32_t measure_v_fast_mv(unsigned slot);
 uint16_t measure_raw_v(unsigned slot);           /* newest AIN1 block value, counts */
 uint32_t measure_v_now_mv(unsigned slot);        /* newest AIN1 block value, mV, unfiltered */
+/* Tick mean of AIN1: every ADC block of the last stage tick (about 10 ms),
+ * despiked block by block (median of three in a row), unfiltered otherwise.
+ * measure_v_tick_latch closes the window: call it once at the start of every
+ * stage tick. measure_v_tick_mv16 then gives the mean of the closed window in
+ * mV x 16: every reading of the tick (tens of them) in place of the 5 of one
+ * block, and finer than the 3.2 mV of one ADC count. */
+void     measure_v_tick_latch(void);
+uint32_t measure_v_tick_mv16(unsigned slot);
 int32_t  measure_i_now_ma(unsigned slot);        /* newest AIN2 block value, mA, unfiltered */
 uint16_t measure_raw_i(unsigned slot);           /* newest AIN2 block value, counts */
 uint32_t measure_v_slow_mv(unsigned slot);

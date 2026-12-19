@@ -15,6 +15,11 @@ static uint16_t  s_raw_i[HAL_SLOTS];
 static uint16_t  s_vh[HAL_SLOTS][2];          /* the two raw voltages before the newest (despike) */
 static uint16_t  s_v_med[HAL_SLOTS];          /* despiked raw voltage of this tick */
 static uint8_t   s_vh_ok[HAL_SLOTS];
+static uint16_t  s_vb[HAL_SLOTS][2];          /* the two AIN1 block sums before the newest (despike) */
+static uint8_t   s_vb_ok;
+static uint32_t  s_vacc[HAL_SLOTS];           /* despiked AIN1 block sums since the last tick latch */
+static uint16_t  s_vacc_n;                    /* raw readings in each of them */
+static uint32_t  s_vtick16[HAL_SLOTS];        /* latched mean of the last tick, mV x 16 */
 static int8_t    s_temp[5];
 static uint32_t  s_vin_mv;
 static uint32_t  s_last_block_ms;
@@ -27,13 +32,22 @@ static uint8_t   s_open[5];
 #if CFG_SENSE_PA6
 /* PA6 high: the slot voltage is sensed on the cell side, no diode offset */
 #define v_corr(n, mv) (mv)
+#define v_corr16(n, mv16) (mv16)
 #elif defined(CFG_CAL_FIXED)
 /* Erased board: fixed per-slot offsets from config.h, 0xFC00 never read */
 static const uint16_t s_v_off[HAL_SLOTS] = CFG_CAL_V_OFFSET_MV;
 static uint32_t v_corr(unsigned n, uint32_t mv) { return mv > s_v_off[n] ? mv - s_v_off[n] : 0; }
+static uint32_t v_corr16(unsigned n, uint32_t mv16)
+{
+    uint32_t o = (uint32_t)s_v_off[n] * 16u;
+    return mv16 > o ? mv16 - o : 0;
+}
 #else
 #define v_corr(n, mv) (mv)
+#define v_corr16(n, mv16) (mv16)
 #endif
+
+static uint16_t med3(uint16_t a, uint16_t b, uint16_t c);
 
 void measure_init(void)
 {
@@ -51,7 +65,11 @@ void measure_init(void)
         sm_filt_init(&s_fi[n], SM_FILT_I_SHIFT, SM_FILT_I_JUMP);
         s_zero[n] = CFG_ZERO_DEFAULT;
         s_vh_ok[n] = 0;
+        s_vacc[n] = 0;
+        s_vtick16[n] = 0;
     }
+    s_vb_ok = 0;
+    s_vacc_n = 0;
     s_last_block_ms = hal_millis();
 }
 
@@ -67,6 +85,21 @@ int measure_poll(void)
         s_raw_i[n]   = b.ibat[n];
         sm_filt_update(&s_fi[n], b.ibat[n]);
         s_sat[n] = (uint8_t)(b.ibat[n] >= CFG_ADC_SAT_HI || b.ibat[n] <= CFG_ADC_SAT_LO);
+    }
+    /* Every block goes into the tick mean (measure_v_tick_latch), not only the
+     * newest one a tick sees. The median of three blocks in a row drops a
+     * single bad block, as the despike of the loaded voltage does per tick.
+     * The cap keeps the sums in range if the latch stops being called. */
+    if (b.passes && s_vacc_n <= CFG_V_ACC_MAX - b.passes) {
+        for (n = 0; n < HAL_SLOTS; n++) {
+            uint16_t x = b.vsum[n];
+            if (!s_vb_ok) { s_vb[n][0] = s_vb[n][1] = x; }
+            s_vacc[n] += med3(s_vb[n][0], s_vb[n][1], x);
+            s_vb[n][0] = s_vb[n][1];
+            s_vb[n][1] = x;
+        }
+        s_vb_ok = 1;
+        s_vacc_n = (uint16_t)(s_vacc_n + b.passes);
     }
     for (n = 0; n < 5; n++) s_open[n] = (uint8_t)(b.aux[n] >= CFG_NTC_OPEN_RAW);
     for (n = 0; n < 5; n++) s_temp[n] = (int8_t)sm_ntc_celsius(b.aux[n]);
@@ -95,6 +128,28 @@ uint32_t measure_v_now_mv(unsigned n)
     return v_corr(n, sm_vbat_mv(&f, s_cal.gainV[n]));
 }
 uint16_t measure_raw_i(unsigned n) { return n < HAL_SLOTS ? s_raw_i[n] : 0; }
+
+/* Mean raw counts x 16 to mV x 16, the scaling of sm_vbat_mv without its
+ * truncation to whole mV. c16 <= 65520, so c16 * 13200 fits 32 bits. */
+static uint32_t counts16_mv16(uint32_t c16, uint16_t gain_q14)
+{
+    uint32_t t = (c16 * ((uint32_t)SM_VREF_MV * 4u)) >> 12;
+    return (uint32_t)(((uint64_t)t * gain_q14) >> 14);
+}
+
+void measure_v_tick_latch(void)
+{
+    unsigned n;
+    for (n = 0; n < HAL_SLOTS; n++) {
+        uint32_t c16 = s_vacc_n ? (s_vacc[n] * 16u + s_vacc_n / 2u) / s_vacc_n
+                                : (uint32_t)s_raw_v[n] * 16u;      /* no block in this tick */
+        s_vtick16[n] = v_corr16(n, counts16_mv16(c16, s_cal.gainV[n]));
+        s_vacc[n] = 0;
+    }
+    s_vacc_n = 0;
+}
+
+uint32_t measure_v_tick_mv16(unsigned n) { return n < HAL_SLOTS ? s_vtick16[n] : 0; }
 
 uint32_t measure_age_ms(void) { return hal_millis() - s_last_block_ms; }
 int measure_have_data(void) { return s_have_data; }

@@ -248,7 +248,13 @@ static void build_block(void)
         if (s_spike_p[n] > 0 && (noise() + 1.0) * 0.5 < s_spike_p[n] && fabs(c->i) > 100) v += s_spike_mv[n];
         unsigned k = sm_slot_ntc(n);
         if (c->present && c->temp > sensor[k]) sensor[k] = c->temp;
-        s_block.vbat[n] = clamp12(v / (3300.0 * 4.0 / 4096.0) * 16384.0 / s_cal.gainV[n] + noise() * 1.0);
+        {   /* 5 passes per block, truncated average, as the board's ADC interrupt */
+            double c = v / (3300.0 * 4.0 / 4096.0) * 16384.0 / s_cal.gainV[n];
+            unsigned k, sum = 0;
+            for (k = 0; k < 5; k++) sum += clamp12(c + noise() * 2.0);
+            s_block.vsum[n] = (uint16_t)sum;
+            s_block.vbat[n] = (uint16_t)(sum / 5u);
+        }
         s_block.ibat[n] = clamp12(s_zero[n] + i / (3300.0 * 0.98 / 4096.0) * 16384.0 / s_cal.gainI[n] + noise() * 1.5);
         s_block.aux[n] = 0;
     }
@@ -257,6 +263,7 @@ static void build_block(void)
         s_block.aux[n] = s_open[n] ? 4095 : ntc_raw(t);
     }
     s_block.aux[SM_AUX_VIN] = clamp12(s_vin * 40960.0 / 141900.0);
+    s_block.passes = 5;
     s_block_ready = 1;
 }
 
