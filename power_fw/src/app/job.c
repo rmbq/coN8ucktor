@@ -889,7 +889,10 @@ static void step_target(job_t *c, unsigned slot)
     }
 
     if (fresh) {
-        i = a * (ch->fam == CHEM_FAM_NI ? CFG_TGT_MA_PER_MV_NI : CFG_TGT_MA_PER_MV);
+        /* [own] proportional to the distance beyond the knee: full current far away, the
+         * smallest current close in, so a run ends with little polarisation to relax */
+        i = a > CFG_TGT_KNEE_MV ? (a - CFG_TGT_KNEE_MV) * (ch->fam == CHEM_FAM_NI ? CFG_TGT_MA_PER_MV_NI
+                                                                                  : CFG_TGT_MA_PER_MV) : 0u;
         if (i > 0xFFFFu) i = 0xFFFFu;
         c->i_req = (uint16_t)i;
     }
