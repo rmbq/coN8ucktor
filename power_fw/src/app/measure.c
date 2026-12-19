@@ -12,6 +12,9 @@ static int16_t   s_zero[HAL_SLOTS];
 static uint16_t  s_raw_v[HAL_SLOTS];
 static uint16_t  s_raw_aux[HAL_SLOTS];
 static uint16_t  s_raw_i[HAL_SLOTS];
+static uint16_t  s_vh[HAL_SLOTS][2];          /* the two raw voltages before the newest (despike) */
+static uint16_t  s_v_med[HAL_SLOTS];          /* despiked raw voltage of this tick */
+static uint8_t   s_vh_ok[HAL_SLOTS];
 static int8_t    s_temp[5];
 static uint32_t  s_vin_mv;
 static uint32_t  s_last_block_ms;
@@ -47,6 +50,7 @@ void measure_init(void)
         sm_filt_init(&s_fv_slow[n], SM_FILT_V_SLOW_SHIFT, SM_FILT_V_JUMP);
         sm_filt_init(&s_fi[n], SM_FILT_I_SHIFT, SM_FILT_I_JUMP);
         s_zero[n] = CFG_ZERO_DEFAULT;
+        s_vh_ok[n] = 0;
     }
     s_last_block_ms = hal_millis();
 }
@@ -95,8 +99,36 @@ uint16_t measure_raw_i(unsigned n) { return n < HAL_SLOTS ? s_raw_i[n] : 0; }
 uint32_t measure_age_ms(void) { return hal_millis() - s_last_block_ms; }
 int measure_have_data(void) { return s_have_data; }
 
-void measure_v_fast_push(unsigned n) { if (n < HAL_SLOTS) sm_filt_update(&s_fv_fast[n], s_raw_v[n]); }
-void measure_v_slow_push(unsigned n) { if (n < HAL_SLOTS) sm_filt_update(&s_fv_slow[n], s_raw_v[n]); }
+static uint16_t med3(uint16_t a, uint16_t b, uint16_t c)
+{
+    if (a > b) { uint16_t t = a; a = b; b = t; }
+    if (b > c) b = c;
+    return a > b ? a : b;
+}
+
+/* The filters below follow any step larger than SM_FILT_V_JUMP at once (vendor
+ * filter), so a single bad reading went straight into the loaded voltage:
+ * slot 7 of the first board read one-tick spikes of +100..+374 mV at a steady
+ * 1.47 A, about 0.4 per second, close enough to the static ceiling near the
+ * end of a NiMH charge to fault it. The median of the last three readings
+ * drops such a reading and passes a real step one tick (10 ms) later [own]. */
+void measure_v_fast_push(unsigned n)
+{
+    uint16_t x;
+    if (n >= HAL_SLOTS) return;
+    x = s_raw_v[n];
+#if CFG_V_DESPIKE
+    if (!s_vh_ok[n]) { s_vh[n][0] = s_vh[n][1] = x; s_vh_ok[n] = 1; }
+    s_v_med[n] = med3(s_vh[n][0], s_vh[n][1], x);
+    s_vh[n][0] = s_vh[n][1];
+    s_vh[n][1] = x;
+#else
+    s_v_med[n] = x;
+#endif
+    sm_filt_update(&s_fv_fast[n], s_v_med[n]);
+}
+/* Called after measure_v_fast_push of the same tick: takes its despiked reading. */
+void measure_v_slow_push(unsigned n) { if (n < HAL_SLOTS) sm_filt_update(&s_fv_slow[n], s_v_med[n]); }
 void measure_v_slow_restart(unsigned n)
 {
     if (n < HAL_SLOTS) s_fv_slow[n].acc = s_fv_slow[n].last;   /* vendor Charge_frag_000054f6 */

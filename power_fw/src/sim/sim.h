@@ -35,6 +35,9 @@ void   sim_zero_offset(unsigned slot, int counts);
 void   sim_stall_adc(int on);
 void   sim_open_ntc(unsigned sensor, int on);
 void   sim_stick_current(unsigned slot, int on); /* current channel reads its zero whatever flows */
+void   sim_v_noise(unsigned slot, double mv, double spike_mv, double spike_p);   /* slot voltage reading: uniform
+                                                  * +-mv noise, and +spike_mv on a reading with probability spike_p while
+                                                  * more than 100 mA flows (slot 7 of the first board) */
 double sim_max_i_ma(unsigned slot);              /* largest true |I| since insertion */
 int    sim_trip_count(void);
 void   sim_set_gain_i(unsigned slot, unsigned q14);   /* calibration gainI of a slot; call before app_init */

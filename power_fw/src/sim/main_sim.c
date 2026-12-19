@@ -336,6 +336,34 @@ static void sc_removal(void)
     }
 }
 
+/* A noisy slot, as slot 7 of the first board: the voltage reading scatters by
+ * +-40 mV, and under current single readings jump by +350 mV. A NiMH charge
+ * at 1.5 A runs on without a removal or a fault, and a pull is still seen. */
+static void sc_noisy_slot(void)
+{
+    uint32_t t;
+    int lost = 0, faulted = 0, ran = 0, st;
+    begin();
+    g_type = 9;
+    g_cur = 1500;
+    sim_v_noise(7, 40.0, 350.0, 0.02);
+    sim_cell_set(7, CELL_NIMH, 2000, 0.3, 100);
+    for (t = 0; t < 180000; t += 10) {
+        run_ms(10);
+        st = stage_state(7);
+        if (st == 6) ran = 1;
+        else if (ran && st == 1) lost++;
+        if (st == 7) faulted++;
+    }
+    report("noisy slot: charge runs on", ran && !lost && !faulted && stage_state(7) == 6,
+           "removals %d, fault ticks %d, state %d", lost, faulted, stage_state(7));
+    sim_cell_remove(7);
+    faulted = 0;
+    for (t = 0; t < 1500; t += 10) { run_ms(10); if (stage_state(7) == 7) faulted = 1; }
+    report("noisy slot: pull still seen", !faulted && S(7, 1) == 0, "state=%d job=%d faulted=%d",
+           stage_state(7), S(7, 1), faulted);
+}
+
 /* A battery pulled mid-charge at any point of the rest-pause cycle, Li-ion
  * and NiMH: the slot counts as removed, never as a fault. */
 static void sc_removal_phase(void)
@@ -1109,6 +1137,7 @@ int main(int argc, char **argv)
     RUN(sc_slot_current_change);
     RUN(sc_removal);
     RUN(sc_removal_phase);
+    RUN(sc_noisy_slot);
     RUN(sc_overtemp);
     RUN(sc_caplimit);
     RUN(sc_high_v_start);

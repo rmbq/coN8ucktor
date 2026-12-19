@@ -46,8 +46,8 @@ typedef struct {
     uint8_t  early_used;      /* 1 once an early pause (suspected removal) ran since the last timed one */
     uint16_t v_pre;           /* loaded voltage and current of the tick before the pause */
     int16_t  i_pre;
-    uint32_t rest_acc;        /* sum of the rest readings at the end of the pause */
-    uint16_t rest_lo, rest_hi; /* lowest and highest of those readings */
+    uint16_t rest_v[CFG_REST_N]; /* rest readings at the end of the pause */
+    uint8_t  rest_n;          /* how many of them are taken */
     uint16_t nobat_v;         /* no battery: the reading 100 ms ago (insertion test) */
     uint16_t loss_mv;         /* how far the stage output fell short of ideal at the last find; 0 unknown */
 #ifdef CFG_REST_PROBE
@@ -451,33 +451,51 @@ static void rint_measure(unsigned n, slot_t *s, int32_t i)
 #endif
 
 #if CFG_SENSE_PA6
+#if CFG_REST_N != 3
+#error "rest_pause takes the median of exactly 3 readings"
+#endif
+static int32_t med3_mv(int32_t a, int32_t b, int32_t c)
+{
+    if (a > b) { int32_t t = a; a = b; b = t; }
+    if (b > c) b = c;
+    return a > b ? a : b;
+}
+
+static int32_t dist_mv(int32_t a, int32_t b) { return a > b ? a - b : b - a; }
+
+/* Distance of the closest two of three readings. */
+static int32_t closest_mv(int32_t a, int32_t b, int32_t c)
+{
+    int32_t m = dist_mv(a, b), x = dist_mv(b, c), y = dist_mv(a, c);
+    if (x < m) m = x;
+    if (y < m) m = y;
+    return m;
+}
+
 /* Rest pause [V states 4 and 5]: both stages off for CFG_REST_PAUSE_MS, the
- * rest voltage is the mean of the unfiltered readings of the last
- * CFG_REST_AVG ticks, R_int follows from the loaded tick before the pause.
+ * rest voltage is the median of the unfiltered readings of the last
+ * CFG_REST_N ticks, R_int follows from the loaded tick before the pause.
  * Then the drive returns at the value it had, and regulation waits
  * CFG_REST_SETTLE_MS. */
 static void rest_pause(unsigned n, slot_t *s)
 {
     out_off(n);                               /* keeps s->duty for the restart */
     s->pause_ms = (uint16_t)(s->pause_ms + DT);
-    if (s->pause_ms > CFG_REST_PAUSE_MS - CFG_REST_AVG * DT) {
-        uint16_t v = (uint16_t)measure_v_now_mv(n);
-        s->rest_acc += v;
-        if (v < s->rest_lo) s->rest_lo = v;
-        if (v > s->rest_hi) s->rest_hi = v;
-    }
+    if (s->pause_ms > CFG_REST_PAUSE_MS - CFG_REST_N * DT && s->rest_n < CFG_REST_N)
+        s->rest_v[s->rest_n++] = (uint16_t)measure_v_now_mv(n);
     if (s->pause_ms < CFG_REST_PAUSE_MS) return;
 
     {
         /* Pulled during the run: the reading is at the stock no-battery level,
          * or it jumped far from the last rest voltage (an empty output
-         * decaying), or it still moves between the averaged ticks (an empty output
+         * decaying), or no two of the readings agree (an empty output
          * passing through the rest voltage); a cell's rest voltage moves slowly. A cell still in place
-         * is found again by the next probe, without a fault [own]. */
-        int32_t v = (int32_t)(s->rest_acc / CFG_REST_AVG);
+         * is found again by the next probe, without a fault [own]. The median
+         * and the closest pair leave out one bad reading. */
+        int32_t v = med3_mv(s->rest_v[0], s->rest_v[1], s->rest_v[2]);
         int32_t d = v - (int32_t)s->v_rest;
         if (v >= CFG_PROBE_NOBAT_MV || d > CFG_REST_JUMP_MV || d < -CFG_REST_JUMP_MV ||
-            s->rest_hi - s->rest_lo > CFG_REST_DRIFT_MV) {
+            closest_mv(s->rest_v[0], s->rest_v[1], s->rest_v[2]) > CFG_REST_DRIFT_MV) {
             to_wait(n, s);
             return;
         }
@@ -507,9 +525,7 @@ static void pause_start(unsigned n, slot_t *s, uint32_t vf, int32_t i)
     s->t_ms = 0;
     s->v_pre = (uint16_t)vf;
     s->i_pre = (int16_t)i;
-    s->rest_acc = 0;
-    s->rest_lo = 0xFFFFu;
-    s->rest_hi = 0;
+    s->rest_n = 0;
     s->pause_ms = DT;
     out_off(n);
 }

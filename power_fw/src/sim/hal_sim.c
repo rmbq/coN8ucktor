@@ -50,6 +50,7 @@ static int      s_diode;           /* series diode after the charge stage, sense
 static int      s_aux;             /* PA6: with s_diode, the sense moves to the cell side */
 static double   s_scale[HAL_SLOTS];
 static int      s_stall, s_open[5], s_stick[HAL_SLOTS], s_trip_count;
+static double   s_vnoise[HAL_SLOTS], s_spike_mv[HAL_SLOTS], s_spike_p[HAL_SLOTS];
 
 static double noise(void)           /* -1..1 */
 {
@@ -121,6 +122,10 @@ void sim_zero_offset(unsigned n, int c) { s_zero[n] = 1522 + 3 * n + c; }
 void sim_stall_adc(int on) { s_stall = on; }
 void sim_open_ntc(unsigned s, int on) { if (s < 5) s_open[s] = on; }
 void sim_stick_current(unsigned n, int on) { s_stick[n] = on; }
+void sim_v_noise(unsigned n, double mv, double spike_mv, double spike_p)
+{
+    if (n < HAL_SLOTS) { s_vnoise[n] = mv; s_spike_mv[n] = spike_mv; s_spike_p[n] = spike_p; }
+}
 double sim_max_i_ma(unsigned n) { return s_c[n].imax; }
 int sim_trip_count(void) { return s_trip_count; }
 void sim_set_vin_mv(int mv) { s_vin = mv; }
@@ -145,7 +150,7 @@ void sim_reset(void)
         s_zero[n] = 1522 + 3 * n;           /* about the zero of the first real board */
     }
     for (n = 0; n < 5; n++) { s_force[n] = -1000; s_open[n] = 0; }
-    for (n = 0; n < HAL_SLOTS; n++) { s_stick[n] = 0; s_scale[n] = 1.0; }
+    for (n = 0; n < HAL_SLOTS; n++) { s_stick[n] = 0; s_scale[n] = 1.0; s_vnoise[n] = 0; s_spike_mv[n] = 0; s_spike_p[n] = 0; }
     s_stall = 0; s_rchg = 2.0; s_trip_count = 0; s_sense_drive = 0; s_diode = 0; s_aux = 0;
     s_now = 1000; s_vin = 12000; s_main = 0; s_block_ready = 0; s_vin_arm = 0; s_vin_cnt = 0;
     s_trips = 0; s_locked = 0; s_reboot = 0; s_chain_in = 1; s_chain_out = 0;
@@ -239,6 +244,8 @@ static void build_block(void)
         if (s_sense_drive && !s_aux && (!s_main || (s_chg[n] >= HAL_CHARGE_OFF && s_dis[n] == 0))) v = 0;
         if (s_diode && s_aux) v = c->present ? vc : c->vout;   /* PA6 high: cell side of the diode */
         double i = (c->present && !s_stick[n]) ? c->i * s_scale[n] : 0;
+        if (s_vnoise[n] > 0) v += s_vnoise[n] * noise();
+        if (s_spike_p[n] > 0 && (noise() + 1.0) * 0.5 < s_spike_p[n] && fabs(c->i) > 100) v += s_spike_mv[n];
         unsigned k = sm_slot_ntc(n);
         if (c->present && c->temp > sensor[k]) sensor[k] = c->temp;
         s_block.vbat[n] = clamp12(v / (3300.0 * 4.0 / 4096.0) * 16384.0 / s_cal.gainV[n] + noise() * 1.0);

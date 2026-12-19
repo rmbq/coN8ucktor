@@ -193,18 +193,27 @@
 
 /* Rest pause while a job runs [V PowerHw_ChannelStateMachine states 4 and 5: stage off, then the rest
  * voltage after 100 ms, every 1.5 s]. With the cell-side sense (CFG_SENSE_PA6) the reading settles
- * within 10 ms, so the pause is shorter than the vendor's: the rest voltage is the mean of the last
- * CFG_REST_AVG ticks of CFG_REST_PAUSE_MS with both stages off. It is handed to the job layer, which
+ * within 10 ms, so the pause is shorter than the vendor's: the rest voltage is the median of the
+ * last CFG_REST_N ticks of CFG_REST_PAUSE_MS with both stages off. It is handed to the job layer, which
  * makes its decisions on it (CV steps, -dV, discharge taper), every CFG_SAMPLE_MS. Without
  * CFG_SENSE_PA6 there is no pause and the slow-filtered loaded voltage is used instead. */
 #define CFG_SAMPLE_MS              5000   /* [own] vendor 1500 */
 #define CFG_REST_PAUSE_MS          40     /* [own] stage off this long (vendor 100) */
 #define CFG_REST_FIRST_MS          2000   /* [own] first pause this long after a run starts: R_int early */
 #define CFG_REST_JUMP_MV           300    /* [own] rest voltage this far from the last one: the slot is open */
-#define CFG_REST_DRIFT_MV          50     /* [own] averaged ticks this far apart: still moving, the slot is open.
-                                           * A cell settles within 10 ms; an open output decays through the
-                                           * rest voltage of a Ni cell at several 100 mV per tick */
-#define CFG_REST_AVG               2      /* [own] ticks averaged at the end of the pause */
+#define CFG_REST_DRIFT_MV          100    /* [own] no two of the CFG_REST_N readings within this: still moving,
+                                           * the slot is open. A cell settles within 10 ms; an open output
+                                           * decays through the rest voltage of a Ni cell at several 100 mV per
+                                           * tick. The closest pair is used so that one bad reading cannot make
+                                           * a cell look open: with the old test (the two last readings at most
+                                           * 50 mV apart) slot 7 of the first board read 1334 and 1276 mV on a
+                                           * NiMH cell at rest around 1300 mV, and the charge ended as removed */
+#define CFG_REST_N                 3      /* [own] readings at the end of the pause (the code takes a median of 3) */
+/* Loaded voltage: median of the last three readings before the filters, so a single bad reading
+ * does not reach the ceilings (measure.c). 0: the vendor path, every reading goes to the filters. */
+#ifndef CFG_V_DESPIKE
+#define CFG_V_DESPIKE              1
+#endif
 #define CFG_REST_SETTLE_MS         50     /* [own] after the pause: no regulation step, sense or removal test */
 /* Internal resistance [own]: at every rest pause, R = (V_loaded - V_rest) / I from the last loaded
  * tick before the pause. It includes the slot contacts and wiring, as a tester's DC resistance does.
