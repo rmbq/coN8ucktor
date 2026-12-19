@@ -179,7 +179,7 @@ static int high_at_start(const board_t *b, const cell_t *c)
     double o = ocv(c->chem, c->soc), full, cut;
     limits(c->type_used, &full, &cut);
     if (!eff_type(b, c) && !is_li(c->chem)) return o >= 1570.0;      /* Auto: unknown band */
-    if (own(b, c) && c->type_used >= 6 && full < 1650.0) full = 1650.0;   /* power_fw slot job voltage stop */
+    if (c->type_used >= 6 && full < 1650.0) full = 1650.0;   /* power_fw Ni voltage stop (CFG_NI_VSTOP_MV) */
     return o >= full + 100.0;
 }
 

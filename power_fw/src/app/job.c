@@ -160,7 +160,7 @@ static void apply_limits(job_t *c, unsigned slot, uint8_t type)
     const chem_t *ch = chem_get(type);
     uint16_t base = ch->charge_mv, cut = ch->cutoff_mv;
     if (type == c->type_sel && c->p_vchg > base) base = c->p_vchg;
-    if (c->own && ch->algo == CHEM_ALGO_NI && base < CFG_SLOT_NI_VSTOP_MV) base = CFG_SLOT_NI_VSTOP_MV;
+    if (ch->algo == CHEM_ALGO_NI && base < CFG_NI_VSTOP_MV) base = CFG_NI_VSTOP_MV;
     if (type == c->type_sel && c->p_vcut) cut = c->p_vcut;
     c->v_ceil = (uint16_t)(base + (ch->fam == CHEM_FAM_NI ? CFG_VMAX_NI_MARGIN_MV : CFG_VMAX_LI_MARGIN_MV));
     stage_set_limits(slot, c->v_ceil, cut);
@@ -196,7 +196,7 @@ static void begin_charge(job_t *c, unsigned slot, uint8_t type)
     c->type_use = type;
     c->v_tgt = ch->charge_mv;                  /* [V Charge_Setup 0x4DC0] */
     if (c->p_vchg && type == c->type_sel) c->v_tgt = c->p_vchg;         /* slot job */
-    if (c->own && ch->algo == CHEM_ALGO_NI && c->v_tgt < CFG_SLOT_NI_VSTOP_MV) c->v_tgt = CFG_SLOT_NI_VSTOP_MV;
+    if (ch->algo == CHEM_ALGO_NI && c->v_tgt < CFG_NI_VSTOP_MV) c->v_tgt = CFG_NI_VSTOP_MV;
     c->v_pre = ch->pre_mv;
     c->i_req = c->p_ichg;
     c->dis = 0;
@@ -521,7 +521,7 @@ static void charge_auto(job_t *c, unsigned slot)
         break;
     default:
         c->v_tgt = chem_get(9)->charge_mv;
-        if (c->own && c->v_tgt < CFG_SLOT_NI_VSTOP_MV) c->v_tgt = CFG_SLOT_NI_VSTOP_MV;   /* slot job */
+        if (c->v_tgt < CFG_NI_VSTOP_MV) c->v_tgt = CFG_NI_VSTOP_MV;
         c->v_pre = chem_get(9)->cutoff_mv;
         charge_ni(c, slot);
         break;

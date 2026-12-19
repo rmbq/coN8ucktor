@@ -681,8 +681,10 @@ static void sc_auto_ceiling(void)
     run_ms(10000);
     v_ni = stage_vmax(3);
     v_li = stage_vmax(4);
-    ok = S(3, 1) == 3 && S(3, 2) == 9 && v_ni == 1850 && S(4, 1) == 3 && (S(4, 2) == 2 || S(4, 2) == 3 || S(4, 2) == 4) && v_li == 4700;
-    report("auto chemistry: ceiling follows type", ok, "NiMH slot type=%d ceiling=%u mV (want 1850), Li slot type=%d ceiling=%u", S(3, 2), v_ni, S(4, 2), v_li);
+    ok = S(3, 1) == 3 && S(3, 2) == 9 && v_ni == CFG_NI_VSTOP_MV + CFG_VMAX_NI_MARGIN_MV && S(4, 1) == 3 &&
+         (S(4, 2) == 2 || S(4, 2) == 3 || S(4, 2) == 4) && v_li == 4700;
+    report("auto chemistry: ceiling follows type", ok, "NiMH slot type=%d ceiling=%u mV (want %u), Li slot type=%d ceiling=%u", S(3, 2), v_ni,
+           CFG_NI_VSTOP_MV + CFG_VMAX_NI_MARGIN_MV, S(4, 2), v_li);
 }
 
 static void sc_runaway(void)
@@ -934,10 +936,9 @@ static void sc_slot_ni_cap(void)
            (unsigned)(sim_now() / 1000));
 }
 
-/* Ni voltage stop of a slot job: 1650 mV instead of 1550. A cell whose loaded
- * voltage sits at about 1.6 V keeps charging under a slot job. Under D4 the
- * type's 1.55 V applies, but to the rest voltage of the rest pause, so the
- * loaded 1.6 V does not stop it either. */
+/* Ni voltage stop: 1650 mV instead of the type's 1550, for a slot job and a D4
+ * job alike, checked on the rest voltage. A cell whose loaded voltage sits at
+ * about 1.6 V keeps charging under either job. */
 static void sc_slot_ni_vstop(void)
 {
     const int s = 6;
@@ -954,9 +955,7 @@ static void sc_slot_ni_vstop(void)
     sim_cell_set((unsigned)s, CELL_NIMH, 2000, 0.3, 250);
     until_state(s, 4, 4, 3600000);
     fin_d4 = S(s, 1) == 4 ? S(s, 6) : 0; cap_d4 = s32(s, 23);
-    /* The D4 job (1.55 V target) decides on the rest voltage: the 1.6 V
-     * loaded voltage of this high-R_int cell must not stop it. */
-    report("slot job: Ni voltage stop 1.65 V", fin_own == CFG_FINISH_CAP_SET && cap_own >= 600 && vmax_own < 1750 &&
+    report("Ni voltage stop 1.65 V, slot job and D4", fin_own == CFG_FINISH_CAP_SET && cap_own >= 600 && vmax_own < 1750 &&
            fin_d4 != 1 && cap_d4 >= 600,
            "slot job finish=%d at %d mAh (max terminal %.0f mV); D4 job finish=%d at %d mAh", fin_own, cap_own, vmax_own,
            fin_d4, cap_d4);

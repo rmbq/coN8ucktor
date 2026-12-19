@@ -354,6 +354,10 @@
 #define CFG_NI_FLAT_SAMPLES        10     /* ring size and minimum count */
 #define CFG_NI_FLAT_DELTA_MV       5      /* newest below oldest + 5: flat */
 #define CFG_NI_VMAX_MS             5001   /* at the maximum voltage this long: end (0x1389) */
+#define CFG_NI_VSTOP_MV            1650   /* [own] Ni charge, slot job or D4: voltage stop (finish 1), in
+                                           * place of the type's 1550 mV when that is lower. Like -dV it
+                                           * is checked on the rest voltage (CFG_SENSE_PA6), or on the
+                                           * slow-filtered loaded voltage without it. */
 #define CFG_NI_QUARTER_DIV         4      /* [V: capacity limit >> 2] below this no low-voltage fail */
 #define CFG_NI_FAIL_FINISH         8      /* finish code of that low-voltage fail */
 
@@ -445,10 +449,6 @@
 #define CFG_SLOT_DV_MAX_MV         20     /* the low-voltage rule scales with it */
 #define CFG_SLOT_CAP_MIN_MAH       100    /* capacity cut-off of a Ni charge; 0 = the type's */
 #define CFG_SLOT_CAP_MAX_MAH       5000   /* capacity limit (finish 4) as without a slot job */
-#define CFG_SLOT_NI_VSTOP_MV       1650   /* Ni charge of a slot job: voltage stop (finish 1), in place of
-                                           * the type's 1550 mV. The voltage is the loaded one, so slot
-                                           * contact resistance must not end the charge before -dV. D4
-                                           * jobs keep the type's value. */
 #define CFG_FINISH_CAP_SET         6      /* [own] finish code: the capacity cut-off was reached
                                            * (normal end; the stock codes do not use 6) */
 #define CFG_FINISH_HIGH_V          9      /* [own] finish code: the cell's voltage at the start of a charge was

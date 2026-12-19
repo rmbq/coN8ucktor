@@ -86,7 +86,7 @@ Rests change in steps of 5 s up to 1 min, 30 s up to 10 min, then 60 s. The edit
 
 - **Cycle** (task 6, power_fw's own, `D6` only): Cycles times discharge to the cut-off, rest, charge to the normal end of the type (−ΔV, CV end, capacity cut-off), rest; no rest after the last charge, so the job ends with a charged cell. Every phase runs to its end. The header shows the phase (`Discharge`, `Rest`, `Charge`, then `Cycled`); the info line below the curve shows the cycle and the capacity of the last discharge, `Cycle 2/3 dis 1890mAh`. A fault (over temperature, over capacity, voltage drop, a cell above the type's voltage) ends the whole job with its finish code.
 
-- A NiMH or NiCd charge has no target voltage: it ends on −ΔV, flat voltage or the capacity cut-off. With the capacity Off, the power board's capacity limit of the type stays. As a backstop the power board also ends it when the loaded voltage stays at 1.65 V for 5 s (1.55 V for slots that follow D4, as stock).
+- A NiMH or NiCd charge has no target voltage: it ends on −ΔV, flat voltage or the capacity cut-off. With the capacity Off, the power board's capacity limit of the type stays. As a backstop the power board also ends it when the rest voltage stays at 1.65 V for 5 s (slots that follow D4 too).
 - A charge that starts with the cell above the type's voltage ends at once with finish code 9, "High V" (see "Slot tiles").
 - The screen opens with the slot's job, or, if it has none, with the linked job.
 - **Start** sends the job (`D6`, protocol doc section 11) with the start flag: the slot stops what it was doing and starts the new job 0.5 s later. It also restarts a finished slot with the same battery.
