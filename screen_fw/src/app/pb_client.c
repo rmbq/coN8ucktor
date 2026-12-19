@@ -156,7 +156,10 @@ static void send_job(uint8_t dst, uint8_t b, int k)
     d[3] = js->start ? 0x01 : 0x00;
     d[4] = j->task;
     d[5] = j->type;
-    d[6] = (uint8_t)j->chg_mv; d[7] = (uint8_t)(j->chg_mv >> 8);
+    {                                        /* the target job sends its target as the charge target */
+        uint16_t v = j->task == PB_TASK_TARGET ? j->tgt_mv : j->chg_mv;
+        d[6] = (uint8_t)v; d[7] = (uint8_t)(v >> 8);
+    }
     d[8] = j->dv_mv;
     d[9] = (uint8_t)j->cut_mv; d[10] = (uint8_t)(j->cut_mv >> 8);
     d[11] = (uint8_t)j->chg_ma; d[12] = (uint8_t)(j->chg_ma >> 8);
@@ -442,6 +445,11 @@ int pb_job_supported(int g)
 int pb_cycle_supported(int g)
 {
     return pb_job_supported(g) && (s_st.board[g / PB_SLOTS].caps & PB_CAP_CYCLE);
+}
+
+int pb_target_supported(int g)
+{
+    return pb_job_supported(g) && (s_st.board[g / PB_SLOTS].caps & PB_CAP_TARGET);
 }
 
 int pb_job_get(int g, pb_job_t *out)

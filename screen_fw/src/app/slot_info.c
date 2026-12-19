@@ -6,7 +6,8 @@ int slot_is_running(uint8_t st)
 {
     return st == PB_ST_CHARGING || st == PB_ST_DISCHARGING || st == PB_ST_ANALYSIS ||
            st == PB_ST_ACTIVATION || st == PB_ST_CHG_ACT ||
-           st == PB_ST_CYC_DIS || st == PB_ST_CYC_CHG || st == PB_ST_CYC_REST;
+           st == PB_ST_CYC_DIS || st == PB_ST_CYC_CHG || st == PB_ST_CYC_REST ||
+           st == PB_ST_TGT || st == PB_ST_TGT_HOLD;      /* a target job never ends by itself */
 }
 
 int slot_is_done(uint8_t st)
@@ -79,6 +80,8 @@ const char *slot_status_text(const pb_slot_t *s)
     case PB_ST_CYC_CHG:         return "Charge";
     case PB_ST_CYC_REST:        return "Rest";
     case PB_ST_CYC_DONE:        return "Cycled";
+    case PB_ST_TGT:             return s->i_ma < 0 ? "Target dis" : s->i_ma > 0 ? "Target chg" : "Target";
+    case PB_ST_TGT_HOLD:        return "At target";
     default:                    return "Waiting";
     }
 }
@@ -91,6 +94,7 @@ uint16_t slot_color(const pb_slot_t *s)
         case PB_ST_CHARGING:    case PB_ST_CYC_CHG: return TH_CHARGING;
         case PB_ST_DISCHARGING: case PB_ST_CYC_DIS: return TH_DISCHARGING;
         case PB_ST_ANALYSIS:    return TH_WARN;
+        case PB_ST_TGT_HOLD:    return TH_ACCENT;
         default:                return TH_ACTIVATE;
         }
     case SC_DONE:  return TH_ACCENT;

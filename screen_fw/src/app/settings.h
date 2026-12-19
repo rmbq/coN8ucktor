@@ -23,7 +23,7 @@
 
 typedef struct {
     uint8_t  link;         /* Link slots: 0 Off, 1 On                         */
-    pb_job_t job;          /* the linked job: Charge, Discharge or Cycle, type */
+    pb_job_t job;          /* the linked job: Charge, Discharge, Cycle or Target, type */
                            /* code, voltages, currents, cycles and rests, as  */
                            /* slot_job.h ranges                               */
     uint8_t power_limit;   /* index into POWER_LIMITS[]                       */
@@ -58,9 +58,11 @@ int  settings_link_forced(void);
 /* No online board takes per-slot jobs: D4 carries only task, type and
  * current, so the other values of the linked job have no effect. */
 int  settings_d4_only(void);
-/* Every online board takes the cycle job (power_fw 0.2.2.0 and later), or
- * none is online: the linked job may be Cycle. */
-int  settings_cycle_ok(void);
+/* The power_fw tasks the linked job may be (SJ_OK_* of slot_job.h): Cycle if
+ * every online board takes the cycle job (power_fw 0.2.2.0 and later), Target
+ * if every online board takes the target job (0.2.3.0). With none online,
+ * nothing is known: both. */
+unsigned settings_task_ok(void);
 
 /* The linked job as sent to a power_fw board (sj_finish applied) */
 void settings_linked_job(pb_job_t *j);
@@ -84,7 +86,7 @@ void settings_save_slot_jobs(void);
 
 /* Values sent to the power boards in D4, from the linked job. The current is
  * the charge current, or the discharge current for the task Discharge. Cycle
- * goes as Charge (D4 has no Cycle). */
+ * and Target go as Charge (D4 has neither). */
 uint8_t  settings_task_code(void);
 uint8_t  settings_type_code(void);
 uint16_t settings_current_ma(void);

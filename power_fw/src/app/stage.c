@@ -938,6 +938,7 @@ void stage_read(unsigned n, stage_info_t *o)
     o->rest_new = s->rest_new;
     s->rest_new = 0;
     o->fault = (uint8_t)((s->fault_why & 0x0Fu) | (s->fault_n << 4) | (s->state == ST_FAULT ? 0x80u : 0u));
+    o->hold_ma = s->state == ST_HOLD && s->t_ms >= CFG_HOLD_OFF_MS ? (int16_t)measure_i_ma(n) : 0;
     if (s->state == ST_RUN) {
         o->i_ma = (int16_t)measure_i_ma(n);
         o->v_load_mv = s->v_load;

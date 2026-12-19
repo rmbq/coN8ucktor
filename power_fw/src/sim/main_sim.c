@@ -947,6 +947,82 @@ static void sc_slot_cycle(void)
            S(6, 34), S(6, 35), u16(6, 36), (unsigned)(sim_now() / 1000));
 }
 
+/* Target job (task 7): the cell is brought to the target from above
+ * (discharge) or below (charge) and held there. "At target" (state 22) must
+ * come, and 30 min later the cell, under the hold trickle only, must still be
+ * within tol of the target, the job running and never faulted. */
+static void target_run(const char *name, int slot, int kind, double cap, double soc, int type, int tgt,
+                       int ichg, int idis, double tol)
+{
+    int st, ok, reached = 0, faulted = 0, prev = -1;
+    uint32_t t, t_at = 0;
+    double vmax = 0, vmin = 1e9, v;
+    uint32_t n_away = 0;            /* left "at target" after reaching it */
+    begin();
+    g_step = 5;
+    st = send_d6(slot, 1, JOB_FLAG_START, JOB_TASK_TARGET, type, tgt, 0, 0, ichg, idis);
+    sim_cell_set((unsigned)slot, kind, cap, soc, 80);
+    for (t = 0; t < 4 * 3600000u; t += 100) {
+        run_ms(100);
+        if (!g_st[slot].valid) continue;
+        if (S(slot, 1) != prev || t % 30000u == 0) {
+            if (reached && S(slot, 1) == JOB_ST_TGT) n_away++;
+            prev = S(slot, 1);
+            trace("state", slot);
+        }
+        if (S(slot, 1) == 4) { faulted = 1; break; }
+        if (!reached && S(slot, 1) == JOB_ST_TGT_HOLD) { reached = 1; t_at = t; trace("at target", slot); }
+        if (reached && t - t_at >= 1800000u) break;
+        if (reached && t - t_at >= 600000u && fabs(sim_cell_i_ma((unsigned)slot)) < 40.0) {
+            /* after 10 min at the target, while the stage holds (no run) */
+            v = sim_cell_v_mv((unsigned)slot);
+            if (v > vmax) vmax = v;
+            if (v < vmin) vmin = v;
+        }
+    }
+    v = sim_cell_v_mv((unsigned)slot);
+    trace("end", slot);
+    ok = st == 0 && reached && !faulted && S(slot, 1) == JOB_ST_TGT_HOLD && n_away == 0 &&
+         vmin > tgt - tol && vmax < tgt + tol;
+    report(name, ok, "D7 %d, at target after %us, then cell %.0f..%.0f mV in the hold (target %d), left it %u x, state %d",
+           st, (unsigned)(t_at / 1000u), vmin, vmax, tgt, (unsigned)n_away, S(slot, 1));
+}
+
+static void sc_slot_target(void)
+{
+    int bad_auto, bad_lo, bad_hi, bad_i;
+    begin();
+    bad_auto = send_d6(2, 1, JOB_FLAG_START, JOB_TASK_TARGET, 0, 3800, 0, 0, 1000, 1000);
+    bad_lo = send_d6(2, 2, JOB_FLAG_START, JOB_TASK_TARGET, 2, 3000, 0, 0, 1000, 1000);
+    bad_hi = send_d6(2, 3, JOB_FLAG_START, JOB_TASK_TARGET, 9, 1500, 0, 0, 1000, 1000);
+    bad_i = send_d6(2, 4, JOB_FLAG_START, JOB_TASK_TARGET, 2, 3800, 0, 0, 1000, 1500);
+    report("target job: out of range refused", bad_auto == 1 && bad_lo == 1 && bad_hi == 1 && bad_i == 1,
+           "D7 %d %d %d %d", bad_auto, bad_lo, bad_hi, bad_i);
+    target_run("target job: Li-ion down to 3.80 V", 3, CELL_LIION, 500, 0.95, 2, 3800, 1000, 1000, 25.0);
+    target_run("target job: Li-ion up to 3.80 V", 5, CELL_LIION, 500, 0.10, 2, 3800, 1000, 1000, 25.0);
+    target_run("target job: LiFePO4 up to 3.30 V", 1, CELL_LIFEPO4, 500, 0.05, 3, 3300, 1000, 1000, 25.0);
+    target_run("target job: NiMH up to 1.30 V", 6, CELL_NIMH, 500, 0.05, 9, 1300, 1000, 1000, 25.0);
+
+    /* a new target without the start flag: the running job moves the cell, no restart */
+    {
+        int st2, left = 0, restarted = 0;
+        uint32_t t;
+        run_ms(5000);
+        st2 = send_d6(6, 2, 0, JOB_TASK_TARGET, 9, 1250, 0, 0, 1000, 1000);
+        for (t = 0; t < 4 * 3600000u; t += 100) {
+            run_ms(100);
+            if (S(6, 1) == JOB_ST_TGT) left = 1;
+            if (S(6, 1) < 3) restarted = 1;
+            if (left && S(6, 1) == JOB_ST_TGT_HOLD) break;
+        }
+        run_ms(600000);
+        trace("end", 6);
+        report("target job: new target, no restart", st2 == 0 && left && !restarted && S(6, 1) == JOB_ST_TGT_HOLD &&
+               fabs(sim_cell_v_mv(6) - 1250.0) < 25.0, "D7 %d, left at-target %d, restarted %d, cell %.0f mV, state %d",
+               st2, left, restarted, sim_cell_v_mv(6), S(6, 1));
+    }
+}
+
 /* NiMH charge with a capacity cut-off: ends at the set mAh, finish 6. A charge
  * target for a Ni type, or a capacity out of range, is refused. */
 static void sc_slot_ni_cap(void)
@@ -1161,6 +1237,7 @@ int main(int argc, char **argv)
     RUN(sc_slot_ni_cap);
     RUN(sc_slot_ni_vstop);
     RUN(sc_slot_cycle);
+    RUN(sc_slot_target);
     printf("%s (%d failed)\n", g_fail ? "FAILED" : "ALL PASSED", g_fail);
     return g_fail ? 1 : 0;
 }

@@ -26,7 +26,8 @@ enum {
 #define STG_FAULT_COUNT_MAX 7
 
 typedef struct {
-    int16_t  i_ma;          /* signed, + = charge; held during a rest measurement */
+    int16_t  i_ma;          /* signed, + = charge; held during a rest measurement; 0 outside a run */
+    int16_t  hold_ma;       /* the hold trickle (a battery present, no run), 0 otherwise */
     uint16_t v_load_mv;     /* voltage with the stage running */
     uint16_t v_rest_mv;     /* voltage at the last rest measurement */
     uint16_t rint_mohm;     /* internal resistance, 0 = unknown */

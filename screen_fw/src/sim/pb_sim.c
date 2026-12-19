@@ -18,6 +18,10 @@
  *       (discharge, rest, charge, rest), no rest after the last charge;
  *       states 17/18/19 (discharge, charge, rest), 20 done; D5 s[34] cycle,
  *       s[35] cycles, s[36..37] capacity of the last discharge.
+ *       Task 7 (target job, power_fw 0.2.3.0: D3 byte 23 bit 2): charge or
+ *       discharge to the voltage in the charge target field with a current
+ *       proportional to the distance, state 21; within 5 mV state 22 (at
+ *       target), back to 21 only beyond 50 mV. It never ends.
  *
  * Battery model, per slot: chemistry, capacity, state of charge, internal
  * resistance, open-circuit voltage curve, temperature.
@@ -142,12 +146,16 @@ static job_t job_of(int task)
     case 3:  j.phases = "CD";   j.run = 11; j.done = 12; break;
     case 4:  j.phases = "DC";   j.run = 15; j.done = 16; break;
     case 6:  j.phases = "DC";   j.run = 17; j.done = 20; break;    /* cycle job: see cycle_end */
+    case 7:  j.phases = "T";    j.run = 21; j.done = 22; break;    /* target job: see target_step */
     default: j.phases = "C";    j.run = 3;  j.done = 4;  break;
     }
     return j;
 }
 
-static int running(int st) { return st == 3 || st == 5 || st == 11 || st == 13 || st == 15 || (st >= 17 && st <= 19); }
+static int running(int st)
+{
+    return st == 3 || st == 5 || st == 11 || st == 13 || st == 15 || (st >= 17 && st <= 19) || st == 21 || st == 22;
+}
 
 /* What a slot runs: its own job, or the board's D4 settings */
 static const sjob_t *own(const board_t *b, const cell_t *c)
@@ -268,7 +276,27 @@ static void cell_step(board_t *b, cell_t *c, double dt, double slot_budget)
         if (own(b, c)->cut_mv) cut = own(b, c)->cut_mv;
     }
 
-    if (c->state == 19) {                                   /* cycle job: rest */
+    if (c->state == 21 || c->state == 22) {                 /* target job */
+        double tgt = own(b, c) ? own(b, c)->chg_mv : o, err = o - tgt, a = fabs(err);
+        double k = c->type_used >= 6 ? 10.0 : 3.0;
+        c->job_s += dt;
+        c->budget_mw = slot_budget;
+        if (a <= 5.0) {
+            c->state = 22;
+            c->i_ma = 0;
+        } else {
+            i = a * k;
+            if (i < 50.0) i = 50.0;
+            if (err > 0) { if (i > eff_dis_ma(b, c)) i = eff_dis_ma(b, c); c->i_ma = -i; }
+            else         { if (i > eff_chg_ma(b, c)) i = eff_chg_ma(b, c); c->i_ma = i; }
+            if (a > 50.0) c->state = 21;
+        }
+        c->v_mv = o + c->i_ma * c->r_ohm;
+        c->soc += c->i_ma * dt / 3600.0 / c->cap_mah;
+        if (c->i_ma > 0) c->pin_mw = c->v_mv * c->i_ma / 1000.0 / 0.88;
+        c->cap_ctr += c->i_ma * dt / 3600.0;                /* net: + charged, - discharged */
+        c->e_ctr += c->v_mv * fabs(c->i_ma) / 1e6 * dt / 3600.0 * 1000.0;
+    } else if (c->state == 19) {                            /* cycle job: rest */
         c->job_s += dt;
         c->i_ma = 0;
         c->v_mv = o;
@@ -551,7 +579,7 @@ static void handle(int k, const link_frame_t *f)
         d[1] = 0x01;
         memcpy(&d[2], "NNXSLAVEP", 9);
         memcpy(&d[19], b->version, 4);
-        d[23] = (uint8_t)(b->stock ? 0x00 : 0x03);            /* per-slot jobs (D6), cycle job */
+        d[23] = (uint8_t)(b->stock ? 0x00 : 0x07);            /* per-slot jobs (D6), cycle job, target job */
         d[24] = 0x00;                                         /* calibration valid */
         d[25] = 0x53; d[26] = 0x49; d[27] = 0x4D; d[28] = (uint8_t)('0' + k);
         send(b->addr, d, sizeof d);
@@ -595,10 +623,12 @@ static void handle(int k, const link_frame_t *f)
             uint16_t rc = f->len >= 22 ? (uint16_t)(d[18] | d[19] << 8) : 0;
             uint16_t rd = f->len >= 22 ? (uint16_t)(d[20] | d[21] << 8) : 0;
             if (task == 6 && (cyc < 1 || cyc > 100 || rc > 3600 || rd > 3600)) r[3] = 1;
+            else if (task == 7 && (d[5] == 0 || d[5] > 9 || chg < 1000 || chg > 4350 || ic < 100 || ic > 1500 ||
+                                   id < 100 || id > 1000)) r[3] = 1;
             else if ((task <= 4 || task == 6) && (d[5] > 9 || ic < 100 || ic > 1500 || id < 100 || id > 1000 ||
                               (cap && (cap < 100 || cap > 5000)) || (chg && d[5] >= 6) ||
                               (d[8] && (d[8] < 3 || d[8] > 20)) || (cut && cut < 800))) r[3] = 1;
-            else if (task > 4 && task != 6 && task != 0xFE && task != 0xFF) r[3] = 1;
+            else if (task > 4 && task != 6 && task != 7 && task != 0xFE && task != 0xFF) r[3] = 1;
             else {
                 j = &b->sj[k2];
                 j->gen = d[2]; j->task = (uint8_t)task; j->type = d[5]; j->dv = d[8];

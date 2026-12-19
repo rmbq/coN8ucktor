@@ -228,6 +228,7 @@ The screen menu index differs: `Charger_ModeToSlaveMode` maps menu 0/7/4/6/1/3/2
 | 13, 14 | Activation running, done |
 | 15, 16 | Charge with activation running, done |
 | 17, 18, 19, 20 | `power_fw` cycle job (task 6): discharging, charging, resting, done. A fault ends it in state 4 with its finish code |
+| 21, 22 | `power_fw` target job (task 7): moving the cell towards its target voltage, at the target (section 11). It never ends by itself; a fault ends it in state 4 with its finish code |
 
 The stock screen UI also has texts for states 7/8 ("Storaging", "Storage Done") and 9/10. The 1.2.0.7 power board never sets these states.
 
@@ -359,7 +360,7 @@ Details in `docs/measurement_and_control.md`.
 
 ## 11. Per-slot jobs: `D6` → `D7` (`power_fw` only)
 
-An extension of our own: the stock power board firmware does not have it and gives no reply to `D6`. A board offers it when bit 0 of `D3` byte 23 is set. `screen_fw` sends it only to such boards. Bit 1 (`power_fw` 0.2.2.0 and later) means the board also takes the cycle job, task 6.
+An extension of our own: the stock power board firmware does not have it and gives no reply to `D6`. A board offers it when bit 0 of `D3` byte 23 is set. `screen_fw` sends it only to such boards. Bit 1 (`power_fw` 0.2.2.0 and later) means the board also takes the cycle job, task 6. Bit 2 (`power_fw` 0.2.3.0 and later): the target job, task 7.
 
 A slot with its own job ignores the task, the battery type and the current of `D4`. It still shares the board's power budget, and it still needs `D4` polls (no `D4` for 10 s stops every job). A slot without one follows `D4` as before. `D4` task or type changes abort only the slots that follow `D4`.
 
@@ -373,9 +374,9 @@ Sent to the board's own address. `LEN` = 22 (17 before `power_fw` 0.2.2.0: a boa
 | 1 | u8 | slot, 0..7 |
 | 2 | u8 | gen, 1..255: the screen counts it up for each new job. A `D6` with the gen the slot already has is not applied again (answered with status 0) |
 | 3 | u8 | flags. Bit 0 = start: the slot's running or finished job is stopped, and the new job starts 0.5 s later if a battery is in |
-| 4 | u8 | task: 0..4 as in `D4` (table 5.3), 6 = cycle job (bit 1 of `D3` byte 23); `FE` = follow `D4` again; `FF` = start nothing |
+| 4 | u8 | task: 0..4 as in `D4` (table 5.3), 6 = cycle job (bit 1 of `D3` byte 23), 7 = target job (bit 2); `FE` = follow `D4` again; `FF` = start nothing |
 | 5 | u8 | battery type, table 5.4 (0 = auto: bytes 6..7 and 9..10 are ignored) |
-| 6..7 | u16 | charge target, mV; 0 = the type's value. Must be 0 for the Ni types 6..9 |
+| 6..7 | u16 | charge target, mV; 0 = the type's value. Must be 0 for the Ni types 6..9. Target job: the target voltage (required, see below) |
 | 8 | u8 | −ΔV of a Ni charge, mV, 3..20; 0 = 10 mV. The low-voltage rule (below 1.401 V) uses twice this value |
 | 9..10 | u16 | discharge cut-off, mV; 0 = the type's value |
 | 11..12 | u16 | charge current, 100..1500 mA |
@@ -386,6 +387,20 @@ Sent to the board's own address. `LEN` = 22 (17 before `power_fw` 0.2.2.0: a boa
 | 20..21 | u16 | cycle job: rest after each discharge, 0..3600 s |
 
 **Cycle job (task 6).** Cycles times: discharge to the cut-off (state 17), rest (19), charge to the normal end of the type (18), rest (19); the last charge has no rest after it, and the job ends in state 20 with a charged cell. Every phase runs to its end (the stock activation, task 2, cuts its phases short). Capacity, energy and time: the capacity and energy restart with each phase, the time runs for the whole job. `D5` s[34..37] report the cycle, the count and the capacity of the last discharge. A fault in any phase (over temperature, capacity limit, voltage drop, a cell above the type's voltage: finish codes 3, 4, 8, 9) ends the whole job in state 4 with that code. A cycle job with a count or a rest out of range, or task 6 in a 17-byte `D6`, is refused with status 1.
+
+**Target job (task 7).** Brings the cell to the voltage in bytes 6..7 and keeps it there; it never ends by itself (bit 2 of `D3` byte 23, `power_fw` 0.2.3.0 and later). Cells above the target are discharged, cells below are charged, with a current proportional to the distance from the target (Li family 3 mA per mV, Ni family 10 mA per mV), at least 50 mA and at most the charge current (bytes 11..12) or the discharge current (bytes 13..14). The voltage it goes by is the rest voltage of the pauses while current flows. A run stops when that voltage is within 5 mV of the target, or has passed it (the cell relaxes back once the current stops). The stage then holds the cell with its own trickle of a few mA (5..30 mA), so the voltage read there, minus the trickle's I × R, is close to the open-circuit voltage. The next run starts only after 60 s in the hold, and only when the voltage is more than 15 mV from the target. State 21 while it moves the cell, 22 once the cell is within 15 mV ("at target"); 22 stays while small runs correct the trickle, and goes back to 21 only when a run starts more than 50 mV away, or when a `D6` without the start flag sets a new target (a running target job takes a new target and new currents at once). The capacity (s[23..26]) is the net charge since the start, negative when the cell lost charge. A net charge above the type's capacity limit ends the job in state 4 with finish code 4 (a cell that takes charge without reaching its target is faulty). Too hot (slot 61 °C or board 66 °C): held until both cool below 56 °C. Bytes 8..10, 15..21 are ignored. Type 0 (Auto) and a target out of the range below are refused with status 1.
+
+Allowed targets (`CFG_SLOT_TARGET_ROWS`):
+
+| Type | Target (mV) | Screen default |
+|---|---|---|
+| 1 LiHv | 3300–4350 | 3850 |
+| 2 Li-Ion, 4 Li | 3100–4200 | 3800 |
+| 3 LiFePO4 | 2900–3650 | 3300 |
+| 5 NiZn | 1300–1900 | 1650 |
+| 6 Ni, 7 Eneloop, 8 NiCd, 9 NiMH | 1000–1400 | 1300 |
+
+The Ni maximum stays below the rest voltage of a full cell, so a charge towards it ends.
 
 Allowed voltages (`power_fw/src/app/config.h`, `CFG_SLOT_LIMIT_ROWS`):
 

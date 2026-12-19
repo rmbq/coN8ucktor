@@ -37,10 +37,10 @@ settings_t g_set;
 static uint32_t s_restore;
 
 #define SETTINGS_MAGIC 0x5343u   /* "CS" */
-#define SETTINGS_VER   7u       /* 3: buzzer default changed to Off; 4: Eneloop removed from the types;
+#define SETTINGS_VER   8u       /* 3: buzzer default changed to Off; 4: Eneloop removed from the types;
                                  * 5: Link slots and the linked job replace task, type, current, Capacity Plus;
                                  * 6: every slot's own job; 7: Cycle replaces Analysis, Activation and
-                                 * Cap. Plus, with its cycles and rests */
+                                 * Cap. Plus, with its cycles and rests; 8: Target, with its voltage */
 
 typedef struct {
     uint16_t   magic;
@@ -121,12 +121,16 @@ int settings_link_forced(void)
 
 int settings_linked(void) { return g_set.link || settings_link_forced(); }
 
-int settings_cycle_ok(void)
+unsigned settings_task_ok(void)
 {
     const pb_state_t *st = pb_state();
-    for (int i = 0; i < st->board_count; i++)
-        if (st->board[i].in_app && !(st->board[i].caps & PB_CAP_CYCLE)) return 0;
-    return 1;                    /* nothing online: nothing known, offer everything */
+    unsigned ok = SJ_OK_CYCLE | SJ_OK_TARGET;      /* nothing online: nothing known, offer everything */
+    for (int i = 0; i < st->board_count; i++) {
+        if (!st->board[i].in_app) continue;
+        if (!(st->board[i].caps & PB_CAP_CYCLE)) ok &= ~(unsigned)SJ_OK_CYCLE;
+        if (!(st->board[i].caps & PB_CAP_TARGET)) ok &= ~(unsigned)SJ_OK_TARGET;
+    }
+    return ok;
 }
 
 int settings_d4_only(void)
@@ -159,7 +163,8 @@ static int job_same(const pb_job_t *a, const pb_job_t *b)      /* not memcmp: pa
 {
     return a->task == b->task && a->type == b->type && a->dv_mv == b->dv_mv && a->chg_mv == b->chg_mv &&
            a->cut_mv == b->cut_mv && a->chg_ma == b->chg_ma && a->dis_ma == b->dis_ma && a->cap_mah == b->cap_mah &&
-           a->cycles == b->cycles && a->rest_chg_s == b->rest_chg_s && a->rest_dis_s == b->rest_dis_s;
+           a->cycles == b->cycles && a->rest_chg_s == b->rest_chg_s && a->rest_dis_s == b->rest_dis_s &&
+           a->tgt_mv == b->tgt_mv;
 }
 
 void settings_save_slot_job(int g, const pb_job_t *j)
@@ -200,11 +205,12 @@ void settings_link_sync(void)
 }
 
 /* D4 carries one current: the charge current, except for a plain discharge.
- * D4 has no Cycle (power_fw's own, D6 only): a board without per-slot jobs
- * charges instead. */
+ * D4 has no Cycle or Target (power_fw's own, D6 only): a board without
+ * per-slot jobs charges instead. */
 uint8_t  settings_task_code(void)
 {
-    return g_set.job.task == PB_TASK_CYCLE ? PB_TASK_CHARGE : g_set.job.task;
+    uint8_t t = g_set.job.task;
+    return t == PB_TASK_CYCLE || t == PB_TASK_TARGET ? PB_TASK_CHARGE : t;
 }
 uint8_t  settings_type_code(void)  { return g_set.job.type; }
 uint16_t settings_current_ma(void)

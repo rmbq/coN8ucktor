@@ -1,5 +1,5 @@
 /*
- * job.h - per-slot jobs: tasks 0..4 and the cycle job (6), job states, end conditions from the
+ * job.h - per-slot jobs: tasks 0..4, the cycle job (6) and the target job (7), job states, end conditions from the
  * measured values, power budget split, meters, LEDs.
  * Port of the Channel_* layer of NXSLAVEP 1.2.0.7 (see config.h for each
  * constant and its source).
@@ -30,8 +30,12 @@ void job_fill_status(unsigned slot, uint8_t *s);
  * Ni types take no charge target; their charge ends on -dV, flat voltage or
  * the capacity cut-off cap_mah.
  * JOB_TASK_CYCLE (own, D6 only): cycles times discharge, rest rest_dis_s,
- * charge, rest rest_chg_s; no rest after the last charge. */
+ * charge, rest rest_chg_s; no rest after the last charge.
+ * JOB_TASK_TARGET (own, D6 only): bring the cell to the voltage chg_mv
+ * (CFG_SLOT_TARGET_ROWS) and keep it there, charging at up to chg_ma or
+ * discharging at up to dis_ma; it never ends by itself. Type 0 is refused. */
 #define JOB_TASK_CYCLE  6u
+#define JOB_TASK_TARGET 7u
 #define JOB_TASK_GLOBAL 0xFEu
 #define JOB_TASK_NONE   0xFFu
 #define JOB_FLAG_START  0x01u           /* abort the slot's job; it starts again with the new job */
@@ -40,14 +44,17 @@ typedef struct {
     uint8_t  gen;                       /* 1..255, set by the screen; a repeated gen is ignored */
     uint8_t  flags;                     /* JOB_FLAG_* */
     uint8_t  task, type, dv_mv;
-    uint16_t chg_mv, cut_mv, chg_ma, dis_ma;
+    uint16_t chg_mv, cut_mv, chg_ma, dis_ma;   /* target job: chg_mv is the target */
     uint16_t cap_mah;                   /* Ni charge: capacity cut-off, 0 = type limit */
     uint8_t  cycles;                    /* cycle job: 1..CFG_SLOT_CYCLES_MAX; other tasks: ignored */
     uint16_t rest_chg_s, rest_dis_s;    /* cycle job: rest after a charge / a discharge, s */
 } job_slot_cfg_t;
 
-/* Job states of the cycle job (D5 s[1], own codes) */
-enum { JOB_ST_CYC_DIS = 17, JOB_ST_CYC_CHG = 18, JOB_ST_CYC_REST = 19, JOB_ST_CYC_DONE = 20 };
+/* Job states of the cycle job and the target job (D5 s[1], own codes).
+ * JOB_ST_TGT: the target job moves the cell towards its target (or waits for the
+ * voltage to settle); JOB_ST_TGT_HOLD: the cell is at its target. */
+enum { JOB_ST_CYC_DIS = 17, JOB_ST_CYC_CHG = 18, JOB_ST_CYC_REST = 19, JOB_ST_CYC_DONE = 20,
+       JOB_ST_TGT = 21, JOB_ST_TGT_HOLD = 22 };
 /* Returns JOB_CFG_*. Takes effect at the next 100 ms tick. */
 int     job_slot_config(unsigned slot, const job_slot_cfg_t *cfg);
 uint8_t job_slot_gen(unsigned slot);    /* gen of the stored job, 0 = none received */

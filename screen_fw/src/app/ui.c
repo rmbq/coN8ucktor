@@ -156,6 +156,34 @@ static void fmt_board_fw(char *b, size_t n, const pb_board_t *pb)
 }
 
 /* ---- slot tiles (N8 task bar, N16/N24 overview) --------------------------- */
+/* Two-letter tag of a slot's job: ch charge, ds discharge, cy cycle, tg target.
+ * A running slot by its state; a waiting one by the job it will start (its own,
+ * else the global settings). "--": none, or a stock task. */
+static const char *task_tag(uint8_t task)
+{
+    switch (task) {
+    case PB_TASK_CHARGE:    return "ch";
+    case PB_TASK_DISCHARGE: return "ds";
+    case PB_TASK_CYCLE:     return "cy";
+    case PB_TASK_TARGET:    return "tg";
+    default:                return "--";
+    }
+}
+
+static const char *job_tag(int g, const pb_slot_t *s)
+{
+    pb_job_t j;
+    switch (s->state) {
+    case PB_ST_CHARGING:    return "ch";
+    case PB_ST_DISCHARGING: return "ds";
+    case PB_ST_CYC_DIS: case PB_ST_CYC_CHG: case PB_ST_CYC_REST: return "cy";
+    case PB_ST_TGT: case PB_ST_TGT_HOLD: return "tg";
+    default: break;
+    }
+    if (slot_is_running(s->state)) return "--";
+    return task_tag(pb_job_get(g, &j) ? j.task : settings_task_code());
+}
+
 static void tile(int x, int y, int w, int h, int g, int selected)
 {
     const pb_slot_t *s = slot_at(g);
@@ -173,15 +201,8 @@ static void tile(int x, int y, int w, int h, int g, int selected)
     } else if (c == SC_FAULT) {
         gfx_text(x + (w - F_TITLE->width) / 2, y + (h - F_TITLE->height) / 2, "!", F_TITLE, ink, bg);
     } else if (c == SC_RUN || c == SC_WAIT) {
-        /* battery level bars ("III..") and the state of charge */
-        int soc = s->soc_or_code > 100 ? 100 : s->soc_or_code;
-        int bars = (soc + 12) / 25, top = y + (h - 25) / 2, bx = x + (w - 18) / 2;
-        for (int i = 0; i < 4; i++) {
-            if (i < bars) gfx_fill(bx + i * 5, top, 3, 8, ink);
-            else          gfx_fill(bx + i * 5, top + 6, 3, 2, ink);
-        }
-        snprintf(t, sizeof t, "%d", soc);
-        gfx_text(x + (w - gfx_text_w(t, F_INFO)) / 2, top + 11, t, F_INFO, ink, bg);
+        const char *tag = job_tag(g, s);
+        gfx_text(x + (w - gfx_text_w(tag, F_ROW)) / 2, y + (h - F_ROW->height) / 2, tag, F_ROW, ink, bg);
     } else {
         for (int i = 0; i < 5; i++) gfx_fill(x + (w - 19) / 2 + i * 4, y + h / 2 - 1, 3, 2, ink);
     }
@@ -190,7 +211,9 @@ static void tile(int x, int y, int w, int h, int g, int selected)
 static uint32_t tile_sig(int g, int selected)
 {
     const pb_slot_t *s = slot_at(g);
-    return (uint32_t)slot_class(s) | (uint32_t)s->state << 4 | (uint32_t)s->soc_or_code << 12 |
+    const char *tag = job_tag(g, s);
+    uint32_t th = ((uint32_t)(uint8_t)tag[0] * 31u + (uint8_t)tag[1]) & 0xFFu;
+    return (uint32_t)slot_class(s) | (uint32_t)s->state << 4 | th << 12 |
            (uint32_t)selected << 20 | (uint32_t)g << 21 | 1u << 31;
 }
 
@@ -359,7 +382,7 @@ static void main_draw(uint32_t now)
         if (s->state == PB_ST_CHARGE_DONE)
             snprintf(b, sizeof b, "%ldmAh / %s", (long)s->cap_mah, slot_class(s) == SC_FAULT ? "Err" : "Full");
         else
-            snprintf(b, sizeof b, "%ldmAh / %u%%", (long)s->cap_mah, s->soc_or_code);
+            snprintf(b, sizeof b, "%ldmAh", (long)s->cap_mah);
         field(FD_ROW0, PX + 22, ROW_Y0, 168, b, F_ROW, slot_class(s) == SC_FAULT ? TH_FAULT : TH_FG, TH_BG,
               ALIGN_LEFT);
         snprintf(b, sizeof b, "%02lu:%02lu:%02lu", t / 3600u, t / 60u % 60u, t % 60u);
@@ -374,7 +397,14 @@ static void main_draw(uint32_t now)
         if (s->r_mohm) snprintf(b, sizeof b, "%um" GLYPH_OHM " / %d" GLYPH_DEGREE "C", s->r_mohm, s->temp_slot);
         else           snprintf(b, sizeof b, "--m" GLYPH_OHM " / %d" GLYPH_DEGREE "C", s->temp_slot);
         field(FD_ROW3, PX + 22, ROW_Y0 + 3 * ROW_DY, 168, b, F_ROW, TH_FG, TH_BG, ALIGN_LEFT);
-        if (s->cyc_total && (slot_is_running(s->state) || s->state == PB_ST_CYC_DONE)) {
+        pb_job_t jt;
+        if ((s->state == PB_ST_TGT || s->state == PB_ST_TGT_HOLD) && pb_job_get(s_sel, &jt) &&
+            jt.task == PB_TASK_TARGET) {
+            /* a target job: its voltage; the capacity row is the net charge since the start */
+            fmt_mv(b2, sizeof b2, jt.tgt_mv, 3);
+            snprintf(b, sizeof b, "Target %s", b2);
+            field(FD_INFO, PX, INFO_Y, GW, b, F_INFO, TH_DIM, TH_BG, ALIGN_LEFT);
+        } else if (s->cyc_total && (slot_is_running(s->state) || s->state == PB_ST_CYC_DONE)) {
             /* a cycle job: its progress and the capacity of the last discharge */
             int k = snprintf(b, sizeof b, "Cycle %u/%u", s->cyc_n, s->cyc_total);
             if (s->cyc_dis_mah) {
@@ -522,6 +552,7 @@ static const char *const *job_row_icon(int row)
     case SJ_CAP:   return IC_CAPACITY;
     case SJ_CYCLES: return IC_TASK;
     case SJ_REST_CHG: case SJ_REST_DIS: return IC_CLOCK;
+    case SJ_TGT_V: return IC_WAVE;
     default:       return IC_BOLT;
     }
 }
@@ -1101,7 +1132,12 @@ void ui_key(key_event_t ev)
     case SCR_JOB:
         if (s_jedit) {
             int row = s_jrows[s_jcur];
-            if (nav) { sj_step(&s_jd, row, up ? 1 : -1, SJ_LIST_SLOT, pb_cycle_supported(s_jslot)); job_relayout(row); }
+            if (nav) {
+                unsigned ok = (pb_cycle_supported(s_jslot) ? SJ_OK_CYCLE : 0u) |
+                              (pb_target_supported(s_jslot) ? SJ_OK_TARGET : 0u);
+                sj_step(&s_jd, row, up ? 1 : -1, SJ_LIST_SLOT, ok);
+                job_relayout(row);
+            }
             else if (fshort) s_jedit = 0;
             else if (flong) { s_jd = s_jsave; s_jedit = 0; job_relayout(row); }
         } else if (nav) {
@@ -1133,7 +1169,7 @@ void ui_key(key_event_t ev)
         if (s_editing && menu_is_job(menu_cur_item())) {
             /* a row of the linked job: edit a working copy, the rows follow it */
             int row = menu_cur_item() & 0x7F;
-            if (nav) { sj_step(&s_mjob, row, up ? 1 : -1, SJ_LIST_LINKED, settings_cycle_ok()); menu_update(); }
+            if (nav) { sj_step(&s_mjob, row, up ? 1 : -1, SJ_LIST_LINKED, settings_task_ok()); menu_update(); }
             else if (fshort) { menu_commit_job(); beep(1); }
             else if (flong) { s_editing = 0; menu_update(); }
         } else if (s_editing) {

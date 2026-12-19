@@ -469,8 +469,42 @@
                                            * The stock codes do not use 9. */
 #define CFG_SLOT_CYCLES_MAX        100    /* cycle job (task 6): discharge/charge pairs, 1..100 */
 #define CFG_SLOT_REST_MAX_S        3600   /* cycle job: each rest, 0..3600 s */
-#define CFG_CAPS                   0x03   /* D3 byte 23 (stock: 0): bit 0 = D6 per-slot jobs,
-                                           * bit 1 = cycle job (D6 task 6) */
+/* Target job (task 7) [own]: target voltage min, max (mV) per type code 0..9.
+ * Type 0 (Auto) is refused: the target needs a known chemistry. The Ni maximum
+ * stays below the rest voltage of a full cell, so a charge towards it ends.
+ * Keep in step with screen_fw/src/app/slot_job.c. */
+#define CFG_SLOT_TARGET_ROWS \
+    {    0,    0 }, /* 0 Auto: refused */ \
+    { 3300, 4350 }, /* 1 LiHv */ \
+    { 3100, 4200 }, /* 2 Li-Ion */ \
+    { 2900, 3650 }, /* 3 LiFePO4 */ \
+    { 3100, 4200 }, /* 4 Li */ \
+    { 1300, 1900 }, /* 5 NiZn */ \
+    { 1000, 1400 }, /* 6 Ni */ \
+    { 1000, 1400 }, /* 7 Eneloop */ \
+    { 1000, 1400 }, /* 8 NiCd */ \
+    { 1000, 1400 }  /* 9 NiMH */
+/* Target job regulation [own]. The voltage is the rest voltage of the pauses while current flows,
+ * and the reading under the stage's hold trickle (5..30 mA, minus I x R_int) while it holds: close
+ * to the open-circuit voltage. The current is proportional to the distance from the target. A run
+ * stops when the voltage is within CFG_TGT_BAND_MV, or has passed the target (the cell relaxes back
+ * once the current stops). The hold then waits CFG_TGT_SETTLE_MS for the voltage to settle before
+ * it runs again, and only when the voltage is more than CFG_TGT_RESUME_MV away. */
+#define CFG_TGT_BAND_MV            5      /* run ends within this of the target */
+#define CFG_TGT_RESUME_MV          15     /* hold: run again when further away than this; within it the
+                                           * slot reports "at target" (state 22) ... */
+#define CFG_TGT_AWAY_MV            50     /* ... until a run starts further away than this. The hold trickle
+                                           * slowly charges the cell, so a cell held at its target gets a
+                                           * small discharge now and then: that is still "at target" */
+#define CFG_TGT_SETTLE_MS          60000  /* hold this long at least before the next run */
+#define CFG_TGT_MA_PER_MV          3      /* Li: run current per mV of distance (100 mV: 300 mA). Keep it below
+                                           * 1 / R_polarisation of the cell (about 0.1 ohm): a run stops on the
+                                           * rest voltage of a pause, which the current has pushed by I x R_pol,
+                                           * and the next run must be smaller than the last */
+#define CFG_TGT_MA_PER_MV_NI       10     /* the same for the Ni family: a flat voltage curve, small polarisation */
+#define CFG_TGT_I_MIN_MA           50     /* smallest run current */
+#define CFG_CAPS                   0x07   /* D3 byte 23 (stock: 0): bit 0 = D6 per-slot jobs,
+                                           * bit 1 = cycle job (D6 task 6), bit 2 = target job (D6 task 7) */
 
 /* ======================================================================== */
 /* LEDs [doc hardware 2.5, V ChannelGroup_UpdateIndicators 0x75AC]          */
@@ -482,6 +516,6 @@
 /* ======================================================================== */
 /* Identity                                                                 */
 /* ======================================================================== */
-#define CFG_VERSION_BYTES          { 0x00, 0x02, 0x02, 0x00 }   /* [own] 0.2.2.0: cycle job (D6 task 6); 0.2.1.0: finish code 9 (voltage too high at start); 0.2.0.0: per-slot jobs (D6) */
+#define CFG_VERSION_BYTES          { 0x00, 0x02, 0x03, 0x00 }   /* [own] 0.2.3.0: target job (D6 task 7); 0.2.2.0: cycle job (D6 task 6); 0.2.1.0: finish code 9 (voltage too high at start); 0.2.0.0: per-slot jobs (D6) */
 
 #endif /* CONFIG_H */

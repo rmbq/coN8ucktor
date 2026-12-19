@@ -34,6 +34,9 @@ typedef struct {
     uint16_t p_rest_chg, p_rest_dis;  /* cycle job: rests, s */
     uint8_t  cyc_n;           /* cycle job: the cycle that runs, 1..p_cycles */
     uint16_t cyc_dis_mah;     /* cycle job: capacity of the last finished discharge */
+    uint8_t  tg_hold;         /* target job: stage off (its hold trickle), waiting or at the target */
+    uint8_t  tg_hot;          /* target job: too hot, held until it cools */
+    uint32_t t_tg;            /* target job: time in the hold, ms (up to CFG_TGT_SETTLE_MS) */
     /* measurements */
     uint8_t  present, rest_new;
     uint8_t  fault;           /* stage_info_t fault, reported in D5 s[31] */
@@ -44,6 +47,7 @@ typedef struct {
     uint8_t  rint_n;          /* raw values in rint_hist, up to 3 */
     uint32_t rint_f;          /* filtered R_int x 16 */
     int32_t  i_ma;
+    int16_t  hold_ma;         /* the stage's hold trickle */
     /* outputs */
     uint8_t  soc, finish, done, taper, cv, chem_det, ratchet;
     uint8_t  chg_new;         /* a charge phase began and its first step has not run yet */
@@ -81,6 +85,7 @@ typedef struct {
 } slot_cfg_t;
 static slot_cfg_t s_cfg[HAL_SLOTS];
 static const uint16_t s_slot_lim[CHEM_TYPES][4] = { CFG_SLOT_LIMIT_ROWS };
+static const uint16_t s_tgt_lim[CHEM_TYPES][2] = { CFG_SLOT_TARGET_ROWS };
 static uint32_t s_budget_cap;
 static uint32_t s_cap_until;
 static uint32_t s_sum_chg_in;
@@ -787,6 +792,135 @@ static void step_cycles(job_t *c, unsigned slot)
     }
 }
 
+/* [own] Target job (task 7, D6 only): bring the cell to the voltage p_vchg and keep it
+ * there (CFG_TGT_* in config.h). It runs a charge or a discharge with a current
+ * proportional to the distance from the target, up to p_ichg / p_idis, and stops
+ * within CFG_TGT_BAND_MV or once past the target. Between runs the stage holds
+ * the cell with its own trickle of a few mA, so the voltage read there is close
+ * to the open-circuit voltage. The job never ends by itself; a net charge above
+ * the type's capacity limit ends it as a fault (finish 4). */
+static void begin_target(job_t *c, unsigned slot)
+{
+    const chem_t *ch = chem_get(c->type_sel);
+    c->type_use = c->type_sel;
+    c->v_tgt = c->p_vchg;
+    c->v_pre = ch->pre_mv;
+    c->i_req = 0;
+    c->dis = 0;
+    c->done = 0; c->finish = 0; c->taper = 0; c->cv = 0;
+    c->lim_temp = c->lim_cv = CFG_I_CHG_MAX_MA;
+    c->ceil_n = 0;
+    c->pwr_target = CFG_DIS_PWR_MW;
+    c->pout_est = 0;
+    c->tg_hold = 1;
+    c->tg_hot = 0;
+    c->t_tg = CFG_TGT_SETTLE_MS;            /* the first decision at once, on the hold's reading */
+    c->i_set = 0;
+    c->cmd_ma = 0;
+    apply_limits(c, slot, c->type_sel);
+    stage_command(slot, STG_OFF, 0);
+}
+
+/* The voltage the target job goes by: the rest voltage of the pauses while it
+ * runs; in the hold the reading under the trickle, minus I x R_int (the raw
+ * R_int, slot contacts included, capped). */
+static uint32_t target_v(const job_t *c)
+{
+    uint32_t v = c->v_rest;
+    if (c->tg_hold && c->hold_ma > 0 && c->rint) {
+        uint32_t r = c->rint < CFG_VCORR_R_MAX_MOHM ? c->rint : CFG_VCORR_R_MAX_MOHM;
+        uint32_t d = (uint32_t)c->hold_ma * r / 1000u;
+        v = v > d ? v - d : 0u;
+    }
+    return v;
+}
+
+static void target_hold(job_t *c, unsigned slot)
+{
+    c->tg_hold = 1;
+    c->t_tg = 0;
+    c->i_set = 0;
+    c->cmd_ma = 0;
+    c->pout_est = 0;
+    stage_command(slot, STG_OFF, 0);
+}
+
+static void step_target(job_t *c, unsigned slot)
+{
+    const chem_t *ch = chem_get(c->type_use);
+    uint32_t v = target_v(c), a, i;
+    int32_t err = (int32_t)v - (int32_t)c->v_tgt;
+    int fresh = c->rest_new;                    /* a new rest voltage this tick */
+    int t = c->temp_slot, tb = c->temp_board;
+
+    if (c->done) { stage_command(slot, STG_OFF, 0); return; }
+    a = (uint32_t)(err < 0 ? -err : err);
+    c->time_ms += DT;
+    c->soc = chem_soc(c->type_use, (uint16_t)v, 0);
+
+    /* charged far more than the cell holds, and still below the target: a fault */
+    if (cap_exceeded(c, ch->fam == CHEM_FAM_NI ? CFG_CAP_FACTOR_NI_PCT : CFG_CAP_FACTOR_LI_PCT)) {
+        c->flags |= FLAG_CAP;
+        finish(c, slot, 4);
+        return;
+    }
+    if (t >= CFG_T_HOT_C || tb >= CFG_DT_HOT_C) c->tg_hot = 1;
+    else if (t < CFG_T_WARM_C && tb < CFG_DT_WARM_C) c->tg_hot = 0;
+
+    if (c->tg_hold) {
+        /* "at target" once within CFG_TGT_RESUME_MV; it stays so until a run starts */
+        if (c->t_tg < CFG_TGT_SETTLE_MS) c->t_tg += DT;
+        if (a <= CFG_TGT_RESUME_MV) c->jstate = JOB_ST_TGT_HOLD;
+        c->i_ma = c->hold_ma;                   /* reported and metered: the trickle */
+        if (c->tg_hot || c->t_tg < CFG_TGT_SETTLE_MS || a <= CFG_TGT_RESUME_MV) {
+            stage_command(slot, STG_OFF, 0);
+            goto meter;
+        }
+        c->tg_hold = 0;                         /* run towards the target */
+        c->dis = err > 0;
+        if (a > CFG_TGT_AWAY_MV) c->jstate = JOB_ST_TGT;
+        c->ceil_n = 0;
+        c->lim_cv = CFG_I_CHG_MAX_MA;
+        fresh = 1;
+    } else if (c->tg_hot || (fresh && (a <= CFG_TGT_BAND_MV || (err > 0) != (c->dis != 0)))) {
+        target_hold(c, slot);                   /* there, past it, or too hot */
+        if (a <= CFG_TGT_RESUME_MV) c->jstate = JOB_ST_TGT_HOLD;
+        goto meter;
+    }
+
+    if (fresh) {
+        i = a * (ch->fam == CHEM_FAM_NI ? CFG_TGT_MA_PER_MV_NI : CFG_TGT_MA_PER_MV);
+        if (i > 0xFFFFu) i = 0xFFFFu;
+        c->i_req = (uint16_t)i;
+    }
+    i = c->i_req;
+    if (c->dis) {
+        uint32_t ipow = c->v_rest ? c->pwr_target * 1000u / c->v_rest : 0u;
+        if (i > c->p_idis) i = c->p_idis;
+        if (i > CFG_I_DIS_MAX_MA) i = CFG_I_DIS_MAX_MA;
+        if (ipow && i > ipow) i = ipow;
+        if (i < CFG_TGT_I_MIN_MA) i = CFG_TGT_I_MIN_MA;
+        c->pout_est = 0;
+        c->lim_pwr = (uint16_t)i;
+        c->cmd_ma = (uint16_t)i;
+        c->i_set = -(int32_t)i;
+        stage_command(slot, STG_DISCHARGE, (uint16_t)i);
+    } else {
+        if (i > c->p_ichg) i = c->p_ichg;
+        if (v < c->v_pre && i > CFG_I_MIN_MA) i = CFG_I_MIN_MA;     /* deeply discharged: pre-charge */
+        c->i_req = (uint16_t)i;
+        ceiling_guard(c);
+        i = limit_by_power(c, slot);
+        if (i < CFG_TGT_I_MIN_MA) i = CFG_TGT_I_MIN_MA;
+        c->cmd_ma = (uint16_t)i;
+        c->i_set = (int32_t)i;
+        stage_command(slot, STG_CHARGE, (uint16_t)i);
+    }
+meter:
+    c->p_mw = (int32_t)(c->i_ma * (int32_t)(c->i_ma > 0 ? c->v_load : c->v_rest) / 1000);
+    meter_integrate(c);
+}
+
 /* ---- start / stop ------------------------------------------------------- */
 static void job_stop(job_t *c, unsigned slot)
 {
@@ -820,6 +954,10 @@ static void job_start(job_t *c, unsigned slot)
         c->phase = CYC_DIS;
         begin_discharge(c, slot, c->type_sel);
         c->jstate = JOB_ST_CYC_DIS;
+        break;
+    case JOB_TASK_TARGET:
+        begin_target(c, slot);
+        c->jstate = JOB_ST_TGT;
         break;
     default: job_stop(c, slot); break;
     }
@@ -868,6 +1006,7 @@ static void read_stage(job_t *c, unsigned slot)
     stage_read(slot, &r);
     c->present = r.present;
     c->i_ma = r.i_ma;
+    c->hold_ma = r.hold_ma;
     c->v_load = r.v_load_mv;
     c->v_rest = r.v_rest_mv;
     c->temp_slot = r.temp_slot_c;
@@ -956,6 +1095,7 @@ static void process_slot(job_t *c, unsigned slot)
     case 3: step_analysis(c, slot); break;
     case 4: step_discharge_charge(c, slot); break;
     case JOB_TASK_CYCLE: step_cycles(c, slot); break;
+    case JOB_TASK_TARGET: step_target(c, slot); break;
     default: break;
     }
     if (c->flags) {
@@ -963,7 +1103,8 @@ static void process_slot(job_t *c, unsigned slot)
         else if (c->task == 2) c->jstate = 14;           /* [own] the stock job stays "running" forever */
         else if (c->task == 3) c->jstate = 12;
         else if (c->task == 4) c->jstate = 16;
-        else if (c->task == JOB_TASK_CYCLE) {      /* [own] a stopped cycle job is a fault: show its code */
+        else if (c->task == JOB_TASK_CYCLE || c->task == JOB_TASK_TARGET) {   /* [own] a stopped cycle or
+                                                         * target job is a fault: show its code */
             if (!c->finish) c->finish = (c->flags & FLAG_TEMP) ? 3 : CFG_FINISH_HIGH_V;
             c->jstate = 4;
         }
@@ -1020,6 +1161,11 @@ int job_slot_config(unsigned slot, const job_slot_cfg_t *k)
         if (k->task == JOB_TASK_CYCLE &&
             (k->cycles < 1 || k->cycles > CFG_SLOT_CYCLES_MAX ||
              k->rest_chg_s > CFG_SLOT_REST_MAX_S || k->rest_dis_s > CFG_SLOT_REST_MAX_S)) return JOB_CFG_RANGE;
+    } else if (k->task == JOB_TASK_TARGET) {
+        if (k->type == 0 || k->type >= CHEM_TYPES) return JOB_CFG_RANGE;
+        if (k->chg_mv < s_tgt_lim[k->type][0] || k->chg_mv > s_tgt_lim[k->type][1]) return JOB_CFG_RANGE;
+        if (k->chg_ma < CFG_I_MIN_MA || k->chg_ma > CFG_I_CHG_MAX_MA) return JOB_CFG_RANGE;
+        if (k->dis_ma < CFG_I_MIN_MA || k->dis_ma > CFG_I_DIS_MAX_MA) return JOB_CFG_RANGE;
     } else if (k->task != JOB_TASK_GLOBAL && k->task != JOB_TASK_NONE) {
         return JOB_CFG_RANGE;
     }
@@ -1039,12 +1185,19 @@ int job_slot_config(unsigned slot, const job_slot_cfg_t *k)
     else {
         /* [own] Without the start flag, a running slot job of the same task
          * and type takes the new currents at once, as a D4 current change
-         * does for the D4 jobs. Everything else stays as the job started. */
+         * does for the D4 jobs, and a target job its new target. Everything
+         * else stays as the job started. */
         job_t *c = &s_j[slot];
         if (c->own && c->run != RUN_STOP && c->task == k->task && c->type_sel == k->type) {
             c->p_ichg = k->chg_ma;
             c->p_idis = k->dis_ma;
-            c->i_req = c->dis ? c->p_idis : c->p_ichg;
+            if (c->task == JOB_TASK_TARGET && c->v_tgt != k->chg_mv) {
+                c->p_vchg = c->v_tgt = k->chg_mv;   /* the current follows at the next rest voltage */
+                c->t_tg = CFG_TGT_SETTLE_MS;        /* a holding job decides at once */
+                c->jstate = JOB_ST_TGT;
+            } else {
+                c->i_req = c->dis ? c->p_idis : c->p_ichg;
+            }
         }
     }
     return JOB_CFG_OK;
@@ -1139,7 +1292,8 @@ void job_led_update(uint32_t now)
     last = now;
     for (n = 0; n < HAL_SLOTS; n++) {
         uint8_t st = s_j[n].jstate, bits = CFG_LED_OFF;
-        if (st == 4 || st == 6 || st == 12 || st == 14 || st == 16 || st == JOB_ST_CYC_DONE) bits = CFG_LED_DONE;
+        if (st == 4 || st == 6 || st == 12 || st == 14 || st == 16 || st == JOB_ST_CYC_DONE || st == JOB_ST_TGT_HOLD)
+            bits = CFG_LED_DONE;
         else if (st >= 3) bits = CFG_LED_RUN;
         hal_led(n, bits);
     }
