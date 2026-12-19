@@ -47,7 +47,7 @@ The N8 has three front panel keys: UP, DOWN and FUNC. FUNC short is "enter/confi
 | Power board update | Phase, progress, boards, attempt, error | – | when finished: continue; when failed: retry | when finished or failed: back |
 
 - Settings, edits and pages return to the working screen after 30 s without a key; an edit in progress is dropped.
-- When a battery is inserted the working screen jumps to its slot and the charger beeps; a finished job beeps three times, a fault five times.
+- When a battery is inserted the working screen jumps to its slot and the charger beeps; a finished job beeps three times, a fault five times. When the power board switches a slot off after a stage fault (power_fw boards), the slot shows the fault and its reason ("Fault Vmax", "Fault OCP", ...) instead of "Empty" until the board tries it again.
 - Standby (N8 manual): when no job runs and nothing happened for 5 minutes, the backlight drops to 5 %. A key, an inserted or a removed battery wakes it; the waking key does nothing else.
 - Status LED: breathing while a job runs, on while finished batteries wait for removal, off otherwise.
 
@@ -227,6 +227,7 @@ Commands are separated by `;` or new lines; `#` starts a comment. The clock is v
 | `insert N [CHEM] [SOC]` | battery in slot N (1–24); CHEM `nimh`, `nicd`, `eneloop`, `liion`, `lihv`, `lifepo4`, `nizn` |
 | `remove N` | remove the battery from slot N |
 | `hot N` | overheat the cell in slot N |
+| `fault N REASON` | power stage fault in slot N (REASON 1–6 as `D5` byte 31): the slot is off and reads as absent for 10 s, then its job starts over |
 | `speed X` | battery model speed, 1–120 |
 | `boards N` | number of power boards, 1–3 |
 | `vin MV` | input voltage in mV |

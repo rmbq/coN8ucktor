@@ -12,6 +12,19 @@
 
 enum { STG_OFF = 0, STG_CHARGE = 1, STG_DISCHARGE = 2 };
 
+/* Why a slot faulted (the stage goes off for CFG_TRIP_COOLDOWN_MS and the
+ * battery counts as absent) [own]. Reported in D5 s[31], see stage_info_t. */
+enum {
+    STG_FAULT_NONE = 0,
+    STG_FAULT_OCP = 1,         /* hardware fast trip of the current window */
+    STG_FAULT_OVERCURRENT = 2, /* software: |I| above CFG_I_ABS_MAX_MA, or the current ADC saturated */
+    STG_FAULT_VMAX = 3,        /* static voltage ceiling of the battery type */
+    STG_FAULT_VDYN = 4,        /* dynamic ceiling: loaded voltage too far above the rest voltage */
+    STG_FAULT_SENSE = 5,       /* drive high but no current: current sense broken or output open */
+    STG_FAULT_ZERO = 6         /* current zero capture out of range */
+};
+#define STG_FAULT_COUNT_MAX 7
+
 typedef struct {
     int16_t  i_ma;          /* signed, + = charge; held during a rest measurement */
     uint16_t v_load_mv;     /* voltage with the stage running */
@@ -23,6 +36,9 @@ typedef struct {
     uint8_t  rest_new;      /* a rest measurement finished since the last read (cleared by the read) */
     uint16_t cmd_ma;        /* commanded current */
     uint8_t  mode;          /* commanded mode */
+    uint8_t  fault;         /* bits 0-3: STG_FAULT_* of the last fault since power-up, bits 4-6: faults
+                             * since power-up (saturates at STG_FAULT_COUNT_MAX), bit 7: in the fault
+                             * cooldown now */
 } stage_info_t;
 
 void stage_init(void);

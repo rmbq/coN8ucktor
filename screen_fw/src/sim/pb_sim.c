@@ -68,6 +68,7 @@ typedef struct {
     double rest_s;                          /* cycle job: rest left */
     double cap_mah, soc, r_ohm, temp;
     double idle_ms, v_mv, i_ma, cap_ctr, e_ctr, job_s, budget_mw, pin_mw;
+    double fault_ms;                        /* stage fault: off and reported absent this long */
 } cell_t;
 
 typedef struct {                        /* per-slot job (D6); task 0xFE = follow D4 */
@@ -91,6 +92,7 @@ typedef struct {
     uint8_t      flash[APP_SIZE];       /* update region 0x3800..0xE7FF */
     int          stock;                 /* no per-slot jobs */
     sjob_t       sj[SLOTS];
+    uint8_t      fault[SLOTS];          /* D5 s[31] of power_fw: reason, count, bit 7 set while off */
 } board_t;
 
 static board_t  s_b[PBSIM_MAX_BOARDS];
@@ -246,6 +248,14 @@ static void cell_step(board_t *b, cell_t *c, double dt, double slot_budget)
     c->budget_mw = 0;
     c->pin_mw = 0;
     if (!c->present) return;
+    if (c->fault_ms > 0) {                                  /* power_fw stage fault: off, then found again */
+        c->fault_ms -= dt * 1000.0;
+        c->i_ma = 0;
+        if (c->fault_ms > 0) return;
+        c->fault_ms = 0;
+        b->fault[c - b->c] &= 0x7F;
+        c->idle_ms = 0;                                     /* the job starts over */
+    }
 
     if (c->state == 0) {
         c->idle_ms += dt * 1000.0;
@@ -396,16 +406,17 @@ static void reply_d5(board_t *b, int slot)
     uint8_t d[39];
     cell_t *c = &b->c[slot & 7];
     double soc = c->soc < 0 ? 0 : c->soc > 1 ? 1 : c->soc;
+    int seen = c->present && !(c->fault_ms > 0);
     memset(d, 0, sizeof d);
     d[0] = 0xD5;
     d[1] = (uint8_t)(slot & 7);
     d[2] = (uint8_t)c->state;
-    d[3] = (uint8_t)(c->present ? eff_type(b, c) ? eff_type(b, c) : c->type_used : eff_type(b, c));
-    d[4] = (uint8_t)(c->present ? 1 : 4);
-    d[5] = (uint8_t)(int8_t)lround(c->present ? c->temp : b->temp - 2);
+    d[3] = (uint8_t)(seen ? eff_type(b, c) ? eff_type(b, c) : c->type_used : eff_type(b, c));
+    d[4] = (uint8_t)(seen ? 1 : 4);
+    d[5] = (uint8_t)(int8_t)lround(seen ? c->temp : b->temp - 2);
     d[6] = (uint8_t)(int8_t)lround(b->temp);
     d[7] = (uint8_t)(c->state == 4 ? c->finish : lround(soc * 100));
-    if (c->present) {
+    if (seen) {
         put16(&d[8], (int)lround(c->v_mv));
         put16(&d[10], (int)lround(c->i_ma));
         put16(&d[12], (int)lround(c->i_ma));
@@ -417,8 +428,9 @@ static void reply_d5(board_t *b, int slot)
         put32(&d[24], lround(c->cap_ctr));
         put32(&d[28], lround(c->job_s));
     }
+    if (!b->stock) d[32] = b->fault[slot & 7];           /* s[31]: last stage fault */
     if (!b->stock) d[34] = b->sj[slot & 7].gen;          /* s[33]: the slot's job */
-    if (!b->stock && c->present && c->cyc_n && eff_task(b, c) == 6) {   /* s[34..37]: cycle job */
+    if (!b->stock && seen && c->cyc_n && eff_task(b, c) == 6) {   /* s[34..37]: cycle job */
         d[35] = (uint8_t)c->cyc_n;
         d[36] = own(b, c)->cycles;
         put16(&d[37], c->cyc_dis_mah);
@@ -733,6 +745,22 @@ void pbsim_toggle(int slot)
 void pbsim_heat(int slot)
 {
     if (pbsim_present(slot)) s_b[slot / SLOTS].c[slot % SLOTS].hot = 1;
+}
+
+void pbsim_fault(int slot, int reason)
+{
+    board_t *b;
+    cell_t *c;
+    int n;
+    if (!pbsim_present(slot) || reason < 1 || reason > 15) return;
+    b = &s_b[slot / SLOTS];
+    c = &b->c[slot % SLOTS];
+    n = (b->fault[slot % SLOTS] >> 4 & 7) + 1;
+    if (n > 7) n = 7;
+    b->fault[slot % SLOTS] = (uint8_t)(0x80 | n << 4 | reason);
+    c->state = 0;
+    c->i_ma = 0;
+    c->fault_ms = 10000.0;
 }
 
 int pbsim_parse_chem(const char *name)

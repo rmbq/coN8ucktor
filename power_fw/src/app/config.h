@@ -217,8 +217,11 @@
 #define CFG_RINT_TIMEOUT_MS        15000  /* no stable current by then: no result for this start */
 /* Live voltage for the static ceiling [own]: the loaded reading minus I x R, R the R_int of the last
  * pause capped at this, so the contact drop does not trip the ceiling at high current. The cap keeps a
- * wrong R_int from hiding a real over-voltage. */
-#define CFG_VCORR_R_MAX_MOHM       200
+ * wrong R_int from hiding a real over-voltage. It covers the 0.3..0.6 ohm of cell plus slot contacts
+ * measured on the first board: with the old 200 the uncorrected part of the contact drop lifted a
+ * nearly full NiMH cell at 1.5 A to within 100 mV of the ceiling, and noise faulted the slot. The cell
+ * itself stays guarded by the checks on the rest voltage (Ni voltage stop, overvoltage end). */
+#define CFG_VCORR_R_MAX_MOHM       600
 #define CFG_RUN_HOLDOFF_MS         100    /* [V state 7: 0x64] no regulation or removal test before */
 
 /* Soft start: the first compare is computed from the measured cell voltage so that the open-circuit

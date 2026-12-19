@@ -506,8 +506,10 @@ static void sc_ocp(void)
     begin();
     g_pre = 0;
     run_ms(4000);
-    ok = S(2, 1) == 0 && S(2, 3) == 4 && sim_trip_count() >= 1 && sim_max_i_ma(2) < 2000.0;
-    report("fast OCP trip (low stage R)", ok, "state=%d presence=%d trips=%d true I peak %.0f mA", S(2, 1), S(2, 3), sim_trip_count(), sim_max_i_ma(2));
+    ok = S(2, 1) == 0 && S(2, 3) == 4 && sim_trip_count() >= 1 && sim_max_i_ma(2) < 2000.0 &&
+         (S(2, 31) & 0x0F) == STG_FAULT_OCP && (S(2, 31) & 0x80) && (S(2, 31) >> 4 & 7) >= 1;
+    report("fast OCP trip (low stage R)", ok, "state=%d presence=%d trips=%d true I peak %.0f mA, fault byte 0x%02X",
+           S(2, 1), S(2, 3), sim_trip_count(), sim_max_i_ma(2), S(2, 31));
 }
 
 static void pre_zero(void) { sim_zero_offset(3, 500); }
@@ -632,8 +634,10 @@ static void sc_stuck_sense(void)
     ok = S(1, 1) == 3;
     sim_stick_current(1, 1);
     im = run_sample_imax(4000, 1);
-    ok = ok && S(1, 1) == 0 && S(1, 3) == 4 && im < 1500.0 && sim_max_v_mv(1) < 4200.0 + 450.0 && sim_chg_cmp(1) == 4800;
-    report("stuck current sense -> slot fault", ok, "state=%d peak true I %.0f mA, peak V %.0f mV", S(1, 1), im, sim_max_v_mv(1));
+    ok = ok && S(1, 1) == 0 && S(1, 3) == 4 && im < 1500.0 && sim_max_v_mv(1) < 4200.0 + 450.0 && sim_chg_cmp(1) == 4800 &&
+         (S(1, 31) & 0x80) && (S(1, 31) & 0x0F) != STG_FAULT_NONE;
+    report("stuck current sense -> slot fault", ok, "state=%d peak true I %.0f mA, peak V %.0f mV, fault byte 0x%02X", S(1, 1), im,
+           sim_max_v_mv(1), S(1, 31));
 }
 
 static unsigned g_gain;

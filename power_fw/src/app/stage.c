@@ -26,6 +26,8 @@ typedef struct {
     uint8_t  present;
     uint8_t  rest_new;
     uint8_t  trips;
+    uint8_t  fault_why;       /* STG_FAULT_* of the last fault, kept until the next one */
+    uint8_t  fault_n;         /* faults since power-up, saturates at STG_FAULT_COUNT_MAX */
     uint8_t  fb_hits;
     uint16_t target_ma;
     uint16_t duty;            /* regulation value: charge compare or discharge duty */
@@ -202,13 +204,15 @@ static void to_wait(unsigned n, slot_t *s)
     s->cmp_hold = 0;
 }
 
-static void fault(unsigned n, slot_t *s)
+static void fault(unsigned n, slot_t *s, uint8_t why)
 {
     out_off(n);
     s->present = 0;
     s->state = ST_FAULT;
     s->t_ms = 0;
     if (s->trips < 255) s->trips++;
+    s->fault_why = why;
+    if (s->fault_n < STG_FAULT_COUNT_MAX) s->fault_n++;
 }
 
 /* Charge compare whose open-circuit output is v (no current into a battery
@@ -386,7 +390,7 @@ static void tick_hold(unsigned n, slot_t *s, uint32_t vf, int32_t i)
     }
 #endif
     if (s->t_ms < CFG_HOLD_OFF_MS) { out_off(n); s->sense_ms = 0; return; }
-    if (i > CFG_I_ABS_MAX_MA || measure_i_saturated(n)) { fault(n, s); return; }
+    if (i > CFG_I_ABS_MAX_MA || measure_i_saturated(n)) { fault(n, s, STG_FAULT_OVERCURRENT); return; }
 
     if ((int)vf >= CFG_PROBE_NOBAT_MV) {
         if (s->cnt_ms <= DT) { hold_removed(n, s); return; }
@@ -578,7 +582,7 @@ static void tick_run(unsigned n, slot_t *s, uint32_t vf, int32_t i)
     } else {
         /* absolute voltage ceiling of the battery type [own] */
         if (vc > (s->vmax ? s->vmax : CFG_VMAX_DEFAULT_MV)) {
-            if (++s->v_over >= CFG_VMAX_TICKS) { fault(n, s); return; }
+            if (++s->v_over >= CFG_VMAX_TICKS) { fault(n, s, STG_FAULT_VMAX); return; }
         } else {
             s->v_over = 0;
         }
@@ -593,21 +597,21 @@ static void tick_run(unsigned n, slot_t *s, uint32_t vf, int32_t i)
             uint32_t ia = (inow > i ? inow : i) > 0 ? (uint32_t)(inow > i ? inow : i) : 0u;
             if (rm < CFG_CEIL_RMIN_MOHM) rm = CFG_CEIL_RMIN_MOHM;
             if (vf > s->v_rest + CFG_CEIL_BASE_MV + ia * rm / 1000u) {
-                if (++s->v_dyn >= CFG_CEIL_TICKS) { fault(n, s); return; }
+                if (++s->v_dyn >= CFG_CEIL_TICKS) { fault(n, s, STG_FAULT_VDYN); return; }
             } else {
                 s->v_dyn = 0;
             }
         }
     }
-    if (measure_i_saturated(n)) { fault(n, s); return; }
+    if (measure_i_saturated(n)) { fault(n, s, STG_FAULT_OVERCURRENT); return; }
     if (s->settle_ms) {                       /* just back from a rest pause */
-        if (i > CFG_I_ABS_MAX_MA || i < -CFG_I_ABS_MAX_MA) fault(n, s);
+        if (i > CFG_I_ABS_MAX_MA || i < -CFG_I_ABS_MAX_MA) fault(n, s, STG_FAULT_OVERCURRENT);
         return;
     }
 
     if (s->run_mode == STG_CHARGE) {
         int err;
-        if (i > CFG_I_ABS_MAX_MA) { fault(n, s); return; }
+        if (i > CFG_I_ABS_MAX_MA) { fault(n, s, STG_FAULT_OVERCURRENT); return; }
         err = ((int)i - (int)s->target_ma) / CFG_CHG_ERR_DIV;
         if (err > CFG_CHG_ERR_MAX) err = CFG_CHG_ERR_MAX;
         if (err < CFG_CHG_ERR_MIN) err = CFG_CHG_ERR_MIN;
@@ -636,7 +640,7 @@ static void tick_run(unsigned n, slot_t *s, uint32_t vf, int32_t i)
         }
         if (i < CFG_SENSE_I_MA && i > -CFG_SENSE_I_MA && s->duty <= s->sense_cmp) {
             s->sense_ms += DT;
-            if (s->sense_ms >= CFG_SENSE_MS) { fault(n, s); return; }
+            if (s->sense_ms >= CFG_SENSE_MS) { fault(n, s, STG_FAULT_SENSE); return; }
         } else {
             s->sense_ms = 0;
         }
@@ -646,7 +650,7 @@ static void tick_run(unsigned n, slot_t *s, uint32_t vf, int32_t i)
         }
     } else {
         int d;
-        if (i < -CFG_I_ABS_MAX_MA) { fault(n, s); return; }
+        if (i < -CFG_I_ABS_MAX_MA) { fault(n, s, STG_FAULT_OVERCURRENT); return; }
         d = sm_discharge_step((int)s->duty, (int)i, (int)s->target_ma, (int)vf) - (int)s->duty;
         if (d > CFG_DIS_STEP_MAX) d = CFG_DIS_STEP_MAX;
         if (d < -CFG_DIS_STEP_MAX) d = -CFG_DIS_STEP_MAX;
@@ -655,7 +659,7 @@ static void tick_run(unsigned n, slot_t *s, uint32_t vf, int32_t i)
             if (i < CFG_SENSE_I_MA && i > -CFG_SENSE_I_MA && nd > CFG_SENSE_DIS_DUTY) {
                 nd = CFG_SENSE_DIS_DUTY;
                 s->sense_ms += DT;
-                if (s->sense_ms >= CFG_SENSE_MS) { fault(n, s); return; }
+                if (s->sense_ms >= CFG_SENSE_MS) { fault(n, s, STG_FAULT_SENSE); return; }
             } else {
                 s->sense_ms = 0;
             }
@@ -695,7 +699,7 @@ static void tick_slot(unsigned n, slot_t *s)
         s->off_ms += DT;
         if (s->off_ms >= CFG_ZERO_OFF_MS) {
             int z = measure_zero_capture(n);
-            if (z < 0) { fault(n, s); break; }
+            if (z < 0) { fault(n, s, STG_FAULT_ZERO); break; }
             if (z > 0) update_ocp(n);
         }
         if (measure_slot_ntc_open(n)) { s->t_ms = 0; break; }      /* open NTC: never start */
@@ -717,7 +721,7 @@ static void tick_slot(unsigned n, slot_t *s)
 
     case ST_PROBE:                                  /* [V state 2] */
         s->t_ms += DT;
-        if (i > CFG_I_ABS_MAX_MA || measure_i_saturated(n)) { fault(n, s); break; }
+        if (i > CFG_I_ABS_MAX_MA || measure_i_saturated(n)) { fault(n, s, STG_FAULT_OVERCURRENT); break; }
         if (vf >= CFG_PROBE_NOBAT_MV || s->t_ms >= CFG_PROBE_TIMEOUT_MS) {
             out_off(n);
             s->state = ST_NOBAT;
@@ -917,6 +921,7 @@ void stage_read(unsigned n, stage_info_t *o)
     o->v_rest_mv = s->v_rest;
     o->rest_new = s->rest_new;
     s->rest_new = 0;
+    o->fault = (uint8_t)((s->fault_why & 0x0Fu) | (s->fault_n << 4) | (s->state == ST_FAULT ? 0x80u : 0u));
     if (s->state == ST_RUN) {
         o->i_ma = (int16_t)measure_i_ma(n);
         o->v_load_mv = s->v_load;
@@ -962,7 +967,7 @@ void stage_tick10(void)
 
     if (trips & 0x100u) uv_event();
     for (n = 0; n < HAL_SLOTS; n++)
-        if (trips & (1u << n)) fault(n, &s_s[n]);
+        if (trips & (1u << n)) fault(n, &s_s[n], STG_FAULT_OCP);
 
     /* main power returns after the hold time */
     if (!s_main_on) {

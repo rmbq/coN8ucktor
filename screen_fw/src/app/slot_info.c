@@ -22,7 +22,7 @@ static int is_fault_code(uint8_t c) { return c == 3 || c == 4 || c == 8 || c == 
 slot_class_t slot_class(const pb_slot_t *s)
 {
     if (!s->valid) return SC_NONE;
-    if (s->presence != PB_PRESENT) return SC_EMPTY;
+    if (s->presence != PB_PRESENT) return PB_FAULT_ACTIVE(s->fault) ? SC_FAULT : SC_EMPTY;
     if (slot_is_running(s->state)) return SC_RUN;
     if (s->state == PB_ST_CHARGE_DONE && is_fault_code(s->soc_or_code)) return SC_FAULT;
     if (slot_is_done(s->state)) return SC_DONE;
@@ -45,10 +45,25 @@ const char *slot_finish_text(const pb_slot_t *s)
     }
 }
 
+/* Stage fault of a power_fw board (pb_slot_t fault): the slot is off for
+ * about 10 s and reads as absent meanwhile */
+const char *slot_fault_text(uint8_t fault)
+{
+    switch (PB_FAULT_REASON(fault)) {
+    case PB_FAULT_OCP:         return "Fault OCP";
+    case PB_FAULT_OVERCURRENT: return "Fault I";
+    case PB_FAULT_VMAX:        return "Fault Vmax";
+    case PB_FAULT_VDYN:        return "Fault Vdyn";
+    case PB_FAULT_SENSE:       return "No current";
+    case PB_FAULT_ZERO:        return "Fault zero";
+    default:                   return "Fault";
+    }
+}
+
 const char *slot_status_text(const pb_slot_t *s)
 {
     if (!s->valid) return "--";
-    if (s->presence != PB_PRESENT) return "Empty";
+    if (s->presence != PB_PRESENT) return PB_FAULT_ACTIVE(s->fault) ? slot_fault_text(s->fault) : "Empty";
     switch (s->state) {
     case PB_ST_CHARGING:        return "Charge";
     case PB_ST_DISCHARGING:     return "Discharge";

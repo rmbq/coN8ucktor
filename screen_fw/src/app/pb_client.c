@@ -108,6 +108,7 @@ static void store_status(pb_board_t *b, const uint8_t *s)
     t->cap_mah     = (int32_t)u32(&s[23]);
     t->time_s      = u32(&s[27]);
     t->selftest    = s[32];
+    t->fault       = (b->caps & PB_CAP_SLOT_JOBS) ? s[31] : 0;
     t->job_gen     = (b->caps & PB_CAP_SLOT_JOBS) ? s[33] : 0;
     t->cyc_n       = (b->caps & PB_CAP_CYCLE) ? s[34] : 0;
     t->cyc_total   = (b->caps & PB_CAP_CYCLE) ? s[35] : 0;

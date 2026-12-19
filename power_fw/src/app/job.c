@@ -36,6 +36,7 @@ typedef struct {
     uint16_t cyc_dis_mah;     /* cycle job: capacity of the last finished discharge */
     /* measurements */
     uint8_t  present, rest_new;
+    uint8_t  fault;           /* stage_info_t fault, reported in D5 s[31] */
     int8_t   temp_slot, temp_board;
     uint16_t v_rest, v_load, rint;    /* rint: last raw R_int, slot contacts included */
     uint16_t rint_cell;       /* reported R_int: filtered, minus CFG_RINT_BOARD_MOHM; 0 = not measured */
@@ -872,6 +873,7 @@ static void read_stage(job_t *c, unsigned slot)
     c->temp_slot = r.temp_slot_c;
     c->temp_board = r.temp_board_c;
     c->rest_new = r.rest_new;
+    c->fault = r.fault;
     if (r.rint_mohm && c->time_ms >= CFG_RINT_FIRST_MS) {
         c->rint = r.rint_mohm;
         if (r.rest_new) rint_update(c, r.rint_mohm);
@@ -1168,7 +1170,7 @@ void job_fill_status(unsigned slot, uint8_t *s)
     s[25] = (uint8_t)((uint32_t)c->mah >> 16);  s[26] = (uint8_t)((uint32_t)c->mah >> 24);
     t = c->time_ms / 1000u;
     s[27] = (uint8_t)t;  s[28] = (uint8_t)(t >> 8);  s[29] = (uint8_t)(t >> 16);  s[30] = (uint8_t)(t >> 24);
-    s[31] = 0;
+    s[31] = c->fault;                                    /* own: last stage fault, see stage_info_t */
     if (c->task == JOB_TASK_CYCLE && c->jstate >= 3) {      /* own: progress of a cycle job */
         s[34] = c->cyc_n;
         s[35] = c->p_cycles;

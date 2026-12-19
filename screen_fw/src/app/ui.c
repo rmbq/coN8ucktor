@@ -262,6 +262,10 @@ static void graph(int g, const pb_slot_t *s)
     uint32_t vmin = 0xFFFF, vmax = 0, lo, hi, range;
     int prev_y = -1;
 
+    if (s->valid && s->presence != PB_PRESENT && PB_FAULT_ACTIVE(s->fault)) {
+        graph_message(slot_fault_text(s->fault), "slot off, then retried");
+        return;
+    }
     if (!s->valid || s->presence != PB_PRESENT) {
         graph_message(s->valid ? "No battery" : "No power board", s->valid ? 0 : "searching...");
         return;
@@ -335,7 +339,8 @@ static void main_draw(uint32_t now)
             else if (pb_job_get(s_sel, &jj) && jj.task == PB_JOB_NONE &&
                      !slot_is_running(s->state) && !slot_is_done(s->state)) status = "Stopped";
         }
-        uint16_t sc = online && s->valid && s->presence == PB_PRESENT ? slot_color(s) : TH_DIM;
+        uint16_t sc = online && s->valid && (s->presence == PB_PRESENT || slot_class(s) == SC_FAULT) ?
+                      slot_color(s) : TH_DIM;
         const FontDef *sf = gfx_text_w(status, F_ROW) <= 108 ? F_ROW : F_INFO;
         field(FD_TYPE, PX, 5, 80, s->valid && s->presence == PB_PRESENT ? batt_type_name(s->type) : "--",
               F_ROW, TH_FG, TH_HEADER_BG, ALIGN_LEFT);

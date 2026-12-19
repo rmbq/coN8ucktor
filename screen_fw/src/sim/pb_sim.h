@@ -34,6 +34,7 @@ void pbsim_remove(int slot);
 int  pbsim_present(int slot);
 void pbsim_toggle(int slot);
 void pbsim_heat(int slot);          /* push the cell temperature over the 61 C trip */
+void pbsim_fault(int slot, int reason);   /* power_fw stage fault (D5 s[31] reason 1..15): off and absent for 10 s */
 int  pbsim_parse_chem(const char *name);   /* "nimh", "liion", ... -> code, -1 unknown */
 
 /* Bootloader (board 0..2). A board starts with the stock application 1.2.0.7. */

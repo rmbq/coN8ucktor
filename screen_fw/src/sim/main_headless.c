@@ -14,6 +14,7 @@
  *                           nicd, eneloop, liion, lihv, lifepo4, nizn
  *   remove N                remove the battery from slot N
  *   hot N                   overheat the cell in slot N (over-temperature stop)
+ *   fault N REASON          power stage fault in slot N (reason 1..6 as D5 s[31])
  *   speed X                 battery model speed, x1..x120
  *   boards N                number of power boards, 1..3 (they are rediscovered)
  *   vin MV                  input voltage in mV
@@ -96,6 +97,8 @@ static int command(char *line)
         pbsim_remove(atoi(argv[1]) - 1);
     } else if (!strcmp(argv[0], "hot") && argc >= 2) {
         pbsim_heat(atoi(argv[1]) - 1);
+    } else if (!strcmp(argv[0], "fault") && argc >= 3) {
+        pbsim_fault(atoi(argv[1]) - 1, atoi(argv[2]));
     } else if (!strcmp(argv[0], "speed") && argc >= 2) {
         pbsim_set_speed(atoi(argv[1]));
     } else if (!strcmp(argv[0], "boards") && argc >= 2) {

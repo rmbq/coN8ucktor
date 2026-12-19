@@ -76,7 +76,8 @@ The `D4` settings are global per board, as in the stock protocol: one task, one 
 - fast over-current trip in the ADC interrupt, set just below the point where the current amplifier saturates;
 - slot fault on a saturated current reading, a rejected current zero, or drive with no current;
 - over-current window computed in calibrated mA for each slot; when the factory current gain leaves too little room below the amplifier saturation, that slot's maximum charge current is lowered (shown in `D5`), instead of tripping;
-- voltage ceiling while charging: the fast loaded voltage may not exceed the last 1.5 s sample + 150 mV + I × max(2 × R_int, 250 mΩ) (3 ticks), with a fixed backstop at the charge target + 500 mV for Li types and + 300 mV for Ni types (2 ticks); near the backstop the job lowers the current instead;
+- voltage ceiling while charging: the fast loaded voltage may not exceed the last 1.5 s sample + 150 mV + I × max(2 × R_int, 250 mΩ) (3 ticks), with a fixed backstop at the charge target + 500 mV for Li types and + 300 mV for Ni types (2 ticks), checked on the loaded voltage minus I × R_int (R_int capped at 600 mΩ, so the slot contact drop does not reach it); near the backstop the job lowers the current instead;
+- a slot fault switches the slot off for 10 s and reports it as absent; `D5` byte 31 gives the reason of the last fault, the fault count and whether the slot is off for one now (`../docs/power_board_protocol.md` section 5.7);
 - open NTC fault;
 - soft start from the measured input and cell voltage (the stock firmware starts at a fixed 37.5 % duty);
 - all stages off when the screen has not polled for 10 s or the ADC stops;

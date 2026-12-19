@@ -165,7 +165,7 @@ How the stock screen firmware fills the request:
 | 21..22 | u16 | energy since job start, mWh |
 | 23..26 | s32 | capacity since job start, mAh |
 | 27..30 | u32 | job time, s |
-| 31 | u8 | byte 1 of the stored settings (meaning not traced) |
+| 31 | u8 | byte 1 of the stored settings (meaning not traced). `power_fw`: last power stage fault of the slot, section 5.7 |
 | 32 | u8 | self-test status, section 9 (0 when no self-test was requested) |
 | 33 | u8 | byte at RAM `0x200011B6` (not traced). `power_fw`: the gen of the slot's job (section 11), 0 = none |
 | 34..35 | u16 | half-word at RAM `0x200011B2` (not traced). `power_fw`, cycle job (section 11): s[34] = the cycle that runs (1..cycles), s[35] = cycles; 0 for other jobs |
@@ -245,6 +245,27 @@ The stock screen UI also has texts for states 7/8 ("Storaging", "Storage Done") 
 | 9 | own (`power_fw`) | voltage too high at the start of a charge: the cell's rest voltage was already at or above the charge target + 100 mV before any current flowed. Wrong battery type or a faulty cell; nothing was charged. A fault (the screen shows "High V") |
 
 The stock codes do not use 6 and 9. With type Auto, a cell whose voltage is above NiMH and below Li ends the stock charge with code 1 at once (`Charge_AutoChemistry`); `power_fw` ends it with code 9 instead.
+
+### 5.7 Stage fault (D5 s[31]) — `power_fw` only
+
+When a protection of the power stage trips, `power_fw` switches the slot off for 10 s (60 s after three faults in a row) and reports it as absent (s[3] = 4) meanwhile. Then it looks for the battery again, and a slot job starts over. s[31] tells such a fault apart from a removal:
+
+| Bits | Meaning |
+|---|---|
+| 0–3 | reason of the last fault since power-up (table below), 0 = none |
+| 4–6 | faults since power-up, saturates at 7 |
+| 7 | 1 while the slot is off after a fault |
+
+| Reason | Check |
+|---|---|
+| 1 | hardware fast trip of the current window (`CFG_OCP_CHG_MA`, `CFG_OCP_DIS_MA`) |
+| 2 | software over-current: \|I\| above `CFG_I_ABS_MAX_MA`, or the current ADC saturated |
+| 3 | static voltage ceiling of the battery type: loaded voltage minus I × R_int (R_int capped at `CFG_VCORR_R_MAX_MOHM`) above the charge target + 500 mV (Li) or + 300 mV (Ni) |
+| 4 | dynamic voltage ceiling: loaded voltage above the last rest voltage + 150 mV + I × max(2 × R_int, 250 mΩ) |
+| 5 | drive high but no current for 1 s: current sense broken or output open |
+| 6 | current zero capture out of range |
+
+The screen reads s[31] only from boards that advertise per-slot jobs (`D3` byte 23 bit 0), since the stock firmware sends a settings byte there.
 
 ## 6. Timing used by the stock screen firmware — certain
 

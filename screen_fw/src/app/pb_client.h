@@ -49,7 +49,10 @@ typedef struct {
     int32_t  cap_mah;
     uint32_t time_s;
     uint8_t  selftest;
-    uint8_t  job_gen;        /* s[33]: per-slot job in use (boards with PB_CAP_SLOT_JOBS) */
+    uint8_t  fault;          /* s[31] (boards with PB_CAP_SLOT_JOBS): last stage fault, bits 0-3 the
+                              * reason PB_FAULT_*, bits 4-6 faults since power-up, bit 7 in the fault
+                              * cooldown now (the slot then reads as absent) */
+    uint8_t  job_gen;       /* s[33]: per-slot job in use (boards with PB_CAP_SLOT_JOBS) */
     /* cycle job (boards with PB_CAP_CYCLE), 0 otherwise */
     uint8_t  cyc_n;          /* s[34]: the cycle that runs, 1..cyc_total     */
     uint8_t  cyc_total;      /* s[35]: cycles of the job                     */
@@ -110,6 +113,13 @@ typedef struct {
  * (a board restarted, or this screen did). */
 #define PB_CAP_SLOT_JOBS 0x01
 #define PB_CAP_CYCLE     0x02        /* D6 task PB_TASK_CYCLE (power_fw 0.2.2.0 and later) */
+
+/* pb_slot_t fault: reason in bits 0-3 (power_fw stage.h STG_FAULT_*) */
+#define PB_FAULT_REASON(f)   ((f) & 0x0Fu)
+#define PB_FAULT_COUNT(f)    (((f) >> 4) & 0x07u)
+#define PB_FAULT_ACTIVE(f)   (((f) & 0x80u) != 0u)
+enum { PB_FAULT_NONE = 0, PB_FAULT_OCP, PB_FAULT_OVERCURRENT, PB_FAULT_VMAX, PB_FAULT_VDYN,
+       PB_FAULT_SENSE, PB_FAULT_ZERO };
 #define PB_JOB_GLOBAL    0xFE        /* follow the global settings (D4) */
 #define PB_JOB_NONE      0xFF        /* start nothing */
 
