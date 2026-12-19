@@ -336,6 +336,29 @@ static void sc_removal(void)
     }
 }
 
+/* A battery pulled mid-charge at any point of the rest-pause cycle, Li-ion
+ * and NiMH: the slot counts as removed, never as a fault. */
+static void sc_removal_phase(void)
+{
+    int k, kind, bad = 0, tot = 0;
+    for (kind = 0; kind < 2; kind++) {
+        for (k = 0; k < 14; k++) {
+            uint32_t t;
+            int faulted = 0;
+            begin();
+            if (kind) g_type = 9;
+            sim_cell_set(7, kind ? CELL_NIMH : CELL_LIION, 2000, 0.5, 100);
+            run_ms(8000 + 370u * (unsigned)k);  /* 14 points over a CFG_SAMPLE_MS cycle */
+            tot++;
+            if (S(7, 1) != 3) { bad++; continue; }
+            sim_cell_remove(7);
+            for (t = 0; t < 1500; t += 10) { run_ms(10); if (stage_state(7) == 7) faulted = 1; }
+            if (faulted || S(7, 1) != 0) bad++;
+        }
+    }
+    report("battery removed at any pause phase", bad == 0, "%d of %d faulted or not removed", bad, tot);
+}
+
 static void sc_overtemp(void)
 {
     int ok, slot = 0;
@@ -970,6 +993,7 @@ int main(int argc, char **argv)
     RUN(sc_task_change);
     RUN(sc_current_change);
     RUN(sc_removal);
+    RUN(sc_removal_phase);
     RUN(sc_overtemp);
     RUN(sc_caplimit);
     RUN(sc_high_v_start);

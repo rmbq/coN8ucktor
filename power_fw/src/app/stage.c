@@ -41,9 +41,11 @@ typedef struct {
     uint16_t cmp_hold;        /* charge compare that last pushed the hold trickle; 0 unknown */
     uint16_t pause_ms;        /* rest pause: ms since the stage went off, 0 = none */
     uint16_t settle_ms;       /* after a pause: ms left before regulation resumes */
+    uint8_t  early_used;      /* 1 once an early pause (suspected removal) ran since the last timed one */
     uint16_t v_pre;           /* loaded voltage and current of the tick before the pause */
     int16_t  i_pre;
     uint32_t rest_acc;        /* sum of the rest readings at the end of the pause */
+    uint16_t rest_lo, rest_hi; /* lowest and highest of those readings */
     uint16_t nobat_v;         /* no battery: the reading 100 ms ago (insertion test) */
     uint16_t loss_mv;         /* how far the stage output fell short of ideal at the last find; 0 unknown */
 #ifdef CFG_REST_PROBE
@@ -245,6 +247,7 @@ static void start_run(unsigned n, slot_t *s)
     s->rint_wait = (uint8_t)(!CFG_SENSE_PA6 && s->state == ST_HOLD);   /* once per start from the hold */
     s->pause_ms = 0;
     s->settle_ms = 0;
+    s->early_used = 0;
     s->v_ref = s->v_rest;                   /* first R_int point: last hold reading ... */
                                             /* ... with its current, s->i_ref */
     s->rint_ms = 0;
@@ -453,17 +456,24 @@ static void rest_pause(unsigned n, slot_t *s)
 {
     out_off(n);                               /* keeps s->duty for the restart */
     s->pause_ms = (uint16_t)(s->pause_ms + DT);
-    if (s->pause_ms > CFG_REST_PAUSE_MS - CFG_REST_AVG * DT) s->rest_acc += measure_v_now_mv(n);
+    if (s->pause_ms > CFG_REST_PAUSE_MS - CFG_REST_AVG * DT) {
+        uint16_t v = (uint16_t)measure_v_now_mv(n);
+        s->rest_acc += v;
+        if (v < s->rest_lo) s->rest_lo = v;
+        if (v > s->rest_hi) s->rest_hi = v;
+    }
     if (s->pause_ms < CFG_REST_PAUSE_MS) return;
 
     {
         /* Pulled during the run: the reading is at the stock no-battery level,
          * or it jumped far from the last rest voltage (an empty output
-         * decaying); a cell's rest voltage moves slowly. A cell still in place
+         * decaying), or it still moves between the averaged ticks (an empty output
+         * passing through the rest voltage); a cell's rest voltage moves slowly. A cell still in place
          * is found again by the next probe, without a fault [own]. */
         int32_t v = (int32_t)(s->rest_acc / CFG_REST_AVG);
         int32_t d = v - (int32_t)s->v_rest;
-        if (v >= CFG_PROBE_NOBAT_MV || d > CFG_REST_JUMP_MV || d < -CFG_REST_JUMP_MV) {
+        if (v >= CFG_PROBE_NOBAT_MV || d > CFG_REST_JUMP_MV || d < -CFG_REST_JUMP_MV ||
+            s->rest_hi - s->rest_lo > CFG_REST_DRIFT_MV) {
             to_wait(n, s);
             return;
         }
@@ -486,6 +496,19 @@ static void rest_pause(unsigned n, slot_t *s)
     if (s->run_mode == STG_CHARGE) apply_chg(n, s, (int)s->duty);
     else apply_dis(n, s, (int)s->duty);
 }
+
+/* Starts a rest pause from the loaded reading of this tick. */
+static void pause_start(unsigned n, slot_t *s, uint32_t vf, int32_t i)
+{
+    s->t_ms = 0;
+    s->v_pre = (uint16_t)vf;
+    s->i_pre = (int16_t)i;
+    s->rest_acc = 0;
+    s->rest_lo = 0xFFFFu;
+    s->rest_hi = 0;
+    s->pause_ms = DT;
+    out_off(n);
+}
 #endif
 
 /* ------------------------------------------------------------------------ */
@@ -504,12 +527,23 @@ static void tick_run(unsigned n, slot_t *s, uint32_t vf, int32_t i)
     s->v_load = (uint16_t)vf;
     s->t_ms += DT;
     if (s->t_ms >= CFG_SAMPLE_MS && s->run_ms >= CFG_RUN_HOLDOFF_MS && !s->settle_ms) {
-        s->t_ms = 0;
-        s->v_pre = (uint16_t)vf;
-        s->i_pre = (int16_t)i;
-        s->rest_acc = 0;
-        s->pause_ms = DT;
-        out_off(n);
+        s->early_used = 0;
+        pause_start(n, s, vf, i);
+        return;
+    }
+    /* Suspected removal: charging, no current, and the output already well
+     * above the last rest voltage. A pulled battery leaves the output between
+     * the rest voltage and CFG_REMOVE_CHG_V_MV for a few ticks, where the
+     * ceilings below would fault it. A rest pause now tells the two apart:
+     * an open output decays and the pause sends the slot to the wait, a cell
+     * in place gives its rest voltage and the run goes on. At most one such
+     * pause between two timed ones, so a cell whose current reads 0 still
+     * meets the ceilings and the sense test [own]. */
+    if (s->run_mode == STG_CHARGE && !s->early_used && s->run_ms >= CFG_RUN_HOLDOFF_MS && !s->settle_ms &&
+        vf > (uint32_t)s->v_rest + CFG_CEIL_BASE_MV &&
+        (i <= CFG_REMOVE_CHG_I_MA || measure_i_now_ma(n) <= CFG_REMOVE_CHG_I_MA)) {
+        s->early_used = 1;
+        pause_start(n, s, vf, i);
         return;
     }
     if (i > 0) {                              /* minus the drop of the last R_int, capped */
